@@ -1,0 +1,192 @@
+#include <Windows.h>
+#include <CppUnitTest.h>
+
+#include "Domain/FileItemFormatter.h"
+#include "Domain/FolderPath.h"
+#include "Domain/NavigationHistory.h"
+#include "Domain/SortOrder.h"
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace skerry::tests
+{
+
+namespace
+{
+
+FolderPath Folder(std::wstring_view text)
+{
+    return FolderPath::Parse(text).Value();
+}
+
+void AssertParses(std::wstring_view input, const wchar_t* expected)
+{
+    Assert::AreEqual(expected, Folder(input).Text().c_str());
+}
+
+std::vector<std::wstring> SortedNames(std::vector<FileItem> items, SortOrder order)
+{
+    Sort(items, order);
+    std::vector<std::wstring> names;
+    for (const auto& item : items)
+    {
+        names.push_back(item.name);
+    }
+    return names;
+}
+
+} // namespace
+
+TEST_CLASS(FolderPathTests)
+{
+public:
+    TEST_METHOD(NormalizesWhatUsersType)
+    {
+        AssertParses(L"C:\\Users", L"C:\\Users");
+        AssertParses(L"  \"c:/Users/\" ", L"C:\\Users");
+        AssertParses(L"d:", L"D:\\");
+        AssertParses(L"C:\\a\\..\\b\\.\\c\\\\", L"C:\\b\\c");
+        AssertParses(L"%SystemDrive%\\x", L"C:\\x");
+        AssertParses(L"\\\\server\\share\\", L"\\\\server\\share");
+        AssertParses(L"\\\\?\\C:\\long", L"C:\\long");
+        AssertParses(L"\\\\?\\UNC\\server\\share\\x", L"\\\\server\\share\\x");
+    }
+
+    TEST_METHOD(RejectsWhatIsNotAnAbsoluteFolder)
+    {
+        for (const wchar_t* input :
+             {L"", L"   ", L"Users", L"\\Users", L"C:Users", L"\\\\server", L"\\\\server\\", L"C:\\a*",
+              L"C:\\a|b", L"\\\\.\\C:", L"https://example.com"})
+        {
+            const auto result = FolderPath::Parse(input);
+            Assert::IsFalse(result.HasValue(), input);
+            Assert::IsTrue(result.Error().kind == FileErrorKind::InvalidPath, input);
+        }
+    }
+
+    TEST_METHOD(KnowsParentAndName)
+    {
+        const FolderPath folder = Folder(L"C:\\Users\\Me");
+        Assert::AreEqual(L"Me", folder.Name().c_str());
+        Assert::AreEqual(L"C:\\Users", folder.Parent()->Text().c_str());
+        Assert::AreEqual(L"C:\\", folder.Parent()->Parent()->Text().c_str());
+        Assert::IsFalse(Folder(L"C:\\").Parent().has_value());
+        Assert::AreEqual(L"C:\\", Folder(L"C:\\").Name().c_str());
+
+        const FolderPath shareFolder = Folder(L"\\\\server\\share\\x");
+        Assert::AreEqual(L"\\\\server\\share", shareFolder.Parent()->Text().c_str());
+        Assert::IsFalse(shareFolder.Parent()->Parent().has_value());
+    }
+
+    TEST_METHOD(JoinsEntriesWithExactlyOneBackslash)
+    {
+        Assert::AreEqual(L"C:\\a.txt", Folder(L"C:\\").PathOf(L"a.txt").c_str());
+        Assert::AreEqual(L"C:\\x\\a.txt", Folder(L"C:\\x").PathOf(L"a.txt").c_str());
+    }
+};
+
+TEST_CLASS(SortOrderTests)
+{
+public:
+    TEST_METHOD(PutsFoldersFirstAndSortsNumbersNaturally)
+    {
+        const std::vector<FileItem> items{
+            {.name = L"b10.txt"}, {.name = L"z", .isFolder = true}, {.name = L"b2.txt"}, {.name = L"A.txt"}};
+        Assert::IsTrue(SortedNames(items, {}) ==
+                       std::vector<std::wstring>{L"z", L"A.txt", L"b2.txt", L"b10.txt"});
+        Assert::IsTrue(SortedNames(items, {SortKey::Name, true}) ==
+                       std::vector<std::wstring>{L"z", L"b10.txt", L"b2.txt", L"A.txt"});
+    }
+
+    TEST_METHOD(SortsBySizeDateAndTypeAndThenByName)
+    {
+        const std::vector<FileItem> items{{.name = L"c.txt", .size = 5, .modified = 1},
+                                          {.name = L"a.txt", .size = 5, .modified = 3},
+                                          {.name = L"b.png", .size = 9, .modified = 2}};
+        using Names = std::vector<std::wstring>;
+        Assert::IsTrue(SortedNames(items, {SortKey::Size}) == Names{L"a.txt", L"c.txt", L"b.png"});
+        Assert::IsTrue(SortedNames(items, {SortKey::Modified, true}) == Names{L"a.txt", L"b.png", L"c.txt"});
+        Assert::IsTrue(SortedNames(items, {SortKey::Type}) == Names{L"b.png", L"a.txt", L"c.txt"});
+    }
+};
+
+TEST_CLASS(NavigationHistoryTests)
+{
+public:
+    TEST_METHOD(GoesBackAndForward)
+    {
+        NavigationHistory history{Folder(L"C:\\")};
+        Assert::IsFalse(history.CanGoBack() || history.CanGoForward());
+        history.Visit(Folder(L"C:\\a"));
+        history.Visit(Folder(L"C:\\a"));
+        history.GoBack();
+        Assert::AreEqual(L"C:\\", history.Current().Text().c_str());
+        Assert::IsFalse(history.CanGoBack());
+        history.GoForward();
+        Assert::AreEqual(L"C:\\a", history.Current().Text().c_str());
+        Assert::IsFalse(history.CanGoForward());
+    }
+
+    TEST_METHOD(VisitingANewFolderDiscardsForward)
+    {
+        NavigationHistory history{Folder(L"C:\\")};
+        history.Visit(Folder(L"C:\\a"));
+        history.GoBack();
+        history.Visit(Folder(L"C:\\b"));
+        Assert::IsFalse(history.CanGoForward());
+        history.GoBack();
+        Assert::AreEqual(L"C:\\", history.Current().Text().c_str());
+    }
+};
+
+TEST_CLASS(FileItemFormatterTests)
+{
+public:
+    TEST_METHOD(DescribesFoldersFilesAndImages)
+    {
+        Assert::AreEqual(L"Ordner", DescribeItem({.isFolder = true}, {}).c_str());
+        const std::wstring size = DescribeItem({.size = 1536}, {});
+        Assert::IsTrue(size.ends_with(L"KB"), size.c_str());
+        Assert::AreEqual((L"16 × 32 · " + size).c_str(),
+                         DescribeItem({.size = 1536}, PixelSize{16, 32}).c_str());
+    }
+
+    TEST_METHOD(ModifiedUsesTheLocalTimeZone)
+    {
+        SYSTEMTIME local{.wYear = 2026, .wMonth = 7, .wDay = 4, .wHour = 13, .wMinute = 5};
+        SYSTEMTIME utc{};
+        Assert::IsTrue(TzSpecificLocalTimeToSystemTime(nullptr, &local, &utc));
+        FILETIME time{};
+        Assert::IsTrue(SystemTimeToFileTime(&utc, &time));
+        const std::wstring text =
+            FormatModified({.modified = ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart});
+        Assert::IsTrue(text.find(L"2026") != std::wstring::npos, text.c_str());
+        Assert::IsTrue(text.find(L":05") != std::wstring::npos, text.c_str());
+    }
+
+    TEST_METHOD(TypeHasANameEvenIfWindowsKnowsNone)
+    {
+        Assert::AreEqual(L"Ordner", DescribeType({.name = L"a.txt", .isFolder = true}).c_str());
+        Assert::IsFalse(DescribeType({.name = L"a.txt"}).empty());
+        Assert::AreEqual(L"SKERRYUNBEKANNT-Datei", DescribeType({.name = L"a.skerryunbekannt"}).c_str());
+        Assert::AreEqual(L"Datei", DescribeType({.name = L"ohne"}).c_str());
+        Assert::AreEqual(L"Datei", DescribeType({.name = L"punkt."}).c_str());
+    }
+};
+
+TEST_CLASS(FileErrorTests)
+{
+public:
+    TEST_METHOD(TranslatesWindowsErrorCodes)
+    {
+        Assert::IsTrue(FileError::FromWin32(ERROR_ACCESS_DENIED, L"").kind == FileErrorKind::AccessDenied);
+        Assert::IsTrue(FileError::FromWin32(ERROR_BAD_NETPATH, L"").kind == FileErrorKind::Unavailable);
+        Assert::IsTrue(FileError::FromHresult(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), L"").kind ==
+                       FileErrorKind::NotFound);
+        const FileError other = FileError::FromHresult(E_NOTIMPL, L"");
+        Assert::IsTrue(other.kind == FileErrorKind::Other);
+        Assert::IsTrue(other.Message().find(L"0x80004001") != std::wstring::npos);
+    }
+};
+
+} // namespace skerry::tests

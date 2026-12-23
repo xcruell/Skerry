@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "App.xaml.h"
 
+#include "Composition/UpdateInstallation.h"
 #include "Views/MainWindow.xaml.h"
 
 namespace winrt::Skerry::implementation
@@ -23,11 +24,25 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
     try
     {
         m_services = std::make_unique<skerry::AppServices>();
+        const auto options = skerry::StartOptions::Parse(GetCommandLineW());
+        if (options.installation)
+        {
+            const auto dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+            skerry::InstallThisVersion(*m_services, *options.installation,
+                                       [strong = get_strong(), dispatcher] {
+                                           WI_VERIFY(dispatcher.TryEnqueue([strong] { strong->Exit(); }));
+                                       });
+            return;
+        }
         m_window = make<MainWindow>(*m_services);
         m_window.Activate();
         m_services->logger.Write(
             skerry::LogLevel::Info, L"Startup",
             std::format(L"Skerry started on Windows build {}", m_services->platform.WindowsBuild()));
+        if (options.finishedInstaller)
+        {
+            m_services->updates.RemoveDownload(*options.finishedInstaller);
+        }
     }
     catch (...)
     {

@@ -37,8 +37,16 @@ foreach ($license in $licenses.GetEnumerator()) {
     Copy-Item $source[-1].FullName "$folder\licenses\$($license.Value)"
 }
 
+# The names of everything that belongs to Skerry. An update replaces these files and leaves all others alone.
+$list = "$folder\package-contents.txt"
+$names = @(Get-ChildItem $folder -Force | ForEach-Object Name) + 'package-contents.txt'
+# UTF-8 without BOM, unlike Set-Content.
+[System.IO.File]::WriteAllLines($list, $names)
+
 $version = (Get-Item "$folder\Skerry.exe").VersionInfo.ProductVersion
 $zip = "$output\Skerry-$version-x64.zip"
-Compress-Archive -Path $folder -DestinationPath $zip
+# Not Compress-Archive: it writes backslashes into the paths, which violates the zip format.
+& "$env:SystemRoot\System32\tar.exe" -a -cf $zip -C $output 'Skerry'
+if ($LASTEXITCODE -ne 0) { throw "Creating the zip file failed (exit code $LASTEXITCODE)." }
 Write-Host "Program folder: $folder" -ForegroundColor Green
 Write-Host "Zip file:       $zip" -ForegroundColor Green

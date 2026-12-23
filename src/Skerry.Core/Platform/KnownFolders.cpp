@@ -28,6 +28,11 @@ std::filesystem::path LogDirectory()
     return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"logs";
 }
 
+std::filesystem::path UpdateDirectory()
+{
+    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"updates";
+}
+
 std::filesystem::path SettingsFile()
 {
     return KnownFolder(FOLDERID_RoamingAppData) / L"Skerry" / L"settings.json";

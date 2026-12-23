@@ -105,6 +105,7 @@
     <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Composition\AppServices.h" />
     <ClInclude Include="Composition\ErrorReporter.h" />
+    <ClInclude Include="Composition\UpdateInstallation.h" />
     <ClInclude Include="Composition\UserSettings.h" />
     <ClInclude Include="Controls\ChoiceButton.h" />
     <ClInclude Include="Controls\CommandButton.h" />
@@ -134,6 +135,7 @@
     <ClInclude Include="ViewModels\PinnedFolderViewModel.h" />
     <ClInclude Include="ViewModels\SidebarViewModel.h" />
     <ClInclude Include="ViewModels\TargetActions.h" />
+    <ClInclude Include="ViewModels\UpdateViewModel.h" />
     <ClInclude Include="ViewModels\ViewOptions.h" />
     <ClInclude Include="Views\AppearanceView.xaml.h"><DependentUpon>Views\AppearanceView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\AddressBarView.xaml.h"><DependentUpon>Views\AddressBarView.xaml</DependentUpon></ClInclude>
@@ -157,6 +159,7 @@
     <ClCompile Include="App.xaml.cpp"><DependentUpon>App.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Composition\AppServices.cpp" />
     <ClCompile Include="Composition\ErrorReporter.cpp" />
+    <ClCompile Include="Composition\UpdateInstallation.cpp" />
     <ClCompile Include="Composition\UserSettings.cpp" />
     <ClCompile Include="Controls\ChoiceButton.cpp" />
     <ClCompile Include="Controls\CommandButton.cpp" />
@@ -185,6 +188,7 @@
     <ClCompile Include="ViewModels\PinnedFolderViewModel.cpp" />
     <ClCompile Include="ViewModels\SidebarViewModel.cpp" />
     <ClCompile Include="ViewModels\TargetActions.cpp" />
+    <ClCompile Include="ViewModels\UpdateViewModel.cpp" />
     <ClCompile Include="ViewModels\ViewOptions.cpp" />
     <ClCompile Include="Views\AppearanceView.xaml.cpp"><DependentUpon>Views\AppearanceView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\AddressBarView.xaml.cpp"><DependentUpon>Views\AddressBarView.xaml</DependentUpon></ClCompile>

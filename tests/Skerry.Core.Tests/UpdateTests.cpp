@@ -1,0 +1,332 @@
+#include <CppUnitTest.h>
+
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include <Windows.h>
+#include <objbase.h>
+#include <winhttp.h>
+#include <wil/resource.h>
+#include <wil/result.h>
+
+#include "Domain/VersionNumber.h"
+#include "Platform/ProgramStart.h"
+#include "TestFolder.h"
+#include "Updates/CheckedFile.h"
+#include "Updates/Release.h"
+#include "Updates/StartOptions.h"
+#include "Updates/UpdateInstaller.h"
+#include "Updates/UpdateService.h"
+
+using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
+
+namespace skerry::tests
+{
+
+namespace fs = std::filesystem;
+
+namespace
+{
+
+constexpr const char* AbcChecksum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+void WriteFile(const fs::path& path, std::string_view content)
+{
+    std::ofstream file{path, std::ios::binary};
+    file << content;
+    Assert::IsTrue(file.good());
+}
+
+std::string ReadFile(const fs::path& path)
+{
+    std::ifstream file{path, std::ios::binary};
+    Assert::IsTrue(file.good(), path.c_str());
+    return {std::istreambuf_iterator<char>{file}, {}};
+}
+
+std::string Reply(std::string_view tag, std::string_view name, std::string_view url, std::string_view digest)
+{
+    return std::format(
+        R"({{"tag_name":"{}","assets":[{{"name":"notes.txt"}},{{"name":"{}","size":3,"browser_download_url":"{}","digest":"{}"}}]}})",
+        tag, name, url, digest);
+}
+
+constexpr const char* GoodUrl =
+    "https://github.com/xcruell/Skerry/releases/download/v0.2.0/Skerry-0.2.0-x64.zip";
+
+// A program folder with a file, a folder and the list of both.
+void CreateProgram(const fs::path& folder, std::string_view content, std::string_view extraName)
+{
+    fs::create_directories(folder / L"icons");
+    WriteFile(folder / L"Skerry.exe", content);
+    WriteFile(folder / L"icons" / L"a.svg", content);
+    WriteFile(folder / extraName, content);
+    WriteFile(folder / L"package-contents.txt",
+              std::format("Skerry.exe\r\nicons\r\n{}\r\npackage-contents.txt\r\n", extraName));
+}
+
+// Removes what a test put into the recycle bin of the user, and nothing else.
+class RecycledTestFiles
+{
+public:
+    explicit RecycledTestFiles(fs::path folder) : m_folder{std::move(folder)} {}
+
+    // Every entry has a file $I… with the original path, and the content as $R….
+    void Remove(FileOperationService& files) const
+    {
+        std::vector<std::wstring> paths;
+        const fs::path bin = m_folder.root_path() / L"$Recycle.Bin";
+        for (const auto& user : fs::directory_iterator{bin})
+        {
+            std::error_code error;
+            // The folders of other users are not readable.
+            for (const auto& entry : fs::directory_iterator{user, error})
+            {
+                std::wstring name = entry.path().filename();
+                if (!name.starts_with(L"$I") || !Belongs(entry.path()))
+                {
+                    continue;
+                }
+                paths.push_back(entry.path());
+                name[1] = L'R';
+                if (const fs::path content = entry.path().parent_path() / name; fs::exists(content))
+                {
+                    paths.push_back(content);
+                }
+            }
+        }
+        if (!paths.empty())
+        {
+            wil::unique_event done{wil::EventOptions::ManualReset};
+            files.DeletePermanently(paths, [&](const FileOperationOutcome&) { done.SetEvent(); });
+            Assert::IsTrue(done.wait(30'000));
+        }
+    }
+
+private:
+    [[nodiscard]] bool Belongs(const fs::path& information) const
+    {
+        const std::string bytes = ReadFile(information);
+        const std::wstring folder = m_folder.wstring() + L'\\';
+        const std::string_view needle{reinterpret_cast<const char*>(folder.data()),
+                                      folder.size() * sizeof(wchar_t)};
+        return bytes.find(needle) != std::string::npos;
+    }
+
+    fs::path m_folder;
+};
+
+} // namespace
+
+TEST_CLASS(UpdateTests)
+{
+public:
+    TEST_METHOD(VersionsAreComparedByNumber)
+    {
+        Assert::IsTrue(VersionNumber::Parse(L"v0.10.0") > VersionNumber::Parse(L"0.9.12"));
+        Assert::IsTrue(VersionNumber::Parse(L"1.0.0") == VersionNumber::Parse(L"v1.0.0"));
+        Assert::AreEqual(L"0.10.2", VersionNumber::Parse(L"v0.10.2")->Text().c_str());
+        for (const wchar_t* invalid : {L"", L"1.0", L"1.0.0-beta", L"1.0.0.0", L"x1.0.0", L"9999999.0.0"})
+        {
+            Assert::IsFalse(VersionNumber::Parse(invalid).has_value(), invalid);
+        }
+    }
+
+    TEST_METHOD(ReleasesAreRead)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const auto release = ParseRelease(
+            Reply("v0.2.0", "Skerry-0.2.0-x64.zip", GoodUrl, std::format("sha256:{}", AbcChecksum)));
+        Assert::IsTrue(release.HasValue());
+        Assert::AreEqual(L"0.2.0", release.Value().version.Text().c_str());
+        Assert::AreEqual(uint64_t{3}, release.Value().size);
+        Assert::AreEqual(size_t{64}, release.Value().sha256.size());
+    }
+
+    TEST_METHOD(DoubtfulReleasesAreRefused)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const std::string digest = std::format("sha256:{}", AbcChecksum);
+        const std::string name = "Skerry-0.2.0-x64.zip";
+        for (const std::string& reply : {
+                 std::string{"no json"},
+                 std::string{"{}"},
+                 Reply("next", name, GoodUrl, digest),
+                 // The program inside has another version than the release.
+                 Reply("v0.3.0", name, GoodUrl, digest),
+                 Reply("v0.2.0", name, "https://example.com/Skerry-0.2.0-x64.zip", digest),
+                 Reply("v0.2.0", name, "http://github.com/xcruell/Skerry/releases/download/a.zip", digest),
+                 Reply("v0.2.0", name, GoodUrl, ""),
+                 Reply("v0.2.0", name, GoodUrl, "sha256:12"),
+             })
+        {
+            const auto release = ParseRelease(reply);
+            Assert::IsFalse(release.HasValue());
+            Assert::IsTrue(release.Error().kind == FileErrorKind::UnexpectedReply);
+        }
+    }
+
+    TEST_METHOD(FilesWithAnotherChecksumAreNoticed)
+    {
+        const TestFolder folder;
+        const std::wstring checksum{AbcChecksum, AbcChecksum + 64};
+        CheckedFile good{folder.Path() / L"good"};
+        Assert::IsFalse(good.Create().has_value());
+        Assert::IsFalse(good.Write(std::string_view{"a"}).has_value());
+        Assert::IsFalse(good.Write(std::string_view{"bc"}).has_value());
+        Assert::IsFalse(good.Finish(checksum).has_value());
+        Assert::AreEqual("abc", ReadFile(folder.Path() / L"good").c_str());
+
+        CheckedFile bad{folder.Path() / L"bad"};
+        Assert::IsFalse(bad.Create().has_value());
+        Assert::IsFalse(bad.Write(std::string_view{"abd"}).has_value());
+        Assert::IsTrue(bad.Finish(checksum)->kind == FileErrorKind::Damaged);
+
+        CheckedFile existing{folder.Path() / L"good"};
+        Assert::IsTrue(existing.Create()->kind == FileErrorKind::AlreadyExists);
+    }
+
+    TEST_METHOD(StartOptionsSurviveTheCommandLine)
+    {
+        const StartOptions install{.installation =
+                                       StartOptions::Installation{L"D:\\Mein Ordner\\Skerry.exe", 42}};
+        const auto parsed = StartOptions::Parse((L"\"C:\\a b\\Skerry.exe\" " + install.Arguments()).c_str());
+        Assert::AreEqual(L"D:\\Mein Ordner\\Skerry.exe", parsed.installation->program.c_str());
+        Assert::AreEqual(42ul, parsed.installation->processId);
+
+        const StartOptions installed{.finishedInstaller = 7ul};
+        Assert::AreEqual(
+            7ul, *StartOptions::Parse((L"Skerry.exe " + installed.Arguments()).c_str()).finishedInstaller);
+
+        const auto normal = StartOptions::Parse(L"Skerry.exe C:\\Ordner");
+        Assert::IsFalse(normal.installation || normal.finishedInstaller);
+    }
+
+    TEST_METHOD(ZipFilesAreUnpacked)
+    {
+        const TestFolder folder;
+        CreateProgram(folder.Path() / L"build" / L"Skerry", "new", "new.dll");
+        const fs::path download = folder.Path() / L"mit Leerzeichen";
+        fs::create_directory(download);
+        const fs::path zip = download / L"Skerry.zip";
+        wchar_t system[MAX_PATH]{};
+        Assert::AreNotEqual(0u, GetSystemDirectoryW(system, ARRAYSIZE(system)));
+        Assert::IsFalse(RunTool(fs::path{system} / L"tar.exe",
+                                std::format(L"-a -cf \"{}\" -C \"{}\" Skerry", zip.wstring(),
+                                            (folder.Path() / L"build").wstring()))
+                            .has_value());
+        const auto program = UnpackProgram(zip);
+        Assert::IsTrue(program.HasValue());
+        Assert::AreEqual("new", ReadFile(program.Value() / L"icons" / L"a.svg").c_str());
+
+        const fs::path damaged = folder.Path() / L"damaged.zip";
+        WriteFile(damaged, "this is not a zip file");
+        Assert::IsTrue(UnpackProgram(damaged).Error().kind == FileErrorKind::Damaged);
+    }
+
+    TEST_METHOD(InstallingReplacesOnlyFilesOfSkerry)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"new";
+        const fs::path target = folder.Path() / L"old";
+        CreateProgram(source, "new", "new.dll");
+        CreateProgram(target, "old", "old.dll");
+        WriteFile(target / L"mine.txt", "mine");
+
+        Assert::IsFalse(Install(source, target).has_value());
+        Assert::AreEqual("new", ReadFile(target / L"Skerry.exe").c_str());
+        Assert::AreEqual("new", ReadFile(target / L"icons" / L"a.svg").c_str());
+        Assert::AreEqual("new", ReadFile(target / L"new.dll").c_str());
+        Assert::IsFalse(fs::exists(target / L"old.dll"));
+        Assert::AreEqual("mine", ReadFile(target / L"mine.txt").c_str());
+        Assert::IsFalse(fs::exists(target / L"Vorherige Version"));
+        Clean(folder);
+    }
+
+    TEST_METHOD(FilesOfTheUserAreNeverReplaced)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"new";
+        const fs::path target = folder.Path() / L"old";
+        CreateProgram(source, "new", "new.dll");
+        CreateProgram(target, "old", "old.dll");
+        WriteFile(target / L"new.dll", "mine");
+
+        const auto failure = Install(source, target);
+        Assert::IsTrue(failure->error.kind == FileErrorKind::AlreadyExists);
+        Assert::IsTrue(failure->remaining == InstallationFailure::Remaining::OldVersion);
+        AssertOldVersion(target);
+        Assert::AreEqual("mine", ReadFile(target / L"new.dll").c_str());
+    }
+
+    TEST_METHOD(AFailedInstallationPutsTheOldVersionBack)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"new";
+        const fs::path target = folder.Path() / L"old";
+        CreateProgram(source, "new", "new.dll");
+        CreateProgram(target, "old", "old.dll");
+        {
+            // Nobody else can read this file, so copying fails after the old files are gone.
+            const wil::unique_hfile lock{CreateFileW((source / L"new.dll").c_str(), GENERIC_READ, 0, nullptr,
+                                                     OPEN_EXISTING, 0, nullptr)};
+            Assert::IsTrue(lock.is_valid());
+            const auto failure = Install(source, target);
+            Assert::IsTrue(failure.has_value());
+            Assert::IsTrue(failure->remaining == InstallationFailure::Remaining::OldVersion);
+        }
+        AssertOldVersion(target);
+        Assert::IsFalse(fs::exists(target / L"new.dll"));
+
+        {
+            // Here already removing the old files fails.
+            const wil::unique_hfile lock{CreateFileW((target / L"old.dll").c_str(), GENERIC_READ,
+                                                     FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr)};
+            Assert::IsTrue(lock.is_valid());
+            const auto failure = Install(source, target);
+            Assert::IsTrue(failure.has_value());
+            Assert::IsTrue(failure->remaining == InstallationFailure::Remaining::OldVersion);
+        }
+        AssertOldVersion(target);
+        Clean(folder);
+    }
+
+    TEST_METHOD(OtherFoldersAreNotProgramFolders)
+    {
+        const TestFolder folder;
+        CreateProgram(folder.Path() / L"good", "x", "x.dll");
+        Assert::IsTrue(UpdateInstaller::IsProgramFolder(folder.Path() / L"good"));
+        Assert::IsFalse(UpdateInstaller::IsProgramFolder(folder.Path()));
+        // A list that leads out of the folder.
+        WriteFile(folder.Path() / L"good" / L"package-contents.txt",
+                  "Skerry.exe\npackage-contents.txt\n..\\mine.txt\n");
+        Assert::IsFalse(UpdateInstaller::IsProgramFolder(folder.Path() / L"good"));
+    }
+
+private:
+    std::optional<InstallationFailure> Install(const fs::path& source, const fs::path& target)
+    {
+        return UpdateInstaller{m_files}.Install(source, target);
+    }
+
+    static void AssertOldVersion(const fs::path& target)
+    {
+        for (const wchar_t* name : {L"Skerry.exe", L"icons\\a.svg", L"old.dll"})
+        {
+            Assert::AreEqual("old", ReadFile(target / name).c_str(), name);
+        }
+        Assert::IsFalse(fs::exists(target / L"Vorherige Version"));
+    }
+
+    void Clean(const TestFolder& folder)
+    {
+        RecycledTestFiles{folder.Path()}.Remove(m_files);
+    }
+
+    ShellThread m_thread{[] { std::abort(); }};
+    FileOperationService m_files{m_thread, WindowsDialogs::Suppress};
+};
+
+} // namespace skerry::tests

@@ -14,6 +14,7 @@ A modern file manager for Windows 10 and 11 with its own design, written in C++ 
 - A sidebar with pinned folders as a grid that you can rearrange, and drives with their free space
 - Six color styles, each in light and dark
 - A settings page for colors, scroll speed and the entries of the context menu
+- Updates from GitHub, only when you ask for them
 - Its own context menu, with the classic Windows menu one click away
 
 ## Build

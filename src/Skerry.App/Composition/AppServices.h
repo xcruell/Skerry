@@ -15,7 +15,9 @@
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
 #include "Themes/ThemeService.h"
+#include "Updates/UpdateService.h"
 #include "ViewModels/MenuOptions.h"
+#include "ViewModels/UpdateViewModel.h"
 #include "ViewModels/ViewOptions.h"
 
 namespace skerry
@@ -48,6 +50,10 @@ struct AppServices
     ViewOptions viewOptions;
     WheelScrolling scrolling;
     MenuOptions menuOptions;
+    // Of its own, because a download may take long.
+    ShellThread updateThread;
+    UpdateService updateService;
+    UpdateViewModel updates;
 };
 
 } // namespace skerry

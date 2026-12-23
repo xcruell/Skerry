@@ -57,6 +57,15 @@
     <ClInclude Include="Shell\ShellItems.h" />
     <ClInclude Include="Shell\ThumbnailLoader.h" />
     <ClInclude Include="Shell\ThumbnailService.h" />
+    <ClInclude Include="Platform\Json.h" />
+    <ClInclude Include="Platform\HttpsRequest.h" />
+    <ClInclude Include="Platform\ProgramStart.h" />
+    <ClInclude Include="Domain\VersionNumber.h" />
+    <ClInclude Include="Updates\CheckedFile.h" />
+    <ClInclude Include="Updates\Release.h" />
+    <ClInclude Include="Updates\StartOptions.h" />
+    <ClInclude Include="Updates\UpdateInstaller.h" />
+    <ClInclude Include="Updates\UpdateService.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Domain\DropAction.cpp" />
@@ -87,6 +96,15 @@
     <ClCompile Include="Shell\ShellItems.cpp" />
     <ClCompile Include="Shell\ThumbnailLoader.cpp" />
     <ClCompile Include="Shell\ThumbnailService.cpp" />
+    <ClCompile Include="Platform\Json.cpp" />
+    <ClCompile Include="Platform\HttpsRequest.cpp" />
+    <ClCompile Include="Platform\ProgramStart.cpp" />
+    <ClCompile Include="Domain\VersionNumber.cpp" />
+    <ClCompile Include="Updates\CheckedFile.cpp" />
+    <ClCompile Include="Updates\Release.cpp" />
+    <ClCompile Include="Updates\StartOptions.cpp" />
+    <ClCompile Include="Updates\UpdateInstaller.cpp" />
+    <ClCompile Include="Updates\UpdateService.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

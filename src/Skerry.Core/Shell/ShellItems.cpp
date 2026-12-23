@@ -1,6 +1,7 @@
 #include "ShellItems.h"
 
 #include <memory>
+#include <utility>
 
 #include <ShlObj.h>
 #include <wil/resource.h>
@@ -25,6 +26,49 @@ Result<wil::com_ptr<IShellItem>> FindShellItem(const std::wstring& path)
         return FileError::FromHresult(result, path);
     }
     return item;
+}
+
+Result<std::vector<wil::com_ptr<IShellItem>>> FindShellItems(const std::vector<std::wstring>& paths)
+{
+    std::vector<wil::com_ptr<IShellItem>> items;
+    // Windows would otherwise look up the whole path again for every file.
+    std::wstring folderPath;
+    wil::com_ptr<IShellItem> folder;
+    for (const std::wstring& path : paths)
+    {
+        const size_t separator = path.rfind(L'\\');
+        const bool hasName = separator != std::wstring::npos && separator + 1 < path.size();
+        // Drives have no parent folder, and for a single path the detour is not worth it.
+        if (!hasName || paths.size() == 1)
+        {
+            const auto item = FindShellItem(path);
+            if (!item.HasValue())
+            {
+                return item.Error();
+            }
+            items.push_back(item.Value());
+            continue;
+        }
+        if (const std::wstring parent = path.substr(0, separator + 1); !folder || parent != folderPath)
+        {
+            const auto found = FindShellItem(parent);
+            if (!found.HasValue())
+            {
+                return found.Error();
+            }
+            folder = found.Value();
+            folderPath = parent;
+        }
+        wil::com_ptr<IShellItem> item;
+        if (const HRESULT result = SHCreateItemFromRelativeName(folder.get(), path.c_str() + separator + 1,
+                                                                nullptr, IID_PPV_ARGS(&item));
+            FAILED(result))
+        {
+            return FileError::FromHresult(result, path);
+        }
+        items.push_back(std::move(item));
+    }
+    return items;
 }
 
 Result<wil::com_ptr<IShellItemArray>> CreateShellItemArray(const std::vector<std::wstring>& paths)

@@ -9,5 +9,7 @@
 packages/
 build/
 TestResults/
-tests
-docs
+
+# Screenshots, some of other programs or with private paths
+docs/*.png
+docs/design/*.png

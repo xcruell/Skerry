@@ -15,7 +15,9 @@ AppServices::AppServices()
       fileOperations{operationThread, WindowsDialogs::Show},
       menuThread{[this] { errors.ReportCurrentException(L"Windows-Menü"); }}, classicMenu{menuThread},
       settings{SettingsStore{SettingsFile()}, errors}, themes{settings}, viewOptions{settings},
-      scrolling{settings, errors}, menuOptions{settings}
+      scrolling{settings, errors}, menuOptions{settings},
+      updateThread{[this] { errors.ReportCurrentException(L"Update"); }},
+      updateService{updateThread, fileOperations, UpdateDirectory()}, updates{updateService, errors}
 {
 }
 

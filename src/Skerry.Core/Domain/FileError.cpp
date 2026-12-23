@@ -4,6 +4,7 @@
 #include <utility>
 
 #include <Windows.h>
+#include <winhttp.h>
 #include <sherrors.h>
 #include <wil/result.h>
 
@@ -48,6 +49,18 @@ FileErrorKind KindOf(unsigned long code)
     case ERROR_INVALID_NAME:
     case ERROR_BAD_PATHNAME:
         return FileErrorKind::InvalidPath;
+    case ERROR_FILE_CORRUPT:
+        return FileErrorKind::Damaged;
+    case ERROR_CANCELLED:
+        return FileErrorKind::Cancelled;
+    case ERROR_WINHTTP_CANNOT_CONNECT:
+    case ERROR_WINHTTP_CONNECTION_ERROR:
+    case ERROR_WINHTTP_NAME_NOT_RESOLVED:
+    case ERROR_WINHTTP_SECURE_FAILURE:
+    case ERROR_WINHTTP_TIMEOUT:
+        return FileErrorKind::NoConnection;
+    case ERROR_WINHTTP_INVALID_SERVER_RESPONSE:
+        return FileErrorKind::UnexpectedReply;
     default:
         return FileErrorKind::Other;
     }
@@ -119,6 +132,14 @@ std::wstring FileError::Message() const
         return L"Ein Ordner passt nicht in sich selbst.";
     case FileErrorKind::DiskFull:
         return L"Auf dem Laufwerk ist nicht genug Platz.";
+    case FileErrorKind::Damaged:
+        return L"Die Datei ist beschädigt oder unvollständig.";
+    case FileErrorKind::Cancelled:
+        return L"Der Vorgang wurde abgebrochen.";
+    case FileErrorKind::NoConnection:
+        return L"GitHub ist nicht erreichbar. Besteht eine Internetverbindung?";
+    case FileErrorKind::UnexpectedReply:
+        return L"GitHub hat anders geantwortet als erwartet. Versuche es später noch einmal.";
     case FileErrorKind::Other:
         return std::format(L"Windows meldet den Fehler 0x{:X}.", code);
     }

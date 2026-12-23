@@ -19,6 +19,12 @@ enum class FileErrorKind
     // A folder cannot be put into itself.
     IntoItself,
     DiskFull,
+    // The content is not what it should be.
+    Damaged,
+    Cancelled,
+    // GitHub cannot be reached, or answers with something else.
+    NoConnection,
+    UnexpectedReply,
     Other,
 };
 

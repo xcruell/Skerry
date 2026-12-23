@@ -1,0 +1,187 @@
+#include <algorithm>
+#include <fstream>
+
+#include <Windows.h>
+#include <CppUnitTest.h>
+#include <ShObjIdl_core.h>
+#include <sddl.h>
+#include <wil/com.h>
+#include <wil/resource.h>
+#include <wil/result.h>
+
+#include "FileSystem/DirectoryReader.h"
+#include "FileSystem/DriveReader.h"
+#include "TestFolder.h"
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace skerry::tests
+{
+
+namespace
+{
+
+Result<std::vector<FileItem>> Read(const std::filesystem::path& path)
+{
+    return DirectoryReader{}.Read(FolderPath::Parse(path.wstring()).Value(), {}).value();
+}
+
+// Takes away the right to list a folder, and gives it back so that the folder can be removed.
+class UnreadableFolder
+{
+public:
+    explicit UnreadableFolder(std::filesystem::path path) : m_path{std::move(path)}
+    {
+        std::filesystem::create_directory(m_path);
+        Apply(L"D:P(D;;0x1;;;WD)(A;;FA;;;WD)");
+    }
+    ~UnreadableFolder()
+    {
+        Apply(L"D:P(A;;FA;;;WD)");
+    }
+    UnreadableFolder(const UnreadableFolder&) = delete;
+    UnreadableFolder& operator=(const UnreadableFolder&) = delete;
+
+private:
+    void Apply(const wchar_t* rights) const
+    {
+        wil::unique_hlocal_security_descriptor descriptor;
+        FAIL_FAST_IF_WIN32_BOOL_FALSE(ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            rights, SDDL_REVISION_1, &descriptor, nullptr));
+        FAIL_FAST_IF_WIN32_BOOL_FALSE(
+            SetFileSecurityW(m_path.c_str(), DACL_SECURITY_INFORMATION, descriptor.get()));
+    }
+
+    std::filesystem::path m_path;
+};
+
+} // namespace
+
+TEST_CLASS(DirectoryReaderTests)
+{
+public:
+    TEST_METHOD(ReportsFilesFoldersAndHiddenEntries)
+    {
+        const TestFolder folder;
+        std::filesystem::create_directory(folder.Path() / L"sub");
+        std::ofstream{folder.Path() / L"Größe.txt"} << "12345";
+        std::ofstream{folder.Path() / L"hidden"} << "";
+        THROW_IF_WIN32_BOOL_FALSE(
+            SetFileAttributesW((folder.Path() / L"hidden").c_str(), FILE_ATTRIBUTE_HIDDEN));
+
+        const auto result = Read(folder.Path());
+        const auto& items = result.Value();
+        Assert::AreEqual(size_t{3}, items.size());
+        const auto find = [&](std::wstring_view name) {
+            const auto item = std::ranges::find(items, name, &FileItem::name);
+            Assert::IsTrue(item != items.end(), name.data());
+            return *item;
+        };
+        Assert::IsTrue(find(L"sub").isFolder);
+        Assert::IsTrue(find(L"hidden").isHidden);
+        const FileItem file = find(L"Größe.txt");
+        Assert::IsTrue(!file.isFolder && !file.isHidden && file.isContentLocal && file.size == 5 &&
+                       file.modified != 0);
+    }
+
+    TEST_METHOD(EmptyFolderIsNotAnError)
+    {
+        const TestFolder folder;
+        Assert::IsTrue(Read(folder.Path()).Value().empty());
+    }
+
+    TEST_METHOD(ReportsErrorsInsteadOfAnEmptyList)
+    {
+        const TestFolder folder;
+        std::ofstream{folder.Path() / L"file"} << "";
+        const UnreadableFolder locked{folder.Path() / L"locked"};
+
+        Assert::IsTrue(Read(folder.Path() / L"missing").Error().kind == FileErrorKind::NotFound);
+        Assert::IsTrue(Read(folder.Path() / L"file").Error().kind == FileErrorKind::NotAFolder);
+        Assert::IsTrue(Read(folder.Path() / L"locked").Error().kind == FileErrorKind::AccessDenied);
+    }
+
+    TEST_METHOD(ReadsPathsBeyondMaxPath)
+    {
+        const TestFolder folder;
+        std::wstring path = ToExtendedPath(folder.Path().wstring());
+        for (int i = 0; i < 4; ++i)
+        {
+            path += L"\\" + std::wstring(100, L'x');
+            THROW_IF_WIN32_BOOL_FALSE(CreateDirectoryW(path.c_str(), nullptr));
+        }
+        THROW_IF_WIN32_BOOL_FALSE(CreateDirectoryW((path + L"\\inner").c_str(), nullptr));
+
+        const auto result = Read(path);
+        const std::wstring name = result.Value().at(0).name;
+        // Removed here, because std::filesystem cannot delete such paths without the prefix.
+        std::filesystem::remove_all(ToExtendedPath((folder.Path() / std::wstring(100, L'x')).wstring()));
+        Assert::AreEqual(L"inner", name.c_str());
+    }
+
+    TEST_METHOD(StopsOnRequest)
+    {
+        const TestFolder folder;
+        std::stop_source stop;
+        stop.request_stop();
+        Assert::IsFalse(DirectoryReader{}
+                            .Read(FolderPath::Parse(folder.Path().wstring()).Value(), stop.get_token())
+                            .has_value());
+    }
+};
+
+TEST_CLASS(DriveReaderTests)
+{
+public:
+    TEST_METHOD(ListsTheSystemDriveAndReadsItsSpace)
+    {
+        const std::wstring systemRoot = std::filesystem::temp_directory_path().root_path().wstring();
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const auto drives = ListDrives();
+        const auto drive = std::ranges::find(drives, systemRoot, &Drive::root);
+        Assert::IsTrue(drive != drives.end());
+        const auto space = ReadDriveSpace(*drive);
+        Assert::IsTrue(space.Value().total > 0 && space.Value().free <= space.Value().total);
+    }
+
+    TEST_METHOD(FindsNetworkLocationsWithoutTheNetwork)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto add = [&](const wchar_t* name, const wchar_t* target) {
+            std::filesystem::create_directory(folder.Path() / name);
+            const auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink, CLSCTX_INPROC_SERVER);
+            THROW_IF_FAILED(link->SetPath(target));
+            THROW_IF_FAILED(
+                link.query<IPersistFile>()->Save((folder.Path() / name / L"target.lnk").c_str(), TRUE));
+        };
+        add(L"Daten", L"\\\\skerry.invalid\\share");
+        add(L"Lokal", L"C:\\Windows");
+        std::filesystem::create_directory(folder.Path() / L"Leer");
+
+        const auto locations = ListNetworkLocations(folder.Path());
+        Assert::AreEqual(size_t{1}, locations.size());
+        Assert::AreEqual(L"\\\\skerry.invalid\\share\\", locations[0].root.c_str());
+        Assert::AreEqual(L"Daten", locations[0].name.c_str());
+        Assert::IsTrue(locations[0].kind == DriveKind::Network);
+        Assert::IsTrue(ListNetworkLocations(folder.Path() / L"fehlt").empty());
+    }
+
+    TEST_METHOD(ReportsMissingDrives)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const auto drives = ListDrives();
+        for (wchar_t letter = L'Z'; letter > L'C'; --letter)
+        {
+            const std::wstring root{letter, L':', L'\\'};
+            if (std::ranges::find(drives, root, &Drive::root) == drives.end())
+            {
+                Assert::IsFalse(ReadDriveSpace({root}).HasValue());
+                return;
+            }
+        }
+        Assert::Fail(L"No free drive letter to test with");
+    }
+};
+
+} // namespace skerry::tests

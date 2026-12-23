@@ -130,9 +130,13 @@ void MainWindow::ShowSettings()
         };
     };
     const auto page = make<SettingsView>(
-        m_services.themes, m_services.scrolling, m_services.menuOptions, m_services.errors,
-        withWindow([](MainWindow& self) { self.CloseSettings(); }),
-        withWindow([](MainWindow& self, std::wstring path) { self.m_tabs->Active()->folder->GoTo(path); }));
+        m_services.themes, m_services.scrolling, m_services.menuOptions, m_services.updates,
+        m_services.errors,
+        SettingsView::WindowActions{.closePage = withWindow([](MainWindow& self) { self.CloseSettings(); }),
+                                    .openFolder = withWindow([](MainWindow& self, std::wstring path) {
+                                        self.m_tabs->Active()->folder->GoTo(path);
+                                    }),
+                                    .closeProgram = withWindow([](MainWindow& self) { self.Close(); })});
     SettingsHost().Child(page);
     SettingsHost().Visibility(Microsoft::UI::Xaml::Visibility::Visible);
     SettingsHost().UpdateLayout();

@@ -1,0 +1,481 @@
+#include <CppUnitTest.h>
+
+#include <chrono>
+#include <format>
+#include <fstream>
+#include <future>
+#include <iterator>
+
+#include <Windows.h>
+#include <shellapi.h>
+#include <wil/resource.h>
+
+#include "Domain/FileName.h"
+#include "Operations/FileOperationService.h"
+#include "Shell/FileClipboard.h"
+#include "Shell/ShellContextMenu.h"
+#include "Shell/ShellItems.h"
+#include "TestFolder.h"
+
+using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
+using Microsoft::VisualStudio::CppUnitTestFramework::Logger;
+
+namespace skerry::tests
+{
+
+namespace fs = std::filesystem;
+
+namespace
+{
+
+void WriteFile(const fs::path& path, std::string_view content)
+{
+    std::ofstream file{path, std::ios::binary};
+    file << content;
+    Assert::IsTrue(file.good());
+}
+
+std::string ReadFile(const fs::path& path)
+{
+    std::ifstream file{path, std::ios::binary};
+    Assert::IsTrue(file.good(), path.c_str());
+    return {std::istreambuf_iterator<char>{file}, {}};
+}
+
+// Runs operations and waits for them. All files lie below a TestFolder.
+class Operations
+{
+public:
+    template <typename... Parameters, typename... Arguments>
+    FileOperationOutcome Run(void (FileOperationService::*operation)(Parameters...), Arguments... arguments)
+    {
+        auto done = std::make_shared<std::promise<FileOperationOutcome>>();
+        auto future = done->get_future();
+        (m_service.*operation)(std::move(arguments)...,
+                               [done](FileOperationOutcome outcome) { done->set_value(std::move(outcome)); });
+        Assert::IsTrue(future.wait_for(std::chrono::seconds{30}) == std::future_status::ready,
+                       L"The operation did not finish. Is a dialog open?");
+        FileOperationOutcome outcome = future.get();
+        if (outcome.error)
+        {
+            Logger::WriteMessage(std::format(L"error 0x{:X}\n", outcome.error->code).c_str());
+        }
+        return outcome;
+    }
+
+    void Undo(const FileOperationOutcome& outcome)
+    {
+        Assert::IsFalse(outcome.undo.empty());
+        const auto undone = Run(&FileOperationService::Undo, outcome.undo);
+        Assert::IsFalse(undone.error.has_value());
+        Assert::IsFalse(undone.wasCancelled);
+        EmptyRecycleBin(undone);
+    }
+
+    // Removes what the test put into the recycle bin of the user, and nothing else.
+    void EmptyRecycleBin(const FileOperationOutcome& outcome)
+    {
+        for (const UndoStep& step : outcome.undo)
+        {
+            if (step.path.find(L"\\$R") == std::wstring::npos)
+            {
+                continue;
+            }
+            // Windows keeps the original location in a second file.
+            std::wstring information = step.path;
+            information[information.rfind(L'\\') + 2] = L'I';
+            for (const std::wstring& path : {step.path, information})
+            {
+                if (!fs::exists(path))
+                {
+                    continue;
+                }
+                Assert::IsFalse(
+                    Run(&FileOperationService::DeletePermanently, std::vector{path}).error.has_value());
+            }
+        }
+    }
+
+private:
+    ShellThread m_thread{[] { std::abort(); }};
+    FileOperationService m_service{m_thread, WindowsDialogs::Suppress};
+};
+
+void AssertSucceeded(const FileOperationOutcome& outcome)
+{
+    Assert::IsFalse(outcome.error.has_value());
+    Assert::IsFalse(outcome.wasCancelled);
+    Assert::IsFalse(outcome.needsPermanentDeletion);
+}
+
+using Paths = std::vector<std::wstring>;
+
+} // namespace
+
+TEST_CLASS(FileOperationTests)
+{
+public:
+    TEST_METHOD(CopyKeepsTheSourceAndCanBeUndone)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"Quelle";
+        const fs::path target = folder.Path() / L"Ziel";
+        fs::create_directories(source / L"tief" / L"tiefer");
+        fs::create_directory(target);
+        WriteFile(source / L"tief" / L"tiefer" / L"a.txt", "a");
+        WriteFile(folder.Path() / L"b.txt", "b");
+
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::Copy, Paths{source, folder.Path() / L"b.txt"},
+                           target.wstring(), NameConflict::Ask);
+        AssertSucceeded(outcome);
+        Assert::AreEqual("a", ReadFile(target / L"Quelle" / L"tief" / L"tiefer" / L"a.txt").c_str());
+        Assert::AreEqual("b", ReadFile(target / L"b.txt").c_str());
+        Assert::IsTrue(fs::exists(source));
+        Assert::IsTrue(outcome.created == Paths{target / L"Quelle", target / L"b.txt"});
+        // The content of the folder is taken back together with it.
+        Assert::AreEqual(size_t{2}, outcome.undo.size());
+
+        operations.Undo(outcome);
+        Assert::IsTrue(fs::is_empty(target));
+        Assert::AreEqual("a", ReadFile(source / L"tief" / L"tiefer" / L"a.txt").c_str());
+    }
+
+    TEST_METHOD(KeepBothNeverReplaces)
+    {
+        const TestFolder folder;
+        const fs::path file = folder.Path() / L"a.txt";
+        WriteFile(file, "original");
+
+        Operations operations;
+        const auto outcome = operations.Run(&FileOperationService::Copy, Paths{file}, folder.Path().wstring(),
+                                            NameConflict::KeepBoth);
+        AssertSucceeded(outcome);
+        Assert::AreEqual(size_t{1}, outcome.created.size());
+        Assert::AreNotEqual(file.wstring(), outcome.created.front());
+        Assert::AreEqual("original", ReadFile(outcome.created.front()).c_str());
+
+        operations.Undo(outcome);
+        Assert::AreEqual("original", ReadFile(file).c_str());
+        Assert::AreEqual(ptrdiff_t{1}, std::distance(fs::directory_iterator{folder.Path()}, {}));
+    }
+
+    TEST_METHOD(ConflictsNeverReplaceWithoutAQuestion)
+    {
+        const TestFolder folder;
+        const fs::path target = folder.Path() / L"Ziel";
+        fs::create_directory(target);
+        WriteFile(folder.Path() / L"a.txt", "new");
+        WriteFile(target / L"a.txt", "old");
+
+        Operations operations;
+        for (const bool isMove : {false, true})
+        {
+            const Paths source{folder.Path() / L"a.txt"};
+            const auto outcome = isMove
+                                     ? operations.Run(&FileOperationService::Move, source, target.wstring())
+                                     : operations.Run(&FileOperationService::Copy, source, target.wstring(),
+                                                      NameConflict::Ask);
+            Assert::IsTrue(outcome.undo.empty());
+            Assert::IsTrue(outcome.error.value().kind == FileErrorKind::AlreadyExists);
+            Assert::AreEqual("old", ReadFile(target / L"a.txt").c_str());
+            Assert::AreEqual("new", ReadFile(folder.Path() / L"a.txt").c_str());
+        }
+    }
+
+    TEST_METHOD(UndoOfAMergeKeepsWhatWasThereBefore)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"Quelle" / L"Gleich";
+        const fs::path target = folder.Path() / L"Ziel";
+        fs::create_directories(source);
+        fs::create_directories(target / L"Gleich");
+        WriteFile(source / L"neu.txt", "new");
+        WriteFile(target / L"Gleich" / L"alt.txt", "old");
+
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::Copy, Paths{source}, target.wstring(), NameConflict::Ask);
+        AssertSucceeded(outcome);
+        Assert::AreEqual("new", ReadFile(target / L"Gleich" / L"neu.txt").c_str());
+        Assert::AreEqual("old", ReadFile(target / L"Gleich" / L"alt.txt").c_str());
+        operations.Undo(outcome);
+        Assert::AreEqual("old", ReadFile(target / L"Gleich" / L"alt.txt").c_str());
+        Assert::IsFalse(fs::exists(target / L"Gleich" / L"neu.txt"));
+        Assert::AreEqual("new", ReadFile(source / L"neu.txt").c_str());
+    }
+
+    TEST_METHOD(MoveCanBeUndone)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"Ordner";
+        const fs::path target = folder.Path() / L"Ziel";
+        fs::create_directories(source / L"tief");
+        fs::create_directory(target);
+        WriteFile(source / L"tief" / L"a.txt", "a");
+
+        Operations operations;
+        const auto outcome = operations.Run(&FileOperationService::Move, Paths{source}, target.wstring());
+        AssertSucceeded(outcome);
+        Assert::IsFalse(fs::exists(source));
+        Assert::AreEqual("a", ReadFile(target / L"Ordner" / L"tief" / L"a.txt").c_str());
+
+        operations.Undo(outcome);
+        Assert::AreEqual("a", ReadFile(source / L"tief" / L"a.txt").c_str());
+        Assert::IsTrue(fs::is_empty(target));
+    }
+
+    TEST_METHOD(AFolderDoesNotFitIntoItself)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"Ordner";
+        fs::create_directories(source / L"tief");
+        WriteFile(source / L"a.txt", "a");
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::Move, Paths{source}, (source / L"tief").wstring());
+        Assert::IsTrue(outcome.error.value().kind == FileErrorKind::IntoItself);
+        Assert::AreEqual("a", ReadFile(source / L"a.txt").c_str());
+    }
+
+    TEST_METHOD(RenameCanBeUndone)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"alt.txt", "a");
+
+        Operations operations;
+        const auto outcome = operations.Run(&FileOperationService::Rename,
+                                            (folder.Path() / L"alt.txt").wstring(), std::wstring{L"neu.md"});
+        AssertSucceeded(outcome);
+        Assert::IsTrue(outcome.created == Paths{folder.Path() / L"neu.md"});
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"neu.md").c_str());
+
+        operations.Undo(outcome);
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"alt.txt").c_str());
+        Assert::IsFalse(fs::exists(folder.Path() / L"neu.md"));
+    }
+
+    TEST_METHOD(RenameCanChangeOnlyTheCase)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"name.txt", "a");
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::Rename, (folder.Path() / L"name.txt").wstring(),
+                           std::wstring{L"Name.txt"});
+        AssertSucceeded(outcome);
+        Assert::AreEqual(L"Name.txt", fs::directory_iterator{folder.Path()}->path().filename().c_str());
+        Assert::AreEqual(size_t{1}, outcome.undo.size());
+    }
+
+    TEST_METHOD(RenameRefusesInvalidAndTakenNames)
+    {
+        const TestFolder folder;
+        fs::create_directory(folder.Path() / L"Ordner");
+        WriteFile(folder.Path() / L"a.txt", "a");
+        WriteFile(folder.Path() / L"b.txt", "b");
+        Operations operations;
+        for (const wchar_t* name : {L"Ordner\\a.txt", L"..\\a.txt", L"", L"b.txt"})
+        {
+            const auto outcome = operations.Run(&FileOperationService::Rename,
+                                                (folder.Path() / L"a.txt").wstring(), std::wstring{name});
+            Assert::IsTrue(outcome.error.has_value(), name);
+            Assert::IsTrue(outcome.undo.empty(), name);
+            Assert::AreEqual("a", ReadFile(folder.Path() / L"a.txt").c_str());
+            Assert::AreEqual("b", ReadFile(folder.Path() / L"b.txt").c_str());
+        }
+    }
+
+    TEST_METHOD(NewFolderChoosesAFreeName)
+    {
+        const TestFolder folder;
+        Operations operations;
+        const auto first = operations.Run(&FileOperationService::CreateFolder, folder.Path().wstring(),
+                                          std::wstring{L"Neuer Ordner"});
+        const auto second = operations.Run(&FileOperationService::CreateFolder, folder.Path().wstring(),
+                                           std::wstring{L"Neuer Ordner"});
+        AssertSucceeded(first);
+        AssertSucceeded(second);
+        Assert::IsTrue(fs::is_directory(first.created.at(0)));
+        Assert::IsTrue(fs::is_directory(second.created.at(0)));
+        Assert::AreNotEqual(first.created.at(0), second.created.at(0));
+
+        operations.Undo(second);
+        Assert::IsFalse(fs::exists(second.created.at(0)));
+        Assert::IsTrue(fs::exists(first.created.at(0)));
+    }
+
+    TEST_METHOD(RecycledFilesComeBack)
+    {
+        const TestFolder folder;
+        const fs::path directory = folder.Path() / L"Ordner";
+        fs::create_directory(directory);
+        WriteFile(directory / L"a.txt", "a");
+        WriteFile(folder.Path() / L"b.txt", "b");
+
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::Recycle, Paths{directory, folder.Path() / L"b.txt"});
+        AssertSucceeded(outcome);
+        Assert::IsTrue(fs::is_empty(folder.Path()));
+        Assert::AreEqual(size_t{2}, outcome.undo.size());
+        for (const UndoStep& step : outcome.undo)
+        {
+            Assert::IsTrue(step.path.find(L"$Recycle.Bin") != std::wstring::npos ||
+                               step.path.find(L"$RECYCLE.BIN") != std::wstring::npos,
+                           step.path.c_str());
+        }
+
+        operations.Undo(outcome);
+        Assert::AreEqual("a", ReadFile(directory / L"a.txt").c_str());
+        Assert::AreEqual("b", ReadFile(folder.Path() / L"b.txt").c_str());
+        operations.EmptyRecycleBin(outcome);
+    }
+
+    TEST_METHOD(DeletingAJunctionKeepsItsTarget)
+    {
+        const TestFolder folder;
+        const fs::path target = folder.Path() / L"Ziel";
+        const fs::path junction = folder.Path() / L"Verweis";
+        fs::create_directory(target);
+        WriteFile(target / L"a.txt", "a");
+        const std::wstring command =
+            std::format(L"/c mklink /J \"{}\" \"{}\"", junction.wstring(), target.wstring());
+        SHELLEXECUTEINFOW info{.cbSize = sizeof(info),
+                               .fMask = SEE_MASK_NOCLOSEPROCESS,
+                               .lpFile = L"cmd.exe",
+                               .lpParameters = command.c_str(),
+                               .nShow = SW_HIDE};
+        Assert::IsTrue(ShellExecuteExW(&info));
+        const wil::unique_process_handle process{info.hProcess};
+        Assert::AreEqual(DWORD{WAIT_OBJECT_0}, WaitForSingleObject(process.get(), 10000));
+        Assert::IsTrue(fs::exists(junction / L"a.txt"));
+
+        Operations operations;
+        const auto outcome = operations.Run(&FileOperationService::Recycle, Paths{junction});
+        AssertSucceeded(outcome);
+        Assert::IsFalse(fs::exists(junction));
+        Assert::AreEqual("a", ReadFile(target / L"a.txt").c_str());
+        operations.EmptyRecycleBin(outcome);
+        Assert::AreEqual("a", ReadFile(target / L"a.txt").c_str());
+    }
+
+    TEST_METHOD(DeletePermanentlyLeavesNothingToUndo)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"a.txt", "a");
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::DeletePermanently, Paths{folder.Path() / L"a.txt"});
+        AssertSucceeded(outcome);
+        Assert::IsTrue(outcome.undo.empty());
+        Assert::IsFalse(fs::exists(folder.Path() / L"a.txt"));
+    }
+
+    TEST_METHOD(ReportsMissingAndLockedFiles)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"a.txt", "a");
+        WriteFile(folder.Path() / L"b.txt", "b");
+        Operations operations;
+
+        // One missing file stops everything before the first change.
+        const auto missing = operations.Run(&FileOperationService::Recycle,
+                                            Paths{folder.Path() / L"b.txt", folder.Path() / L"fehlt.txt"});
+        Assert::IsTrue(missing.error.value().kind == FileErrorKind::NotFound);
+        Assert::IsTrue(fs::exists(folder.Path() / L"b.txt"));
+
+        const wil::unique_hfile lock{CreateFileW((folder.Path() / L"a.txt").c_str(), GENERIC_READ, 0, nullptr,
+                                                 OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+        Assert::IsTrue(lock.is_valid());
+        const auto locked = operations.Run(&FileOperationService::Recycle, Paths{folder.Path() / L"a.txt"});
+        Assert::IsTrue(locked.error.value().kind == FileErrorKind::InUse);
+        Assert::IsTrue(locked.undo.empty());
+        Assert::IsTrue(fs::exists(folder.Path() / L"a.txt"));
+    }
+};
+
+TEST_CLASS(FileClipboardTests)
+{
+public:
+    // Without the real clipboard, which belongs to the user.
+    TEST_METHOD(FilesSurviveTheFormatOfTheClipboard)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"ä b.txt", "a");
+        fs::create_directory(folder.Path() / L"Ordner");
+        const Paths paths{folder.Path() / L"ä b.txt", folder.Path() / L"Ordner"};
+        for (const bool isCut : {false, true})
+        {
+            const auto data = CreateFileData(paths, isCut);
+            const ClipboardFiles files = ReadFileData(*data.Value());
+            Assert::IsTrue(files.paths == paths);
+            Assert::AreEqual(isCut, files.isCut);
+        }
+        Assert::IsTrue(CreateFileData({folder.Path() / L"fehlt"}, false).Error().kind ==
+                       FileErrorKind::NotFound);
+    }
+};
+
+TEST_CLASS(ShellItemTests)
+{
+public:
+    TEST_METHOD(MissingFilesAreReported)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"a.txt", "a");
+        const std::wstring missing = folder.Path() / L"fehlt.txt";
+
+        Assert::IsTrue(FindShellItem(missing).Error().kind == FileErrorKind::NotFound);
+        const auto items = CreateShellItemArray({folder.Path() / L"a.txt", missing});
+        Assert::IsTrue(items.Error().kind == FileErrorKind::NotFound);
+        Assert::AreEqual(missing, items.Error().path);
+    }
+
+    // With a missing file, no menu may open and wait for the user.
+    TEST_METHOD(ClassicMenuReportsMissingFiles)
+    {
+        const TestFolder folder;
+        for (const bool isBackground : {false, true})
+        {
+            std::promise<Result<bool>> promise;
+            ShellThread thread{[&] { promise.set_exception(std::current_exception()); }};
+            ShellContextMenu menu{thread};
+            menu.Show({{folder.Path() / L"fehlt"}, isBackground, {}},
+                      [&](Result<bool> result) { promise.set_value(std::move(result)); });
+            Assert::IsTrue(promise.get_future().get().Error().kind == FileErrorKind::NotFound);
+        }
+    }
+};
+
+TEST_CLASS(FileNameTests)
+{
+public:
+    TEST_METHOD(RecognizesInvalidNames)
+    {
+        for (const wchar_t* name :
+             {L"a", L"a.txt", L".gitignore", L"Bücher & Co (2)", L"console", L"COM0", L"a b"})
+        {
+            Assert::IsTrue(IsValidFileName(name), name);
+        }
+        for (const wchar_t* name : {L"", L".", L"..", L"a\\b", L"a/b", L"a:b", L"a?", L"a.", L"a ", L" a",
+                                    L"con", L"NUL.txt", L"lpt1", L"a\tb"})
+        {
+            Assert::IsFalse(IsValidFileName(name), name);
+        }
+        Assert::IsFalse(IsValidFileName(std::wstring(256, L'a')));
+    }
+
+    TEST_METHOD(ExtensionIsNotPartOfTheSelection)
+    {
+        Assert::AreEqual(size_t{1}, LengthWithoutExtension(L"a.txt", false));
+        Assert::AreEqual(size_t{5}, LengthWithoutExtension(L"a.txt", true));
+        Assert::AreEqual(size_t{10}, LengthWithoutExtension(L".gitignore", false));
+        Assert::AreEqual(size_t{4}, LengthWithoutExtension(L"name", false));
+    }
+};
+
+} // namespace skerry::tests

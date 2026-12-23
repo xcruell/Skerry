@@ -97,14 +97,14 @@ std::optional<FileError> CheckTarget(const std::vector<std::wstring>& paths, con
 std::optional<FileError> ForEachItem(const std::vector<std::wstring>& paths,
                                      const std::function<HRESULT(IShellItem* item)>& add)
 {
-    for (const std::wstring& path : paths)
+    const auto items = FindShellItems(paths);
+    if (!items.HasValue())
     {
-        const auto item = FindShellItem(path);
-        if (!item.HasValue())
-        {
-            return item.Error();
-        }
-        THROW_IF_FAILED(add(item.Value().get()));
+        return items.Error();
+    }
+    for (const auto& item : items.Value())
+    {
+        THROW_IF_FAILED(add(item.get()));
     }
     return std::nullopt;
 }

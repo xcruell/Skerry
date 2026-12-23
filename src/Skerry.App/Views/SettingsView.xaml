@@ -44,6 +44,17 @@
                     Text="Welche Einträge sollen erscheinen? Tastenkürzel funktionieren auch für ausgeblendete Einträge. Alle übrigen sind immer da." />
                 <StackPanel x:Name="MenuSwitches" />
 
+                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Updates" />
+                <TextBlock
+                    x:Name="UpdateText"
+                    AutomationProperties.LiveSetting="Polite"
+                    Style="{StaticResource SettingsTextStyle}" />
+                <Button
+                    x:Name="UpdateButton"
+                    Margin="{StaticResource SettingsTextMargin}"
+                    HorizontalAlignment="Left"
+                    Style="{StaticResource DialogButtonStyle}" />
+
                 <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Über Skerry" />
                 <TextBlock x:Name="VersionText" Style="{StaticResource SettingsTextStyle}" />
                 <TextBlock

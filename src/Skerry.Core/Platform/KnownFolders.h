@@ -10,6 +10,9 @@ namespace skerry
 // %LOCALAPPDATA%\Skerry\logs of the current user. The folder may not exist yet.
 [[nodiscard]] std::filesystem::path LogDirectory();
 
+// %LOCALAPPDATA%\Skerry\updates of the current user, for downloaded versions. Exists only during an update.
+[[nodiscard]] std::filesystem::path UpdateDirectory();
+
 // %APPDATA%\Skerry\settings.json of the current user. May not exist yet.
 [[nodiscard]] std::filesystem::path SettingsFile();
 
