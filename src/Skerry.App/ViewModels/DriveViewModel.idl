@@ -1,0 +1,19 @@
+namespace Skerry
+{
+    // One drive of the sidebar.
+    [default_interface]
+    runtimeclass DriveViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        String Name { get; };
+        String Path { get; };
+        // How much space is free, or why the drive cannot be read.
+        String Status { get; };
+        Microsoft.UI.Xaml.Media.ImageSource Icon { get; };
+
+        // Whether the space is known.
+        Boolean HasSpace { get; };
+        // From 0 to 100.
+        Double UsedPercent { get; };
+        Boolean IsAlmostFull { get; };
+    }
+}

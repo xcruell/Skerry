@@ -1,0 +1,126 @@
+#include "pch.h"
+#include "ViewModels/TargetActions.h"
+
+#include "ViewModels/FolderTabs.h"
+
+namespace skerry
+{
+
+using winrt::Windows::ApplicationModel::DataTransfer::Clipboard;
+using winrt::Windows::ApplicationModel::DataTransfer::DataPackage;
+
+TargetActions::TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
+                             FolderTabs& tabs, FileLauncher& launcher, ShellContextMenu& classicMenu)
+    : m_folder{std::move(folder)}, m_sidebar{std::move(sidebar)}, m_tabs{tabs}, m_launcher{launcher},
+      m_classicMenu{classicMenu}
+{
+}
+
+bool TargetActions::CanOpen(const ActionTarget& target) const
+{
+    return target.paths.size() == 1 && !target.isBackground;
+}
+
+bool TargetActions::CanOpenInNewTab(const ActionTarget& target) const
+{
+    return target.isFolder && !target.isBackground;
+}
+
+bool TargetActions::CanOpenWith(const ActionTarget& target) const
+{
+    return target.paths.size() == 1 && !target.isFolder;
+}
+
+bool TargetActions::CanPin(const ActionTarget& target) const
+{
+    return target.isFolder && !m_sidebar->IsPinned(target.paths.front());
+}
+
+bool TargetActions::CanUnpin(const ActionTarget& target) const
+{
+    return target.isFolder && m_sidebar->IsPinned(target.paths.front());
+}
+
+bool TargetActions::CanShowClassicMenu(const ActionTarget& target) const
+{
+    return HasPaths(target) && target.menuPosition.has_value();
+}
+
+bool TargetActions::HasPaths(const ActionTarget& target) const
+{
+    return !target.paths.empty();
+}
+
+void TargetActions::Open(const ActionTarget& target) const
+{
+    if (target.isFolder)
+    {
+        m_folder->GoTo(target.paths.front());
+    }
+    else
+    {
+        m_folder->OpenFile(target.paths.front());
+    }
+}
+
+void TargetActions::OpenInNewTab(const ActionTarget& target) const
+{
+    m_tabs.OpenInBackground(target.paths.front());
+}
+
+void TargetActions::OpenWith(const ActionTarget& target) const
+{
+    m_launcher.OpenWith(target.paths.front(),
+                        m_folder->NoticeOnFailure(L"Die Datei lässt sich nicht öffnen."));
+}
+
+void TargetActions::Pin(const ActionTarget& target) const
+{
+    m_sidebar->PinFolder(target.paths.front());
+}
+
+void TargetActions::Unpin(const ActionTarget& target) const
+{
+    m_sidebar->UnpinFolder(target.paths.front());
+}
+
+void TargetActions::CopyPath(const ActionTarget& target) const
+{
+    std::wstring text;
+    for (const std::wstring& path : target.paths)
+    {
+        text += text.empty() ? path : L"\r\n" + path;
+    }
+    DataPackage data;
+    data.SetText(text);
+    Clipboard::SetContent(data);
+    // Stays available after Skerry was closed.
+    Clipboard::Flush();
+}
+
+void TargetActions::ShowProperties(const ActionTarget& target) const
+{
+    m_launcher.ShowProperties(target.paths,
+                              m_folder->NoticeOnFailure(L"Die Eigenschaften lassen sich nicht anzeigen."));
+}
+
+void TargetActions::ShowClassicMenu(const ActionTarget& target) const
+{
+    const auto [x, y] = target.menuPosition.value();
+    m_classicMenu.Show(
+        {target.paths, target.isBackground, {x, y}},
+        [reload = m_folder->ReloadAfterwards(),
+         report = m_folder->NoticeOnFailure(L"Das Windows-Menü meldet einen Fehler.")](Result<bool> result) {
+            if (!result.HasValue())
+            {
+                report(result.Error());
+            }
+            else if (result.Value())
+            {
+                // Other programs may have changed files.
+                reload();
+            }
+        });
+}
+
+} // namespace skerry

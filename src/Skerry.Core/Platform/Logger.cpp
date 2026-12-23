@@ -7,6 +7,8 @@
 #include <wil/result.h>
 #include <wil/safecast.h>
 
+#include "Platform/Utf8.h"
+
 namespace skerry
 {
 
@@ -43,18 +45,6 @@ std::wstring ToSingleLine(std::wstring_view text)
             result += character;
         }
     }
-    return result;
-}
-
-std::string ToUtf8(std::wstring_view text)
-{
-    const int sourceLength = wil::safe_cast<int>(text.size());
-    const int length =
-        WideCharToMultiByte(CP_UTF8, 0, text.data(), sourceLength, nullptr, 0, nullptr, nullptr);
-    THROW_LAST_ERROR_IF(length == 0);
-    std::string result(static_cast<size_t>(length), '\0');
-    THROW_LAST_ERROR_IF(WideCharToMultiByte(CP_UTF8, 0, text.data(), sourceLength, result.data(), length,
-                                            nullptr, nullptr) == 0);
     return result;
 }
 

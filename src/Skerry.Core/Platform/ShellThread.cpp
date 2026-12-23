@@ -1,7 +1,8 @@
 #include "ShellThread.h"
 
-#include <objbase.h>
+#include <ole2.h>
 #include <utility>
+#include <wil/resource.h>
 #include <wil/result.h>
 
 namespace skerry
@@ -32,7 +33,9 @@ void ShellThread::Run(std::stop_token stop)
 {
     try
     {
-        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        // Also initializes COM. The clipboard needs OLE.
+        THROW_IF_FAILED(OleInitialize(nullptr));
+        const auto uninitialize = wil::scope_exit([] { OleUninitialize(); });
         while (!stop.stop_requested())
         {
             const HANDLE wake = m_wake.get();

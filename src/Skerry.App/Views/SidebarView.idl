@@ -1,0 +1,9 @@
+namespace Skerry
+{
+    // Pinned folders and drives. Has no constructor here, because MainWindow creates it with the objects it
+    // needs.
+    [default_interface]
+    runtimeclass SidebarView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

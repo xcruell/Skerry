@@ -9,17 +9,71 @@
 namespace skerry
 {
 
+namespace
+{
+
+constexpr const wchar_t* FolderType = L"Ordner";
+
+} // namespace
+
+std::wstring FormatSize(uint64_t bytes)
+{
+    wchar_t size[64]{};
+    THROW_IF_FAILED(
+        StrFormatByteSizeEx(bytes, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, size, ARRAYSIZE(size)));
+    return size;
+}
+
+std::wstring FormatModified(const FileItem& item)
+{
+    const ULARGE_INTEGER ticks{.QuadPart = item.modified};
+    const FILETIME fileTime{ticks.LowPart, ticks.HighPart};
+    SYSTEMTIME utc{};
+    THROW_IF_WIN32_BOOL_FALSE(FileTimeToSystemTime(&fileTime, &utc));
+    SYSTEMTIME local{};
+    THROW_IF_WIN32_BOOL_FALSE(SystemTimeToTzSpecificLocalTimeEx(nullptr, &utc, &local));
+
+    wchar_t date[80]{};
+    THROW_LAST_ERROR_IF(GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &local, nullptr, date,
+                                        ARRAYSIZE(date), nullptr) == 0);
+    wchar_t time[80]{};
+    THROW_LAST_ERROR_IF(GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, time,
+                                        ARRAYSIZE(time)) == 0);
+    return std::format(L"{} {}", date, time);
+}
+
+std::wstring DescribeType(const FileItem& item)
+{
+    if (item.isFolder)
+    {
+        return FolderType;
+    }
+    const wchar_t* const extension = PathFindExtensionW(item.name.c_str());
+    wchar_t name[256]{};
+    DWORD length = ARRAYSIZE(name);
+    // Fails for unknown types, and then the extension says more than an error.
+    if (*extension != L'\0' && AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_FRIENDLYDOCNAME,
+                                                 extension, nullptr, name, &length) == S_OK)
+    {
+        return name;
+    }
+    if (*extension == L'\0' || extension[1] == L'\0')
+    {
+        return L"Datei";
+    }
+    std::wstring type{extension + 1};
+    CharUpperBuffW(type.data(), static_cast<DWORD>(type.size()));
+    return type + L"-Datei";
+}
+
 std::wstring DescribeItem(const FileItem& item, std::optional<PixelSize> imageSize)
 {
     if (item.isFolder)
     {
-        return L"Ordner";
+        return FolderType;
     }
-    wchar_t size[64]{};
-    THROW_IF_FAILED(
-        StrFormatByteSizeEx(item.size, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, size, ARRAYSIZE(size)));
-    return imageSize ? std::format(L"{} × {} · {}", imageSize->width, imageSize->height, size)
-                     : std::wstring{size};
+    const std::wstring size = FormatSize(item.size);
+    return imageSize ? std::format(L"{} × {} · {}", imageSize->width, imageSize->height, size) : size;
 }
 
 } // namespace skerry

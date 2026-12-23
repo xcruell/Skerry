@@ -15,6 +15,12 @@ struct WindowTitleBar : WindowTitleBarT<WindowTitleBar>
     bool IsWindowMaximized() const noexcept;
     void IsWindowMaximized(bool value);
 
+    Microsoft::UI::Xaml::FrameworkElement Center();
+    void Center(Microsoft::UI::Xaml::FrameworkElement const& value);
+
+    Microsoft::UI::Xaml::FrameworkElement Tools();
+    void Tools(Microsoft::UI::Xaml::FrameworkElement const& value);
+
 private:
     bool m_isWindowMaximized{false};
 };

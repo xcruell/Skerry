@@ -1,0 +1,46 @@
+#pragma once
+
+#include "Composition/ErrorReporter.h"
+#include "Themes/IconProvider.h"
+#include "ViewModels/CommandRegistry.h"
+
+namespace skerry
+{
+
+// Builds a menu in the design of Skerry. The chosen command runs after the menu has closed, so that it can
+// show something of its own and the focus is back where it was.
+class CommandMenu
+{
+public:
+    CommandMenu(IconProvider& icons, ErrorReporter& errors);
+
+    // A row of icon buttons.
+    void AddQuickActions(const std::vector<Command>& commands);
+    void Add(const Command& command);
+    // For commands that make no sense at all for some targets.
+    void AddIfAvailable(const Command& command);
+    // Options, of which the active one is marked. Groups are separated by a line.
+    void AddOptions(const std::wstring& name, Icon icon, const std::vector<std::vector<Command>>& groups);
+    // Shows a line if entries follow.
+    void AddSeparator();
+
+    // position is relative to owner. Without it, the menu appears below owner.
+    void Show(winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
+              std::optional<winrt::Windows::Foundation::Point> position);
+    // For buttons near the right edge of the window. The menu extends to the left.
+    void ShowBelowButton(winrt::Microsoft::UI::Xaml::Controls::Button const& button);
+
+private:
+    void Append(winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase const& item);
+    [[nodiscard]] winrt::Microsoft::UI::Xaml::Controls::IconElement IconOf(Icon icon) const;
+    [[nodiscard]] std::function<void()> Choose(const Command& command) const;
+
+    IconProvider& m_icons;
+    ErrorReporter& m_errors;
+    winrt::Microsoft::UI::Xaml::Controls::MenuFlyout m_menu;
+    // Shared with the event handlers, because the menu lives longer than this object.
+    std::shared_ptr<std::optional<Command>> m_chosen{std::make_shared<std::optional<Command>>()};
+    bool m_needsSeparator{};
+};
+
+} // namespace skerry

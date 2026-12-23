@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Skerry.FolderItemsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:skerry="using:Skerry">
+    <UserControl.Resources>
+        <!-- The sizes of a tile come from ViewOptions. -->
+        <UniformGridLayout
+            x:Key="TileLayout"
+            ItemsJustification="Start"
+            MinColumnSpacing="{StaticResource TileSpacing}"
+            MinRowSpacing="{StaticResource TileSpacing}" />
+        <UniformGridLayout
+            x:Key="ListLayout"
+            ItemsStretch="Fill"
+            MinColumnSpacing="{StaticResource TileSpacing}"
+            MinItemHeight="{StaticResource RowHeight}"
+            MinItemWidth="{StaticResource ListItemWidth}" />
+        <StackLayout x:Key="DetailsLayout" />
+
+        <DataTemplate x:Key="TileTemplate" x:DataType="skerry:FileItemViewModel">
+            <ItemContainer
+                AutomationProperties.Name="{x:Bind Name}"
+                CanDrag="True"
+                DragStarting="StartDragging"
+                Style="{StaticResource TileStyle}">
+                <Grid Padding="{StaticResource TilePadding}" ToolTipService.ToolTip="{x:Bind Name}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Background="{ThemeResource PreviewPlate}"
+                        CornerRadius="{StaticResource PreviewRadius}"
+                        Visibility="{x:Bind HasPreviewPlate, Mode=OneWay}" />
+                    <Image
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
+                        Source="{x:Bind Thumbnail, Mode=OneWay}"
+                        Stretch="Fill" />
+                    <TextBlock
+                        Grid.Row="1"
+                        Margin="{StaticResource TileNameMargin}"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource BodyFontSize}"
+                        Foreground="{ThemeResource TextPrimary}"
+                        MaxLines="2"
+                        Text="{x:Bind Name}"
+                        TextAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Grid.Row="2"
+                        Margin="{StaticResource TileDetailsMargin}"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource CaptionFontSize}"
+                        Foreground="{ThemeResource TextSecondary}"
+                        Text="{x:Bind Details, Mode=OneWay}"
+                        TextAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </ItemContainer>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ListTemplate" x:DataType="skerry:FileItemViewModel">
+            <ItemContainer
+                AutomationProperties.Name="{x:Bind Name}"
+                CanDrag="True"
+                DragStarting="StartDragging"
+                CornerRadius="{StaticResource ControlRadius}"
+                Style="{StaticResource TileStyle}">
+                <Grid
+                    Height="{StaticResource RowHeight}"
+                    Padding="{StaticResource RowPadding}"
+                    ColumnSpacing="{StaticResource RowColumnSpacing}"
+                    ToolTipService.ToolTip="{x:Bind Name}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource RowIconWidth}" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Background="{ThemeResource PreviewPlate}"
+                        Visibility="{x:Bind HasPreviewPlate, Mode=OneWay}" />
+                    <Image
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
+                        Source="{x:Bind Thumbnail, Mode=OneWay}"
+                        Stretch="Fill" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource BodyFontSize}"
+                        Foreground="{ThemeResource TextPrimary}"
+                        Text="{x:Bind Name}"
+                        TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </ItemContainer>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DetailsTemplate" x:DataType="skerry:FileItemViewModel">
+            <ItemContainer
+                AutomationProperties.Name="{x:Bind Name}"
+                CanDrag="True"
+                DragStarting="StartDragging"
+                CornerRadius="{StaticResource ControlRadius}"
+                Style="{StaticResource TileStyle}">
+                <Grid
+                    Height="{StaticResource RowHeight}"
+                    Padding="{StaticResource RowPadding}"
+                    ColumnSpacing="{StaticResource RowColumnSpacing}"
+                    ToolTipService.ToolTip="{x:Bind Name}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource RowIconWidth}" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="{StaticResource ModifiedColumnWidth}" />
+                        <ColumnDefinition Width="{StaticResource TypeColumnWidth}" />
+                        <ColumnDefinition Width="{StaticResource SizeColumnWidth}" />
+                    </Grid.ColumnDefinitions>
+                    <Border
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Background="{ThemeResource PreviewPlate}"
+                        Visibility="{x:Bind HasPreviewPlate, Mode=OneWay}" />
+                    <Image
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
+                        Source="{x:Bind Thumbnail, Mode=OneWay}"
+                        Stretch="Fill" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource BodyFontSize}"
+                        Foreground="{ThemeResource TextPrimary}"
+                        Text="{x:Bind Name}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource CaptionFontSize}"
+                        Foreground="{ThemeResource TextSecondary}"
+                        Text="{x:Bind Modified, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        Grid.Column="3"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource CaptionFontSize}"
+                        Foreground="{ThemeResource TextSecondary}"
+                        Text="{x:Bind Type, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        Grid.Column="4"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource CaptionFontSize}"
+                        Foreground="{ThemeResource TextSecondary}"
+                        Text="{x:Bind Size, Mode=OneWay}"
+                        TextAlignment="Right"
+                        TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </ItemContainer>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- Transparent instead of empty, so that a right click works everywhere. -->
+    <Grid x:Name="Root" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Same columns as DetailsTemplate. -->
+        <Grid
+            x:Name="ColumnHeaders"
+            Margin="{StaticResource ColumnHeadersMargin}"
+            Padding="{StaticResource RowPadding}"
+            ColumnSpacing="{StaticResource RowColumnSpacing}"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{StaticResource RowIconWidth}" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{StaticResource ModifiedColumnWidth}" />
+                <ColumnDefinition Width="{StaticResource TypeColumnWidth}" />
+                <ColumnDefinition Width="{StaticResource SizeColumnWidth}" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="NameHeader" Grid.Column="1" Style="{StaticResource ColumnHeaderStyle}" />
+            <Button x:Name="ModifiedHeader" Grid.Column="2" Style="{StaticResource ColumnHeaderStyle}" />
+            <Button x:Name="TypeHeader" Grid.Column="3" Style="{StaticResource ColumnHeaderStyle}" />
+            <Button x:Name="SizeHeader" Grid.Column="4" HorizontalContentAlignment="Right" Style="{StaticResource ColumnHeaderStyle}" />
+        </Grid>
+
+        <ItemsView
+            x:Name="ItemsList"
+            Grid.Row="1"
+            Padding="{StaticResource ItemsPadding}"
+            AutomationProperties.Name="Ordnerinhalt"
+            IsItemInvokedEnabled="True"
+            SelectionMode="Extended" />
+
+        <Canvas x:Name="Overlay" Grid.Row="1" IsHitTestVisible="False">
+            <Grid x:Name="SelectionFrame" Visibility="Collapsed">
+                <Border
+                    Background="{ThemeResource Accent}"
+                    CornerRadius="{StaticResource SelectionRectangleRadius}"
+                    Opacity="{StaticResource SelectionRectangleOpacity}" />
+                <Border
+                    BorderBrush="{ThemeResource Accent}"
+                    BorderThickness="{StaticResource SelectionRectangleBorder}"
+                    CornerRadius="{StaticResource SelectionRectangleRadius}" />
+            </Grid>
+            <Border
+                x:Name="DropFrame"
+                BorderBrush="{ThemeResource Accent}"
+                BorderThickness="{StaticResource SelectionBorder}"
+                CornerRadius="{StaticResource TileRadius}"
+                Visibility="Collapsed" />
+        </Canvas>
+    </Grid>
+</UserControl>

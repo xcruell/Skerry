@@ -5,12 +5,22 @@ namespace Skerry
     runtimeclass FileItemViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
     {
         String Name { get; };
+        Boolean IsFolder { get; };
+        // The line below the name of a tile.
         String Details { get; };
+        // The columns of the details view.
+        String Modified { get; };
+        String Type { get; };
+        String Size { get; };
 
         // Null until it is loaded, and again after the entry left the screen.
         Microsoft.UI.Xaml.Media.ImageSource Thumbnail { get; };
         // In device-independent pixels, chosen so that every pixel of the thumbnail is one pixel of the screen.
         Double ThumbnailWidth { get; };
         Double ThumbnailHeight { get; };
+        // Lower for entries that were cut.
+        Double ImageOpacity { get; };
+        // Whether the image needs a plate behind it, so that light and dark motifs stay visible.
+        Boolean HasPreviewPlate { get; };
     }
 }

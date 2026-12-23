@@ -153,6 +153,11 @@ FolderPath FolderPath::Child(std::wstring_view folderName) const
     return FolderPath{PathOf(folderName)};
 }
 
+std::wstring_view RootOf(std::wstring_view path)
+{
+    return path.substr(0, RootLength(path));
+}
+
 std::wstring ToExtendedPath(std::wstring_view path)
 {
     if (path.starts_with(L"\\\\"))

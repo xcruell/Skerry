@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Skerry.ViewOptionsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Ansicht" />
+        <StackPanel x:Name="ModeChoices" Orientation="Horizontal" />
+        <StackPanel x:Name="TileSizePanel">
+            <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Kachelgröße" />
+            <Slider
+                x:Name="TileSizeSlider"
+                Margin="{StaticResource SliderMargin}"
+                AutomationProperties.Name="Kachelgröße"
+                IsThumbToolTipEnabled="False"
+                StepFrequency="{StaticResource TileSizeSliderStep}" />
+        </StackPanel>
+        <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Sortieren nach" />
+        <VariableSizedWrapGrid
+            x:Name="SortChoices"
+            ItemHeight="{StaticResource ChoiceHeight}"
+            MaximumRowsOrColumns="2"
+            Orientation="Horizontal" />
+        <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Reihenfolge" />
+        <StackPanel x:Name="DirectionChoices" Orientation="Horizontal" />
+    </StackPanel>
+</UserControl>

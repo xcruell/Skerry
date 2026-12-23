@@ -27,34 +27,64 @@
     <PackageReference Include="Microsoft.Windows.ImplementationLibrary" Version="1.0.260126.7" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Domain\DropAction.h" />
+    <ClInclude Include="Domain\EntryGrid.h" />
     <ClInclude Include="Domain\FileError.h" />
     <ClInclude Include="Domain\FileItem.h" />
     <ClInclude Include="Domain\FileItemFormatter.h" />
+    <ClInclude Include="Domain\FileName.h" />
     <ClInclude Include="Domain\FolderPath.h" />
     <ClInclude Include="Domain\NavigationHistory.h" />
     <ClInclude Include="Domain\Result.h" />
     <ClInclude Include="Domain\SortOrder.h" />
     <ClInclude Include="FileSystem\DirectoryReader.h" />
+    <ClInclude Include="FileSystem\DirectoryWatcher.h" />
+    <ClInclude Include="FileSystem\DriveReader.h" />
+    <ClInclude Include="Operations\FileOperationService.h" />
+    <ClInclude Include="Operations\OperationRecorder.h" />
     <ClInclude Include="Platform\KnownFolders.h" />
     <ClInclude Include="Platform\Logger.h" />
+    <ClInclude Include="Platform\MouseSettings.h" />
     <ClInclude Include="Platform\PlatformCapabilities.h" />
     <ClInclude Include="Platform\ShellThread.h" />
+    <ClInclude Include="Platform\Utf8.h" />
+    <ClInclude Include="Settings\SettingsStore.h" />
+    <ClInclude Include="Shell\FileClipboard.h" />
+    <ClInclude Include="Shell\FileDragging.h" />
     <ClInclude Include="Shell\FileLauncher.h" />
+    <ClInclude Include="Shell\QuickAccessService.h" />
+    <ClInclude Include="Shell\ShellContextMenu.h" />
+    <ClInclude Include="Shell\ShellItems.h" />
     <ClInclude Include="Shell\ThumbnailLoader.h" />
     <ClInclude Include="Shell\ThumbnailService.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Domain\DropAction.cpp" />
+    <ClCompile Include="Domain\EntryGrid.cpp" />
     <ClCompile Include="Domain\FileError.cpp" />
     <ClCompile Include="Domain\FileItemFormatter.cpp" />
+    <ClCompile Include="Domain\FileName.cpp" />
     <ClCompile Include="Domain\FolderPath.cpp" />
     <ClCompile Include="Domain\NavigationHistory.cpp" />
     <ClCompile Include="Domain\SortOrder.cpp" />
     <ClCompile Include="FileSystem\DirectoryReader.cpp" />
+    <ClCompile Include="FileSystem\DirectoryWatcher.cpp" />
+    <ClCompile Include="FileSystem\DriveReader.cpp" />
+    <ClCompile Include="Operations\FileOperationService.cpp" />
+    <ClCompile Include="Operations\OperationRecorder.cpp" />
     <ClCompile Include="Platform\KnownFolders.cpp" />
     <ClCompile Include="Platform\Logger.cpp" />
+    <ClCompile Include="Platform\MouseSettings.cpp" />
     <ClCompile Include="Platform\PlatformCapabilities.cpp" />
     <ClCompile Include="Platform\ShellThread.cpp" />
+    <ClCompile Include="Platform\Utf8.cpp" />
+    <ClCompile Include="Settings\SettingsStore.cpp" />
+    <ClCompile Include="Shell\FileClipboard.cpp" />
+    <ClCompile Include="Shell\FileDragging.cpp" />
     <ClCompile Include="Shell\FileLauncher.cpp" />
+    <ClCompile Include="Shell\QuickAccessService.cpp" />
+    <ClCompile Include="Shell\ShellContextMenu.cpp" />
+    <ClCompile Include="Shell\ShellItems.cpp" />
     <ClCompile Include="Shell\ThumbnailLoader.cpp" />
     <ClCompile Include="Shell\ThumbnailService.cpp" />
   </ItemGroup>

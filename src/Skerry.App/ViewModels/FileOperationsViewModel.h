@@ -1,0 +1,103 @@
+#pragma once
+
+#include "Operations/FileOperationService.h"
+#include "Shell/FileClipboard.h"
+#include "ViewModels/FolderViewModel.h"
+#include "ViewModels/TargetActions.h"
+
+namespace skerry
+{
+
+// What can be taken back, the latest last. All tabs share one, so that Ctrl+Z works after switching.
+using UndoHistory = std::vector<std::vector<UndoStep>>;
+
+// Changes the files that are selected in a folder, and remembers how to undo that. Use it only on the UI
+// thread. Derives from implements to get weak references, which background work needs to find its way back.
+class FileOperationsViewModel
+    : public winrt::implements<FileOperationsViewModel, winrt::Windows::Foundation::IInspectable>
+{
+public:
+    using Item = winrt::Skerry::FileItemViewModel;
+    using ChangedHandler = winrt::delegate<>;
+    using RenameHandler = winrt::delegate<Item>;
+    // Receives what will be lost, for example "„Text.txt“", and has to call the function if the user agrees.
+    using DeletionHandler = winrt::delegate<std::wstring, std::function<void()>>;
+
+    FileOperationsViewModel(winrt::com_ptr<FolderViewModel> folder, FileOperationService& operations,
+                            FileClipboard& clipboard, std::shared_ptr<UndoHistory> undo,
+                            ErrorReporter& errors);
+    ~FileOperationsViewModel();
+
+    void Select(std::vector<Item> items);
+
+    [[nodiscard]] bool HasSelection() const;
+    // The selected entries, or the open folder if there are none.
+    [[nodiscard]] ActionTarget Target() const;
+    [[nodiscard]] bool CanRename() const;
+    [[nodiscard]] bool CanCreate() const;
+    [[nodiscard]] bool CanPaste() const;
+    [[nodiscard]] bool CanUndo() const;
+
+    void Copy();
+    void Cut();
+    void Paste();
+    // Copies or moves files from anywhere into a folder.
+    void Transfer(std::vector<std::wstring> paths, std::wstring folder, bool isMove,
+                  std::function<void(const FileOperationOutcome&)> finished = {});
+    // Asks the view for the new name.
+    void BeginRename();
+    void Rename(Item const& item, std::wstring newName);
+    void CreateFolder();
+    void Recycle();
+    void DeletePermanently();
+    void Undo();
+
+    // One of the properties above may have changed.
+    winrt::event_token Changed(ChangedHandler const& handler);
+    winrt::event_token RenameRequested(RenameHandler const& handler);
+    winrt::event_token PermanentDeletionRequested(DeletionHandler const& handler);
+
+private:
+    struct Plan
+    {
+        // For example "nicht löschen", to complete "... lässt sich".
+        const wchar_t* failure;
+        // The folder that contains the new entries.
+        std::wstring targetFolder;
+        bool renamesAfterwards{};
+        std::function<void(const FileOperationOutcome&)> finished;
+    };
+
+    [[nodiscard]] std::vector<std::wstring> SelectedPaths() const;
+    void WriteClipboard(bool isCut);
+    void ReadClipboard();
+    void ShowClipboard(const Result<ClipboardFiles>& files);
+    void MarkCutItems();
+    void AskForPermanentDeletion(std::vector<std::wstring> paths);
+    [[nodiscard]] FileOperationService::Completion Complete(Plan plan, bool isUndoable = true);
+    void Finish(const Plan& plan, const FileOperationOutcome& outcome, bool isUndoable);
+    [[nodiscard]] std::function<void(const FileError&)> ReportFailure(const wchar_t* failure) const;
+    void OnFolderChanged();
+
+    winrt::com_ptr<FolderViewModel> m_folder;
+    FileOperationService& m_operations;
+    FileClipboard& m_clipboard;
+    ErrorReporter& m_errors;
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
+
+    std::vector<Item> m_selection;
+    // Where the selected entries lie. After changing to another folder, the selection does not count any
+    // more.
+    std::optional<FolderPath> m_selectionFolder;
+    ClipboardFiles m_clipboardFiles;
+    FolderViewModel::ItemList m_markedItems{nullptr};
+    std::shared_ptr<UndoHistory> m_undo;
+
+    winrt::event_token m_folderChanged;
+    winrt::event_token m_clipboardChanged;
+    winrt::event<ChangedHandler> m_changed;
+    winrt::event<RenameHandler> m_renameRequested;
+    winrt::event<DeletionHandler> m_permanentDeletionRequested;
+};
+
+} // namespace skerry

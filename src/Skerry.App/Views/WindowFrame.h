@@ -4,6 +4,7 @@
 
 #include "Composition/ErrorReporter.h"
 #include "Platform/PlatformCapabilities.h"
+#include "Views/WindowShadow.h"
 
 namespace skerry
 {
@@ -32,6 +33,9 @@ private:
 
     void RemoveSystemFrame();
     void MakeBackgroundTransparent();
+    void ConnectCorners();
+    static LRESULT CALLBACK EdgeInputProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                               UINT_PTR subclassId, DWORD_PTR self) noexcept;
     void ConnectButtons();
     void ConnectMaximizeRegion();
     void ObserveLayout();
@@ -39,6 +43,8 @@ private:
 
     void Update();
     void UpdateCorners();
+    void UpdateShape();
+    void ClipCorners();
     void UpdateRegions();
     void ToggleMaximized();
     void SetMaximizeButtonState(const wchar_t* state);
@@ -52,6 +58,13 @@ private:
     const PlatformCapabilities& m_platform;
     ErrorReporter& m_errors;
     HWND m_hwnd{};
+    bool m_isMovingOrSizing{false};
+    // Belongs to InputNonClientPointerSource. Only used together with m_shadow.
+    HWND m_edgeInput{};
+    // Only where Windows does not round the corners itself.
+    std::unique_ptr<WindowShadow> m_shadow;
+    SIZE m_shapeSize{};
+    int m_shapeRadius{};
     winrt::Microsoft::UI::Windowing::AppWindow m_appWindow{nullptr};
     winrt::Microsoft::UI::Windowing::OverlappedPresenter m_presenter{nullptr};
     winrt::Microsoft::UI::Input::InputNonClientPointerSource m_nonClientInput{nullptr};

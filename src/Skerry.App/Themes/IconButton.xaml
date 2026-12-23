@@ -75,6 +75,12 @@
         <Setter Property="Padding" Value="{StaticResource ToolbarButtonInset}" />
     </Style>
 
+    <Style x:Key="TabCloseButtonStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource TabCloseButtonSize}" />
+        <Setter Property="Height" Value="{StaticResource TabCloseButtonSize}" />
+        <Setter Property="Padding" Value="{StaticResource TabCloseButtonInset}" />
+    </Style>
+
     <Style x:Key="CloseButtonStyle" BasedOn="{StaticResource CaptionButtonStyle}" TargetType="Button">
         <Setter Property="Background" Value="{ThemeResource Danger}" />
         <Setter Property="BorderBrush" Value="{ThemeResource OnDanger}" />

@@ -6,8 +6,10 @@
 #include "Domain/NavigationHistory.h"
 #include "Domain/SortOrder.h"
 #include "FileSystem/DirectoryReader.h"
+#include "FileSystem/DirectoryWatcher.h"
 #include "Shell/FileLauncher.h"
 #include "Shell/ThumbnailService.h"
+#include "Themes/IconProvider.h"
 
 namespace skerry
 {
@@ -29,12 +31,12 @@ public:
     using ChangedHandler = winrt::delegate<>;
 
     FolderViewModel(FolderPath start, const DirectoryReader& reader, ThumbnailService& thumbnails,
-                    FileLauncher& launcher, ErrorReporter& errors);
+                    FileLauncher& launcher, IconProvider& icons, ErrorReporter& errors);
     ~FolderViewModel();
 
     [[nodiscard]] const FolderPath& Folder() const noexcept;
     [[nodiscard]] FolderState State() const noexcept;
-    // Replaced as a whole after every loading process.
+    // Reports small changes itself. Replaced as a whole for another folder and after big changes.
     [[nodiscard]] ItemList Items() const;
     // "12 Elemente", or why the folder cannot be shown.
     [[nodiscard]] const std::wstring& Status() const noexcept;
@@ -50,14 +52,47 @@ public:
     // address is what the user typed.
     void GoTo(std::wstring_view address);
     void Refresh();
+
+    // Shows only entries whose names contain the words. Empty again for another folder.
+    [[nodiscard]] const std::wstring& Search() const noexcept;
+    void Search(std::wstring query);
+
+    // Which entries should be selected after reloading.
+    struct SelectionRequest
+    {
+        std::vector<std::wstring> names;
+        // The user is to choose a name for the new entry at once.
+        bool isRenameWanted{};
+    };
+    // Reads the folder again, but keeps everything on the screen that has not changed.
+    void Reload(SelectionRequest selection);
+    // Stops watching the folder. Windows does not let anybody rename the folders above a watched one, so tabs
+    // in the background must not do that.
+    void Pause();
+    // Reads what has changed in the meantime, and watches the folder again.
+    void Resume();
+    // Empty if there is nothing new to select. Every request is returned once.
+    [[nodiscard]] SelectionRequest TakeSelectionRequest();
+    // apply changes the list. The view may delay it until it is ready, for example to move the focus away.
+    using UpdateGate = std::function<void(std::function<void()> apply)>;
+    void UpdatesPassThrough(UpdateGate gate);
+    // An empty text removes the notice.
+    void ShowNotice(std::wstring notice);
+
+    // Both can be called on any thread, and do nothing after the window was closed. intro says what failed.
+    [[nodiscard]] std::function<void(const FileError&)> NoticeOnFailure(std::wstring intro);
+    [[nodiscard]] std::function<void()> ReloadAfterwards();
+
     // Shows a folder, or opens a file in its default program.
     void Open(winrt::Skerry::FileItemViewModel const& item);
+    void OpenFile(const std::wstring& path);
 
     [[nodiscard]] SortOrder Order() const noexcept;
     void Order(SortOrder order);
 
-    // Entries on the screen have a thumbnail, all others do not. previewSize is in device-independent pixels.
-    void PreviewScale(double previewSize, double scale);
+    // Entries on the screen have a thumbnail or icon, all others do not. Both sizes are in device-independent
+    // pixels.
+    void PreviewScale(double previewSize, double iconSize, double scale);
     void ShowThumbnail(winrt::Skerry::FileItemViewModel const& item);
     void HideThumbnail(winrt::Skerry::FileItemViewModel const& item);
 
@@ -74,37 +109,69 @@ private:
     struct Outcome
     {
         std::optional<Result<Content>> content;
+        // Empty if there already is one, or none is needed.
+        std::optional<Result<DirectoryWatcher>> watcher;
         std::exception_ptr unexpectedError;
     };
 
     void Visit(FolderPath folder);
     void Load();
+    void ShowContent();
+    [[nodiscard]] std::vector<winrt::Windows::Foundation::IInspectable> FindMatches(
+        const Content& content) const;
+    // Whether showing content would add, remove or move entries.
+    [[nodiscard]] bool ChangesList(const Content& content) const;
+    // Whether an entry that has changed can stay where it is.
+    [[nodiscard]] bool CanUpdateInPlace(const FileItem& shown, const FileItem& current) const;
+    // Another program has changed the folder.
+    void OnFolderTouched();
+    // Runs change as soon as the view is ready for a change of the list.
+    void WhenViewIsReady(std::function<void()> change) const;
+    void ApplyChanges(std::vector<winrt::Windows::Foundation::IInspectable> items);
+    void FinishReload(Outcome outcome, std::stop_token stop);
     static winrt::fire_and_forget LoadInBackground(
         winrt::weak_ref<FolderViewModel> weakSelf,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, DirectoryReader reader,
-        FolderPath folder, SortOrder order, std::stop_token stop);
+        FolderPath folder, SortOrder order, std::stop_token stop, bool isReload, bool needsWatcher);
     static std::optional<Result<Content>> ReadContent(const DirectoryReader& reader, const FolderPath& folder,
                                                       SortOrder order, std::stop_token stop);
     void Finish(Outcome outcome);
-    void ShowNotice(std::wstring notice);
+    // Shows a notice if watching has failed.
+    void KeepWatcher(Outcome& outcome);
+    void RequestVisibleThumbnails();
     void RequestThumbnail(winrt::Skerry::FileItemViewModel const& item);
 
     const DirectoryReader& m_reader;
     ThumbnailService& m_thumbnails;
     FileLauncher& m_launcher;
+    IconProvider& m_icons;
     ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
 
     NavigationHistory m_history;
     SortOrder m_order;
     FolderState m_state{FolderState::Loading};
+    // Everything in the folder. m_items has only what the search finds.
+    Content m_content;
+    std::wstring m_search;
     ItemList m_items;
     std::wstring m_status;
     std::wstring m_notice;
+    SelectionRequest m_selectionRequest;
+    // The new entries are not in the list yet, so the request has to wait.
+    bool m_isReloading{};
+    UpdateGate m_updateGate;
+    std::optional<DirectoryWatcher> m_watcher;
+    bool m_isPaused{};
+    // Many changes in a row cause only one update.
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_touchedTimer{nullptr};
     std::stop_source m_loading;
     std::vector<winrt::Skerry::FileItemViewModel> m_visibleItems;
-    int m_thumbnailPixels{};
+    double m_previewSize{};
+    double m_iconSize{};
     double m_scale{1.0};
+    // Runs while the size of the previews is still changing.
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_previewTimer{nullptr};
     winrt::event<ChangedHandler> m_changed;
 };
 

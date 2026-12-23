@@ -2,14 +2,18 @@
 
 A modern file manager for Windows 10 and 11 with its own design, written in C++ with WinUI 3.
 
-> **Early development.** Skerry cannot replace the Windows Explorer yet. For now it only reads: it does not copy, move, rename or delete anything.
+> **Early development.** Keep backups of important files. Skerry runs alongside the Windows Explorer and does not replace it.
 
-## Planned
+## Features
 
 - Tiles with large previews, even for tiny images such as 16 × 16 pixel art
-- A sidebar with pinned folders as a grid, and widgets for drives
+- Tiles of any size, a compact list, or details with columns
+- Copy, move, rename, delete to the recycle bin and undo, with a clipboard shared with the Windows Explorer
+- Tabs, and folders that stay up to date when other programs change them
+- Drag and drop within Skerry and to and from other programs, a selection rectangle, and search in the open folder
+- A sidebar with pinned folders as a grid that you can rearrange, and drives with their free space
+- Six color styles, each in light and dark
 - Its own context menu, with the classic Windows menu one click away
-- Several color styles, each in light and dark
 
 ## Build
 
@@ -21,7 +25,10 @@ powershell -ExecutionPolicy Bypass -File run.ps1
 
 ## Credits
 
-Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), © Microsoft Corporation, [MIT License](assets/icons/LICENSE-fluentui-system-icons.txt). The icons in `assets/icons/custom` are partly modified.
+Icons:
+
+- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), © Microsoft Corporation, [MIT License](assets/icons/LICENSE-fluentui-system-icons.txt). The icons in `assets/icons/custom` are partly modified.
+- [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) for file types, © Material Extensions, [MIT License](assets/icons/LICENSE-material-icon-theme.txt).
 
 ## License
 

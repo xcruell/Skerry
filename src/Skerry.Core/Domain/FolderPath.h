@@ -34,6 +34,9 @@ private:
     std::wstring m_text;
 };
 
+// The drive or share of an absolute, normalized path, such as C:\ or \\server\share.
+[[nodiscard]] std::wstring_view RootOf(std::wstring_view path);
+
 // Adds the \\?\ prefix, which lifts the length limit of MAX_PATH. path must be absolute and normalized.
 [[nodiscard]] std::wstring ToExtendedPath(std::wstring_view path);
 

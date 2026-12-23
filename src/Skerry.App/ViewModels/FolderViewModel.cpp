@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "ViewModels/FolderViewModel.h"
 
+#include "Domain/FileName.h"
 #include "ViewModels/FileItemViewModel.h"
 
 namespace skerry
@@ -13,9 +14,14 @@ using ItemImplementation = winrt::Skerry::implementation::FileItemViewModel;
 namespace
 {
 
-std::wstring DescribeCount(size_t visible, size_t hidden)
+constexpr std::chrono::milliseconds PreviewDelay{150};
+constexpr std::chrono::milliseconds TouchedDelay{300};
+
+std::wstring DescribeCount(size_t shown, size_t visible, size_t hidden)
 {
-    std::wstring text = visible == 1 ? L"1 Element" : std::format(L"{} Elemente", visible);
+    std::wstring text = shown < visible ? std::format(L"{} von {} Elementen", shown, visible)
+                        : visible == 1  ? L"1 Element"
+                                        : std::format(L"{} Elemente", visible);
     if (hidden > 0)
     {
         text += std::format(L" · {} ausgeblendet", hidden);
@@ -23,19 +29,36 @@ std::wstring DescribeCount(size_t visible, size_t hidden)
     return text;
 }
 
+const FileItem& FileOf(const IInspectable& item)
+{
+    return winrt::get_self<ItemImplementation>(item.as<winrt::Skerry::FileItemViewModel>())->Item();
+}
+
 } // namespace
 
 FolderViewModel::FolderViewModel(FolderPath start, const DirectoryReader& reader,
-                                 ThumbnailService& thumbnails, FileLauncher& launcher, ErrorReporter& errors)
-    : m_reader{reader}, m_thumbnails{thumbnails}, m_launcher{launcher}, m_errors{errors},
+                                 ThumbnailService& thumbnails, FileLauncher& launcher, IconProvider& icons,
+                                 ErrorReporter& errors)
+    : m_reader{reader}, m_thumbnails{thumbnails}, m_launcher{launcher}, m_icons{icons}, m_errors{errors},
       m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_history{std::move(start)},
-      m_items{winrt::single_threaded_vector<IInspectable>()}
+      m_items{winrt::single_threaded_observable_vector<IInspectable>()},
+      m_touchedTimer{m_dispatcher.CreateTimer()}, m_previewTimer{m_dispatcher.CreateTimer()}
 {
+    m_touchedTimer.Interval(TouchedDelay);
+    m_touchedTimer.IsRepeating(false);
+    m_touchedTimer.Tick(
+        [this](auto&&, auto&&) { m_errors.Guard(L"Ordner lesen", [&] { OnFolderTouched(); }); });
+    m_previewTimer.Interval(PreviewDelay);
+    m_previewTimer.IsRepeating(false);
+    m_previewTimer.Tick(
+        [this](auto&&, auto&&) { m_errors.Guard(L"Vorschaubilder", [&] { RequestVisibleThumbnails(); }); });
 }
 
 FolderViewModel::~FolderViewModel()
 {
     m_loading.request_stop();
+    m_previewTimer.Stop();
+    m_touchedTimer.Stop();
 }
 
 const FolderPath& FolderViewModel::Folder() const noexcept
@@ -81,12 +104,14 @@ bool FolderViewModel::CanGoUp() const
 void FolderViewModel::GoBack()
 {
     m_history.GoBack();
+    m_search.clear();
     Load();
 }
 
 void FolderViewModel::GoForward()
 {
     m_history.GoForward();
+    m_search.clear();
     Load();
 }
 
@@ -106,6 +131,30 @@ void FolderViewModel::GoTo(std::wstring_view address)
     Visit(std::move(folder).Value());
 }
 
+const std::wstring& FolderViewModel::Search() const noexcept
+{
+    return m_search;
+}
+
+void FolderViewModel::Search(std::wstring query)
+{
+    if (query == m_search)
+    {
+        return;
+    }
+    m_search = std::move(query);
+    // While the folder is loading, the search applies to the result.
+    if (m_state == FolderState::Ready)
+    {
+        WhenViewIsReady([this, stop = m_loading.get_token()] {
+            if (!stop.stop_requested())
+            {
+                ShowContent();
+            }
+        });
+    }
+}
+
 void FolderViewModel::Refresh()
 {
     Load();
@@ -119,17 +168,41 @@ void FolderViewModel::Open(winrt::Skerry::FileItemViewModel const& item)
         Visit(Folder().Child(file.name));
         return;
     }
-    m_launcher.Open(Folder().PathOf(file.name), [weakSelf = get_weak(), dispatcher = m_dispatcher,
-                                                 name = file.name](const FileError& error) {
+    OpenFile(Folder().PathOf(file.name));
+}
+
+void FolderViewModel::OpenFile(const std::wstring& path)
+{
+    m_launcher.Open(path, NoticeOnFailure(std::format(L"„{}“ lässt sich nicht öffnen.",
+                                                      path.substr(path.rfind(L'\\') + 1))));
+}
+
+std::function<void(const FileError&)> FolderViewModel::NoticeOnFailure(std::wstring intro)
+{
+    return
+        [weakSelf = get_weak(), dispatcher = m_dispatcher, intro = std::move(intro)](const FileError& error) {
+            // False only if the window has been closed in the meantime.
+            static_cast<void>(
+                dispatcher.TryEnqueue([weakSelf, notice = std::format(L"{} {}", intro, error.Message())] {
+                    if (const auto self = weakSelf.get())
+                    {
+                        self->m_errors.Guard(L"Meldung", [&] { self->ShowNotice(notice); });
+                    }
+                }));
+        };
+}
+
+std::function<void()> FolderViewModel::ReloadAfterwards()
+{
+    return [weakSelf = get_weak(), dispatcher = m_dispatcher] {
         // False only if the window has been closed in the meantime.
-        static_cast<void>(dispatcher.TryEnqueue(
-            [weakSelf, notice = std::format(L"„{}“ lässt sich nicht öffnen. {}", name, error.Message())] {
-                if (const auto self = weakSelf.get())
-                {
-                    self->m_errors.Guard(L"Datei öffnen", [&] { self->ShowNotice(notice); });
-                }
-            }));
-    });
+        static_cast<void>(dispatcher.TryEnqueue([weakSelf] {
+            if (const auto self = weakSelf.get())
+            {
+                self->m_errors.Guard(L"Ordner lesen", [&] { self->Reload({}); });
+            }
+        }));
+    };
 }
 
 SortOrder FolderViewModel::Order() const noexcept
@@ -149,6 +222,7 @@ void FolderViewModel::Order(SortOrder order)
 void FolderViewModel::Visit(FolderPath folder)
 {
     m_history.Visit(std::move(folder));
+    m_search.clear();
     Load();
 }
 
@@ -158,23 +232,87 @@ void FolderViewModel::Load()
     m_loading = {};
     m_state = FolderState::Loading;
     // The old entries must not stay clickable, because they belong to another folder.
-    m_items = winrt::single_threaded_vector<IInspectable>();
+    m_items = winrt::single_threaded_observable_vector<IInspectable>();
     m_status.clear();
     m_notice.clear();
-    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_order, m_loading.get_token());
+    m_selectionRequest = {};
+    m_isReloading = false;
+    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_order, m_loading.get_token(), false,
+                     !m_isPaused);
     m_changed();
+}
+
+void FolderViewModel::Reload(SelectionRequest selection)
+{
+    if (m_state != FolderState::Ready)
+    {
+        Load();
+        m_selectionRequest = std::move(selection);
+        return;
+    }
+    // A reload without wishes must not cancel those of the one before.
+    if (!selection.names.empty())
+    {
+        m_selectionRequest = std::move(selection);
+        // Otherwise new entries could stay invisible.
+        m_search.clear();
+    }
+    m_isReloading = true;
+    m_loading.request_stop();
+    m_loading = {};
+    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_order, m_loading.get_token(), true,
+                     !m_isPaused && !m_watcher);
+}
+
+void FolderViewModel::Pause()
+{
+    m_isPaused = true;
+    m_watcher.reset();
+}
+
+void FolderViewModel::Resume()
+{
+    if (std::exchange(m_isPaused, false))
+    {
+        Reload({});
+    }
+}
+
+FolderViewModel::SelectionRequest FolderViewModel::TakeSelectionRequest()
+{
+    return m_state == FolderState::Ready && !m_isReloading ? std::exchange(m_selectionRequest, {})
+                                                           : SelectionRequest{};
+}
+
+void FolderViewModel::UpdatesPassThrough(UpdateGate gate)
+{
+    m_updateGate = std::move(gate);
 }
 
 winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderViewModel> weakSelf,
                                                          DispatcherQueue dispatcher, DirectoryReader reader,
                                                          FolderPath folder, SortOrder order,
-                                                         std::stop_token stop)
+                                                         std::stop_token stop, bool isReload,
+                                                         bool needsWatcher)
 {
     co_await winrt::resume_background();
 
     auto outcome = std::make_shared<Outcome>();
     try
     {
+        if (needsWatcher)
+        {
+            // Before reading, so that no change in between is missed.
+            outcome->watcher = DirectoryWatcher::Watch(folder, [weakSelf, dispatcher] {
+                // False only if the window has been closed in the meantime.
+                static_cast<void>(dispatcher.TryEnqueue([weakSelf] {
+                    if (const auto self = weakSelf.get(); self && !self->m_touchedTimer.IsRunning())
+                    {
+                        self->m_touchedTimer.Start();
+                    }
+                }));
+            });
+        }
         outcome->content = ReadContent(reader, folder, order, stop);
     }
     catch (...)
@@ -183,11 +321,20 @@ winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderV
         outcome->unexpectedError = std::current_exception();
     }
     // False only if the window has been closed in the meantime.
-    static_cast<void>(dispatcher.TryEnqueue([weakSelf, outcome, stop] {
+    static_cast<void>(dispatcher.TryEnqueue([weakSelf, outcome, stop, isReload] {
         const auto self = weakSelf.get();
         if (self && !stop.stop_requested())
         {
-            self->m_errors.Guard(L"Ordner lesen", [&] { self->Finish(std::move(*outcome)); });
+            self->m_errors.Guard(L"Ordner lesen", [&] {
+                if (isReload)
+                {
+                    self->FinishReload(std::move(*outcome), stop);
+                }
+                else
+                {
+                    self->Finish(std::move(*outcome));
+                }
+            });
         }
     }));
 }
@@ -220,6 +367,8 @@ std::optional<Result<FolderViewModel::Content>> FolderViewModel::ReadContent(con
 
 void FolderViewModel::Finish(Outcome outcome)
 {
+    m_isReloading = false;
+    m_watcher.reset();
     if (outcome.unexpectedError)
     {
         m_state = FolderState::Failed;
@@ -231,10 +380,12 @@ void FolderViewModel::Finish(Outcome outcome)
     auto& result = outcome.content.value();
     if (result.HasValue())
     {
-        Content content = std::move(result).Value();
+        m_content = std::move(result).Value();
         m_state = FolderState::Ready;
-        m_status = DescribeCount(content.items.size(), content.hiddenCount);
-        m_items = winrt::single_threaded_vector(std::move(content.items));
+        KeepWatcher(outcome);
+        auto matches = FindMatches(m_content);
+        m_status = DescribeCount(matches.size(), m_content.items.size(), m_content.hiddenCount);
+        m_items = winrt::single_threaded_observable_vector(std::move(matches));
     }
     else
     {
@@ -244,21 +395,204 @@ void FolderViewModel::Finish(Outcome outcome)
     m_changed();
 }
 
+void FolderViewModel::KeepWatcher(Outcome& outcome)
+{
+    if (!outcome.watcher || m_isPaused)
+    {
+        return;
+    }
+    if (outcome.watcher->HasValue())
+    {
+        m_watcher = std::move(*outcome.watcher).Value();
+    }
+    else
+    {
+        m_notice = std::format(L"Änderungen durch andere Programme erscheinen hier erst nach F5. {}",
+                               outcome.watcher->Error().Message());
+    }
+}
+
+void FolderViewModel::FinishReload(Outcome outcome, std::stop_token stop)
+{
+    if (outcome.unexpectedError || !outcome.content.value().HasValue())
+    {
+        // The folder itself may be gone.
+        m_items = winrt::single_threaded_observable_vector<IInspectable>();
+        Finish(std::move(outcome));
+        return;
+    }
+    KeepWatcher(outcome);
+    auto content = std::move(outcome.content.value()).Value();
+    const bool changesList = ChangesList(content);
+    std::function<void()> show = [this, stop, content = std::move(content)] {
+        if (!stop.stop_requested())
+        {
+            m_isReloading = false;
+            m_content = content;
+            ShowContent();
+        }
+    };
+    if (changesList)
+    {
+        WhenViewIsReady(std::move(show));
+    }
+    else
+    {
+        show();
+    }
+}
+
+void FolderViewModel::OnFolderTouched()
+{
+    if (m_isReloading)
+    {
+        // That one may have read the folder too early.
+        m_touchedTimer.Start();
+    }
+    else if (m_state == FolderState::Ready)
+    {
+        Reload({});
+    }
+}
+
+bool FolderViewModel::CanUpdateInPlace(const FileItem& shown, const FileItem& current) const
+{
+    // Sorted by date or size, the entry may belong to another place now.
+    return shown.name == current.name && shown.isFolder == current.isFolder &&
+           (m_order.key == SortKey::Name || m_order.key == SortKey::Type);
+}
+
+bool FolderViewModel::ChangesList(const Content& content) const
+{
+    const auto matches = FindMatches(content);
+    return !std::ranges::equal(m_items, matches, [&](const IInspectable& shown, const IInspectable& current) {
+        const FileItem& shownFile = FileOf(shown);
+        const FileItem& currentFile = FileOf(current);
+        return shownFile == currentFile || CanUpdateInPlace(shownFile, currentFile);
+    });
+}
+
+void FolderViewModel::WhenViewIsReady(std::function<void()> change) const
+{
+    if (m_updateGate)
+    {
+        m_updateGate(std::move(change));
+    }
+    else
+    {
+        change();
+    }
+}
+
+std::vector<IInspectable> FolderViewModel::FindMatches(const Content& content) const
+{
+    std::vector<IInspectable> matches;
+    std::ranges::copy_if(content.items, std::back_inserter(matches), [&](const IInspectable& item) {
+        return MatchesSearch(FileOf(item).name, m_search);
+    });
+    return matches;
+}
+
+void FolderViewModel::ShowContent()
+{
+    auto matches = FindMatches(m_content);
+    m_status = DescribeCount(matches.size(), m_content.items.size(), m_content.hiddenCount);
+    ApplyChanges(std::move(matches));
+    m_changed();
+}
+
+void FolderViewModel::ApplyChanges(std::vector<IInspectable> items)
+{
+    // Above this, replacing the whole list is faster than changing it step by step.
+    constexpr size_t MaximumSteps = 200;
+
+    std::map<std::wstring_view, IInspectable> known;
+    for (const auto& item : m_items)
+    {
+        known.emplace(FileOf(item).name, item);
+    }
+    std::unordered_set<void*> remaining;
+    std::vector<std::pair<winrt::Skerry::FileItemViewModel, FileItem>> updates;
+    for (auto& item : items)
+    {
+        const FileItem& file = FileOf(item);
+        const auto same = known.find(file.name);
+        if (same == known.end())
+        {
+            continue;
+        }
+        const bool hasChanged = FileOf(same->second) != file;
+        if (hasChanged && CanUpdateInPlace(FileOf(same->second), file))
+        {
+            updates.emplace_back(same->second.as<winrt::Skerry::FileItemViewModel>(), file);
+        }
+        else if (hasChanged)
+        {
+            continue;
+        }
+        // Keeps its preview, and stays selected.
+        item = same->second;
+        remaining.insert(winrt::get_abi(item));
+    }
+    // Only now, because known refers to the old names.
+    for (auto& [item, file] : updates)
+    {
+        winrt::get_self<ItemImplementation>(item)->Update(std::move(file));
+        if (std::ranges::find(m_visibleItems, item) != m_visibleItems.end())
+        {
+            RequestThumbnail(item);
+        }
+    }
+    const size_t steps = (m_items.Size() - remaining.size()) + (items.size() - remaining.size());
+    if (steps > MaximumSteps)
+    {
+        m_items = winrt::single_threaded_observable_vector(std::move(items));
+        return;
+    }
+    for (uint32_t index = m_items.Size(); index-- > 0;)
+    {
+        if (!remaining.contains(winrt::get_abi(m_items.GetAt(index))))
+        {
+            m_items.RemoveAt(index);
+        }
+    }
+    // Unchanged entries keep their order, so only the new ones are missing.
+    for (uint32_t index = 0; index < items.size(); ++index)
+    {
+        if (index >= m_items.Size() || m_items.GetAt(index) != items[index])
+        {
+            m_items.InsertAt(index, items[index]);
+        }
+    }
+}
+
 void FolderViewModel::ShowNotice(std::wstring notice)
 {
     m_notice = std::move(notice);
     m_changed();
 }
 
-void FolderViewModel::PreviewScale(double previewSize, double scale)
+void FolderViewModel::PreviewScale(double previewSize, double iconSize, double scale)
 {
-    const int pixels = static_cast<int>(std::lround(previewSize * scale));
-    if (pixels == m_thumbnailPixels && scale == m_scale)
+    if (previewSize == m_previewSize && iconSize == m_iconSize && scale == m_scale)
     {
         return;
     }
-    m_thumbnailPixels = pixels;
+    const double factor = m_previewSize > 0 ? previewSize / m_previewSize : 1;
+    m_previewSize = previewSize;
+    m_iconSize = iconSize;
     m_scale = scale;
+    // While the user drags the slider, the existing images are only stretched. Sharp ones follow after a
+    // pause.
+    for (const auto& item : m_visibleItems)
+    {
+        winrt::get_self<ItemImplementation>(item)->StretchThumbnail(factor);
+    }
+    m_previewTimer.Start();
+}
+
+void FolderViewModel::RequestVisibleThumbnails()
+{
     for (const auto& item : m_visibleItems)
     {
         RequestThumbnail(item);
@@ -281,33 +615,40 @@ void FolderViewModel::RequestThumbnail(winrt::Skerry::FileItemViewModel const& i
 {
     const auto implementation = winrt::get_self<ItemImplementation>(item);
     const FileItem& file = implementation->Item();
+    if (const auto icon = file.isFolder ? m_icons.Get(Icon::Folder) : m_icons.ForFile(file))
+    {
+        implementation->ShowIcon(icon, m_iconSize);
+        return;
+    }
     const std::stop_token stop = implementation->BeginThumbnail();
-    m_thumbnails.Request(
-        {Folder().PathOf(file.name), file.modified, file.isContentLocal, m_thumbnailPixels}, stop,
-        [weakSelf = get_weak(), weakItem = winrt::make_weak(item), dispatcher = m_dispatcher, stop,
-         scale = m_scale](Result<std::shared_ptr<const Thumbnail>> result) {
-            // False only if the window has been closed in the meantime.
-            static_cast<void>(
-                dispatcher.TryEnqueue([weakSelf, weakItem, stop, scale, result = std::move(result)] {
-                    const auto self = weakSelf.get();
-                    const auto target = weakItem.get();
-                    if (!self || !target || stop.stop_requested())
-                    {
-                        return;
-                    }
-                    self->m_errors.Guard(L"Vorschaubild", [&] {
-                        const auto targetImplementation = winrt::get_self<ItemImplementation>(target);
-                        if (result.HasValue())
-                        {
-                            targetImplementation->ShowThumbnail(*result.Value(), scale);
-                        }
-                        else
-                        {
-                            targetImplementation->ShowThumbnailFailure();
-                        }
-                    });
-                }));
-        });
+    m_thumbnails.Request({Folder().PathOf(file.name), file.modified, file.isContentLocal,
+                          static_cast<int>(std::lround(m_previewSize * m_scale))},
+                         stop,
+                         [weakSelf = get_weak(), weakItem = winrt::make_weak(item), dispatcher = m_dispatcher,
+                          stop, scale = m_scale](Result<std::shared_ptr<const Thumbnail>> result) {
+                             // False only if the window has been closed in the meantime.
+                             static_cast<void>(dispatcher.TryEnqueue(
+                                 [weakSelf, weakItem, stop, scale, result = std::move(result)] {
+                                     const auto self = weakSelf.get();
+                                     const auto target = weakItem.get();
+                                     if (!self || !target || stop.stop_requested())
+                                     {
+                                         return;
+                                     }
+                                     self->m_errors.Guard(L"Vorschaubild", [&] {
+                                         const auto targetImplementation =
+                                             winrt::get_self<ItemImplementation>(target);
+                                         if (result.HasValue())
+                                         {
+                                             targetImplementation->ShowThumbnail(*result.Value(), scale);
+                                         }
+                                         else
+                                         {
+                                             targetImplementation->ShowThumbnailFailure();
+                                         }
+                                     });
+                                 }));
+                         });
 }
 
 winrt::event_token FolderViewModel::Changed(ChangedHandler const& handler)

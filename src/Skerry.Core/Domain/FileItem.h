@@ -18,6 +18,8 @@ struct FileItem
     uint64_t size{};
     // FILETIME: 100 ns steps since 1601, UTC.
     uint64_t modified{};
+
+    [[nodiscard]] bool operator==(const FileItem&) const = default;
 };
 
 } // namespace skerry

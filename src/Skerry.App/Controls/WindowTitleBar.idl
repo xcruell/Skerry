@@ -8,6 +8,10 @@ namespace Skerry
 
         String Title;
         Boolean IsWindowMaximized;
+        // Fills the middle, and is usable like ordinary content.
+        Microsoft.UI.Xaml.FrameworkElement Center;
+        // Shown left of the window buttons and usable like ordinary content.
+        Microsoft.UI.Xaml.FrameworkElement Tools;
 
         Microsoft.UI.Xaml.Controls.Button MinimizeButton { get; };
         Microsoft.UI.Xaml.Controls.Button MaximizeButton { get; };

@@ -8,16 +8,70 @@
     <Grid x:Name="WindowSurface" Background="{ThemeResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <skerry:WindowTitleBar x:Name="TitleBarView" Title="Skerry" />
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
         <Border
-            x:Name="ContentHost"
-            Grid.Row="1"
+            Grid.RowSpan="3"
+            Grid.ColumnSpan="2"
+            Background="{ThemeResource WindowGlow}"
+            IsHitTestVisible="False" />
+
+        <skerry:WindowTitleBar x:Name="TitleBarView" Grid.ColumnSpan="2" Title="Skerry">
+            <skerry:WindowTitleBar.Tools>
+                <Button
+                    x:Name="AppearanceButton"
+                    AutomationProperties.Name="Farben ändern"
+                    Style="{StaticResource ToolbarButtonStyle}"
+                    ToolTipService.ToolTip="Farben ändern">
+                    <Button.Flyout>
+                        <Flyout
+                            x:Name="AppearanceFlyout"
+                            FlyoutPresenterStyle="{StaticResource PanelFlyoutStyle}"
+                            Placement="BottomEdgeAlignedRight" />
+                    </Button.Flyout>
+                    <Image
+                        x:Name="AppearanceIcon"
+                        Width="{StaticResource ToolbarIconSize}"
+                        Height="{StaticResource ToolbarIconSize}" />
+                </Button>
+            </skerry:WindowTitleBar.Tools>
+        </skerry:WindowTitleBar>
+
+        <Border x:Name="SidebarHost" Grid.Row="1" Grid.RowSpan="2" Width="{StaticResource SidebarWidth}" />
+
+        <Border
+            Grid.Row="2"
+            Grid.Column="1"
             Margin="{StaticResource ContentMargin}"
             Background="{ThemeResource Surface}"
             CornerRadius="{StaticResource SurfaceRadius}" />
+
+        <!-- Lies over the surface, which covers this corner almost completely, but below the content. -->
+        <Border
+            Grid.RowSpan="3"
+            Grid.ColumnSpan="2"
+            Background="{ThemeResource CornerGlow}"
+            IsHitTestVisible="False" />
+
+        <!-- Only visible while there are several tabs. -->
+        <Border
+            x:Name="TabStripHost"
+            Grid.Row="1"
+            Grid.Column="1"
+            Margin="{StaticResource TabStripMargin}" />
+
+        <!-- One view per tab, only one of them visible. -->
+        <Grid
+            x:Name="ContentHost"
+            Grid.Row="2"
+            Grid.Column="1"
+            Margin="{StaticResource ContentMargin}" />
     </Grid>
 </Window>

@@ -62,6 +62,37 @@ RECT MaximizedClientArea(const RECT& windowRect)
     return area;
 }
 
+// The corners of a rounded window are cut off, which leaves only a few pixels to grab. Near a corner, the
+// edges therefore count as corner as well. Returns hit unchanged everywhere else.
+LRESULT WidenCorners(LRESULT hit, HWND hwnd, POINT screenPoint)
+{
+    constexpr int CornerLength = 24;
+    if (hit < HTLEFT || hit > HTBOTTOMRIGHT)
+    {
+        return hit;
+    }
+    RECT window{};
+    THROW_IF_WIN32_BOOL_FALSE(GetWindowRect(hwnd, &window));
+    const int length = MulDiv(CornerLength, static_cast<int>(GetDpiForWindow(hwnd)), USER_DEFAULT_SCREEN_DPI);
+    const bool isLeft = screenPoint.x < window.left + length;
+    const bool isRight = screenPoint.x >= window.right - length;
+    if (screenPoint.y < window.top + length)
+    {
+        return isLeft ? HTTOPLEFT : isRight ? HTTOPRIGHT : hit;
+    }
+    if (screenPoint.y >= window.bottom - length)
+    {
+        return isLeft ? HTBOTTOMLEFT : isRight ? HTBOTTOMRIGHT : hit;
+    }
+    return hit;
+}
+
+CornerRadius WindowRadius()
+{
+    return winrt::unbox_value<CornerRadius>(
+        Application::Current().Resources().Lookup(winrt::box_value(L"WindowRadius")));
+}
+
 } // namespace
 
 WindowFrame::WindowFrame(Window const& window, Controls::Grid const& surface,
@@ -78,6 +109,10 @@ WindowFrame::WindowFrame(Window const& window, Controls::Grid const& surface,
     ConnectButtons();
     ConnectMaximizeRegion();
     ObserveLayout();
+    if (m_shadow)
+    {
+        ConnectCorners();
+    }
 }
 
 WindowFrame::~WindowFrame()
@@ -94,9 +129,17 @@ void WindowFrame::RemoveSystemFrame()
     THROW_IF_WIN32_BOOL_FALSE(
         SetWindowSubclass(m_hwnd, SubclassProcedure, 0, reinterpret_cast<DWORD_PTR>(this)));
 
-    // Windows draws the shadow only for windows with a frame. One row below the opaque content is enough.
-    const MARGINS margins{0, 0, 0, 1};
-    THROW_IF_FAILED(DwmExtendFrameIntoClientArea(m_hwnd, &margins));
+    if (m_platform.RoundsWindowCorners())
+    {
+        // Windows draws the shadow only for windows with a frame. One row below the opaque content is enough.
+        const MARGINS margins{0, 0, 0, 1};
+        THROW_IF_FAILED(DwmExtendFrameIntoClientArea(m_hwnd, &margins));
+    }
+    else
+    {
+        // Here such a frame would be a rectangle that stays visible in the rounded corners.
+        m_shadow = std::make_unique<WindowShadow>(m_hwnd);
+    }
 
     // DWM draws its own frame behind transparent parts of the window: white by default, almost invisible in
     // dark mode. This is independent of the theme of Skerry, because the content covers everything else.
@@ -114,6 +157,32 @@ void WindowFrame::RemoveSystemFrame()
     THROW_IF_WIN32_BOOL_FALSE(SetWindowPos(m_hwnd, nullptr, 0, 0, 0, 0,
                                            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
                                                SWP_NOOWNERZORDER | SWP_NOACTIVATE));
+}
+
+void WindowFrame::ConnectCorners()
+{
+    // InputNonClientPointerSource answers for the edges with a window of its own and knows no size for
+    // corners.
+    m_edgeInput = FindWindowExW(m_hwnd, nullptr, L"InputNonClientPointerSource", nullptr);
+    THROW_LAST_ERROR_IF_NULL(m_edgeInput);
+    THROW_IF_WIN32_BOOL_FALSE(
+        SetWindowSubclass(m_edgeInput, EdgeInputProcedure, 0, reinterpret_cast<DWORD_PTR>(this)));
+}
+
+LRESULT CALLBACK WindowFrame::EdgeInputProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                                 UINT_PTR, DWORD_PTR self) noexcept
+{
+    const LRESULT result = DefSubclassProc(hwnd, message, wParam, lParam);
+    if (message == WM_NCHITTEST)
+    {
+        const auto frame = reinterpret_cast<WindowFrame*>(self);
+        LRESULT widened = result;
+        frame->m_errors.Guard(ErrorContext, [&] {
+            widened = WidenCorners(result, frame->m_hwnd, {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+        });
+        return widened;
+    }
+    return result;
 }
 
 void WindowFrame::MakeBackgroundTransparent()
@@ -197,6 +266,11 @@ void WindowFrame::ObserveLayout()
 
 void WindowFrame::Disconnect()
 {
+    if (m_edgeInput)
+    {
+        THROW_IF_WIN32_BOOL_FALSE(
+            RemoveWindowSubclass(std::exchange(m_edgeInput, nullptr), EdgeInputProcedure, 0));
+    }
     THROW_IF_WIN32_BOOL_FALSE(RemoveWindowSubclass(std::exchange(m_hwnd, nullptr), SubclassProcedure, 0));
     m_appWindow.Changed(m_appWindowChanged);
     m_nonClientInput.PointerEntered(m_nonClientEntered);
@@ -214,18 +288,76 @@ void WindowFrame::Update()
     }
     m_titleBar.IsWindowMaximized(m_presenter.State() == OverlappedPresenterState::Maximized);
     UpdateCorners();
-    UpdateRegions();
+    // Nothing asks for the regions while the mouse holds the window, and setting them slows down every step.
+    if (!m_isMovingOrSizing)
+    {
+        UpdateRegions();
+    }
 }
 
 void WindowFrame::UpdateCorners()
 {
     // Windows 11 rounds windows itself. Maximized and snapped windows have to fill their area completely.
-    const bool isRounded =
-        !m_platform.RoundsWindowCorners() && !IsZoomed(m_hwnd) && !IsWindowArranged(m_hwnd);
-    m_surface.CornerRadius(isRounded
-                               ? winrt::unbox_value<CornerRadius>(Application::Current().Resources().Lookup(
-                                     winrt::box_value(L"WindowRadius")))
-                               : CornerRadius{});
+    const bool isRounded = m_shadow && !IsZoomed(m_hwnd) && !IsWindowArranged(m_hwnd);
+    m_surface.CornerRadius(isRounded ? WindowRadius() : CornerRadius{});
+}
+
+void WindowFrame::UpdateShape()
+{
+    if (!m_shadow || IsIconic(m_hwnd))
+    {
+        return;
+    }
+    RECT window{};
+    THROW_IF_WIN32_BOOL_FALSE(GetWindowRect(m_hwnd, &window));
+    const SIZE size{window.right - window.left, window.bottom - window.top};
+    const bool isRounded = !IsZoomed(m_hwnd) && !IsWindowArranged(m_hwnd);
+    const int radius = isRounded ? MulDiv(static_cast<int>(WindowRadius().TopLeft),
+                                          static_cast<int>(GetDpiForWindow(m_hwnd)), USER_DEFAULT_SCREEN_DPI)
+                                 : 0;
+    if (size.cx != m_shapeSize.cx || size.cy != m_shapeSize.cy || radius != m_shapeRadius)
+    {
+        // Remembered first, because setting the region sends WM_WINDOWPOSCHANGED again.
+        m_shapeSize = size;
+        m_shapeRadius = radius;
+        ClipCorners();
+    }
+    if (IsWindowVisible(m_hwnd) && !IsZoomed(m_hwnd))
+    {
+        m_shadow->Update(radius);
+    }
+    else
+    {
+        m_shadow->Hide();
+    }
+}
+
+void WindowFrame::ClipCorners()
+{
+    // DWM puts a slightly tinted sheet behind transparent parts of a window. In the corners it would be
+    // visible as a rectangle. The region is a little larger than the content, whose smooth edge must not be
+    // cut off.
+    //
+    // Without rounded corners, the region is a rectangle instead of none: after a region was removed, Windows
+    // 10 draws the content of a maximized window shifted by the width of the frame.
+    // It covers only the client area. A maximized window is larger than the screen and would otherwise take
+    // clicks on the monitor next to it.
+    RECT area{};
+    THROW_IF_WIN32_BOOL_FALSE(GetClientRect(m_hwnd, &area));
+    RECT window{};
+    THROW_IF_WIN32_BOOL_FALSE(GetWindowRect(m_hwnd, &window));
+    POINT origin{};
+    THROW_IF_WIN32_BOOL_FALSE(ClientToScreen(m_hwnd, &origin));
+    THROW_IF_WIN32_BOOL_FALSE(OffsetRect(&area, origin.x - window.left, origin.y - window.top));
+
+    const int diameter = 2 * (m_shapeRadius - 1);
+    wil::unique_hrgn region{m_shapeRadius > 0 ? CreateRoundRectRgn(area.left, area.top, area.right + 1,
+                                                                   area.bottom + 1, diameter, diameter)
+                                              : CreateRectRgnIndirect(&area)};
+    THROW_LAST_ERROR_IF_NULL(region);
+    THROW_LAST_ERROR_IF(SetWindowRgn(m_hwnd, region.get(), TRUE) == 0);
+    // From now on the region belongs to Windows.
+    region.release();
 }
 
 void WindowFrame::UpdateRegions()
@@ -247,9 +379,16 @@ void WindowFrame::UpdateRegions()
     m_nonClientInput.SetRegionRects(NonClientRegionKind::Caption, {PixelBounds(m_titleBar)});
     m_nonClientInput.SetRegionRects(NonClientRegionKind::Maximize,
                                     {buttonBounds(m_titleBar.MaximizeButton())});
-    m_nonClientInput.SetRegionRects(
-        NonClientRegionKind::Passthrough,
-        {buttonBounds(m_titleBar.MinimizeButton()), buttonBounds(m_titleBar.CloseButton())});
+    std::vector<RectInt32> usable{buttonBounds(m_titleBar.MinimizeButton()),
+                                  buttonBounds(m_titleBar.CloseButton())};
+    for (const auto& content : {m_titleBar.Center(), m_titleBar.Tools()})
+    {
+        if (content)
+        {
+            usable.push_back(buttonBounds(content));
+        }
+    }
+    m_nonClientInput.SetRegionRects(NonClientRegionKind::Passthrough, usable);
 
     const auto setBorder = [&](NonClientRegionKind kind, RectInt32 bounds) {
         if (isMaximized)
@@ -330,7 +469,25 @@ LRESULT WindowFrame::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         FillRect(reinterpret_cast<HDC>(wParam), &client, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         return TRUE;
     }
+    case WM_ENTERSIZEMOVE:
+        m_isMovingOrSizing = true;
+        return DefSubclassProc(m_hwnd, message, wParam, lParam);
+
+    case WM_EXITSIZEMOVE:
+        m_isMovingOrSizing = false;
+        Update();
+        return DefSubclassProc(m_hwnd, message, wParam, lParam);
+
+    case WM_WINDOWPOSCHANGED: {
+        const LRESULT result = DefSubclassProc(m_hwnd, message, wParam, lParam);
+        UpdateShape();
+        return result;
+    }
     case WM_NCACTIVATE:
+        if (m_shadow)
+        {
+            m_shadow->SetActive(wParam != FALSE);
+        }
         // -1 keeps Windows from painting its own frame over the content when the focus changes.
         return DefSubclassProc(m_hwnd, message, wParam, -1);
 

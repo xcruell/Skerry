@@ -92,6 +92,18 @@ std::vector<uint8_t> ScaleWithHardEdges(const std::vector<uint8_t>& source, Pixe
     return result;
 }
 
+bool HasTransparency(const std::vector<uint8_t>& pixels)
+{
+    for (size_t i = 3; i < pixels.size(); i += BytesPerPixel)
+    {
+        if (pixels[i] != 0xFF)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 PixelSize FitInto(PixelSize size, int targetSize)
 {
     const double factor = static_cast<double>(targetSize) / std::max(size.width, size.height);
@@ -124,7 +136,10 @@ Thumbnail FromBitmap(HBITMAP bitmap)
 {
     BITMAP info{};
     THROW_LAST_ERROR_IF(GetObjectW(bitmap, sizeof(info), &info) == 0);
-    Thumbnail thumbnail{.size = {info.bmWidth, std::abs(info.bmHeight)}, .pixels = {}, .originalSize = {}};
+    Thumbnail thumbnail{.size = {info.bmWidth, std::abs(info.bmHeight)},
+                        .pixels = {},
+                        .originalSize = {},
+                        .isTransparent = false};
     thumbnail.pixels.resize(ByteCount(thumbnail.size));
 
     BITMAPINFO format{};
@@ -198,7 +213,8 @@ Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& r
             {
                 const PixelSize size = PixelArtSize(image->size, request.pixelSize);
                 return std::make_shared<const Thumbnail>(
-                    Thumbnail{size, ScaleWithHardEdges(pixels, image->size, size), originalSize});
+                    Thumbnail{size, ScaleWithHardEdges(pixels, image->size, size), originalSize,
+                              HasTransparency(pixels)});
             }
         }
     }
@@ -223,6 +239,7 @@ Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& r
     {
         EnlargeSmoothly(*factory, thumbnail, request.pixelSize);
     }
+    thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
     return std::make_shared<const Thumbnail>(std::move(thumbnail));
 }
 

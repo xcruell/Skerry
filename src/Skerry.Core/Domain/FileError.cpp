@@ -4,6 +4,7 @@
 #include <utility>
 
 #include <Windows.h>
+#include <sherrors.h>
 #include <wil/result.h>
 
 namespace skerry
@@ -38,9 +39,40 @@ FileErrorKind KindOf(unsigned long code)
         return FileErrorKind::Unavailable;
     case ERROR_DIRECTORY:
         return FileErrorKind::NotAFolder;
+    case ERROR_ALREADY_EXISTS:
+    case ERROR_FILE_EXISTS:
+        return FileErrorKind::AlreadyExists;
+    case ERROR_DISK_FULL:
+    case ERROR_HANDLE_DISK_FULL:
+        return FileErrorKind::DiskFull;
     case ERROR_INVALID_NAME:
     case ERROR_BAD_PATHNAME:
         return FileErrorKind::InvalidPath;
+    default:
+        return FileErrorKind::Other;
+    }
+}
+
+// The shell has its own codes for copying, moving, renaming and deleting.
+FileErrorKind KindOfCopyEngineError(long result)
+{
+    switch (result)
+    {
+    case COPYENGINE_E_ACCESS_DENIED_SRC:
+    case COPYENGINE_E_ACCESS_DENIED_DEST:
+        return FileErrorKind::AccessDenied;
+    case COPYENGINE_E_SHARING_VIOLATION_SRC:
+    case COPYENGINE_E_SHARING_VIOLATION_DEST:
+        return FileErrorKind::InUse;
+    case COPYENGINE_E_PATH_NOT_FOUND_SRC:
+    case COPYENGINE_E_PATH_NOT_FOUND_DEST:
+        return FileErrorKind::NotFound;
+    case COPYENGINE_E_DISK_FULL:
+    case COPYENGINE_E_DISK_FULL_CLEAN:
+        return FileErrorKind::DiskFull;
+    case COPYENGINE_E_DEST_SUBTREE:
+    case COPYENGINE_E_DEST_SAME_TREE:
+        return FileErrorKind::IntoItself;
     default:
         return FileErrorKind::Other;
     }
@@ -59,7 +91,7 @@ FileError FileError::FromHresult(long result, std::wstring path)
     {
         return FromWin32(HRESULT_CODE(result), std::move(path));
     }
-    return {FileErrorKind::Other, static_cast<unsigned long>(result), std::move(path)};
+    return {KindOfCopyEngineError(result), static_cast<unsigned long>(result), std::move(path)};
 }
 
 std::wstring FileError::Message() const
@@ -78,6 +110,15 @@ std::wstring FileError::Message() const
         return L"Das ist kein Ordner.";
     case FileErrorKind::InvalidPath:
         return L"Das ist kein gültiger Pfad. Erwartet wird zum Beispiel C:\\Ordner.";
+    case FileErrorKind::InvalidName:
+        return L"Dieser Name ist nicht erlaubt. Verboten sind zum Beispiel \\ / : * ? \" < > | und ein Punkt "
+               L"am Ende.";
+    case FileErrorKind::AlreadyExists:
+        return L"Dieser Name ist hier schon vergeben.";
+    case FileErrorKind::IntoItself:
+        return L"Ein Ordner passt nicht in sich selbst.";
+    case FileErrorKind::DiskFull:
+        return L"Auf dem Laufwerk ist nicht genug Platz.";
     case FileErrorKind::Other:
         return std::format(L"Windows meldet den Fehler 0x{:X}.", code);
     }

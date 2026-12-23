@@ -19,6 +19,26 @@ void WindowTitleBar::Title(hstring const& value)
     TitleText().Text(value);
 }
 
+FrameworkElement WindowTitleBar::Center()
+{
+    return CenterHost().Child().try_as<FrameworkElement>();
+}
+
+void WindowTitleBar::Center(FrameworkElement const& value)
+{
+    CenterHost().Child(value);
+}
+
+FrameworkElement WindowTitleBar::Tools()
+{
+    return ToolsHost().Child().try_as<FrameworkElement>();
+}
+
+void WindowTitleBar::Tools(FrameworkElement const& value)
+{
+    ToolsHost().Child(value);
+}
+
 bool WindowTitleBar::IsWindowMaximized() const noexcept
 {
     return m_isWindowMaximized;

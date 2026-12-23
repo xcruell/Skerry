@@ -19,6 +19,8 @@ struct Thumbnail
     std::vector<uint8_t> pixels;
     // Size of the image file itself. Empty for everything that is not an image, or could not be decoded.
     std::optional<PixelSize> originalSize;
+    // Whether something behind the image would be visible.
+    bool isTransparent{};
 };
 
 struct ThumbnailRequest

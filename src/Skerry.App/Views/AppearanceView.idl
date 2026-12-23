@@ -1,0 +1,9 @@
+namespace Skerry
+{
+    // Choice of color style and light or dark. Has no constructor here, because MainWindow creates it with the
+    // objects it needs.
+    [default_interface]
+    runtimeclass AppearanceView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

@@ -10,6 +10,12 @@
                 <ResourceDictionary Source="ms-appx:///Themes/Colors.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/Metrics.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/IconButton.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/Sidebar.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/Tile.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/Choice.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/ColumnHeader.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/Dialog.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/Menu.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

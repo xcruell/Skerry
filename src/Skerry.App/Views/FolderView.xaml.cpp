@@ -4,6 +4,12 @@
 #include "FolderView.g.cpp"
 #endif
 
+#include "Controls/DeletionQuestion.h"
+#include "Views/AddressBarView.xaml.h"
+#include "Views/ContextMenu.h"
+#include "Views/FolderItemsView.xaml.h"
+#include "Views/ViewOptionsView.xaml.h"
+
 namespace winrt::Skerry::implementation
 {
 
@@ -15,9 +21,10 @@ using skerry::FolderState;
 using Windows::System::VirtualKey;
 using Windows::System::VirtualKeyModifiers;
 
-FolderView::FolderView(com_ptr<skerry::FolderViewModel> folder, const skerry::CommandRegistry& commands,
+FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options, skerry::IconProvider& icons,
                        skerry::ErrorReporter& errors)
-    : m_folder{std::move(folder)}, m_commands{commands}, m_errors{errors}
+    : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
+      m_commands{*m_tab->commands}, m_icons{icons}, m_errors{errors}
 {
 }
 
@@ -30,15 +37,25 @@ void FolderView::InitializeComponent()
 {
     FolderViewT::InitializeComponent();
 
-    ConnectButton(BackButton(), CommandId::Back);
-    ConnectButton(ForwardButton(), CommandId::Forward);
-    ConnectButton(UpButton(), CommandId::Up);
-    ConnectButton(RefreshButton(), CommandId::Refresh);
-    BuildSortMenu();
+    m_address = make_self<AddressBarView>(m_tab, m_icons, m_errors, [weakSelf = get_weak()] {
+        if (const auto self = weakSelf.get())
+        {
+            self->FocusItems();
+        }
+    });
+    AddressHost().Child(*m_address);
+    FileActionsIcon().Source(m_icons.Get(skerry::Icon::FileActions));
+    FileActionsButton().Click(Guarded([](FolderView& self, auto&&, auto&&) {
+        skerry::ShowFileActions(self.m_commands, self.m_icons, self.m_errors, self.FileActionsButton());
+    }));
+    ViewIcon().Source(m_icons.Get(skerry::Icon::View));
+    m_viewOptions = make_self<ViewOptionsView>(m_options, m_commands, m_errors);
+    ViewFlyout().Content(*m_viewOptions);
+    ViewFlyout().Opening(Guarded([](FolderView& self, auto&&, auto&&) { self.m_viewOptions->Update(); }));
     AddShortcuts();
-    ConnectAddressBox();
     ConnectMouseButtons();
-    ConnectItems();
+    m_items = make_self<FolderItemsView>(m_tab, m_options, m_icons, m_errors);
+    ItemsHost().Child(*m_items);
 
     // Fast folders appear at once. A hint that flashes up every time would only disturb.
     m_loadingHint = DispatcherQueue().CreateTimer();
@@ -54,92 +71,112 @@ void FolderView::InitializeComponent()
     m_folderChanged = m_folder->Changed([weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
-            self->m_errors.Guard(L"Ordneransicht", [&] { self->Update(); });
+            self->m_errors.Guard(L"Ordneransicht", [&] {
+                if (self->Visibility() == Visibility::Visible)
+                {
+                    self->Update();
+                }
+            });
         }
     });
-}
-
-void FolderView::ConnectButton(Button const& button, CommandId id)
-{
-    const skerry::Command& command = m_commands.Find(id);
-    Automation::AutomationProperties::SetName(button, command.name);
-    ToolTipService::SetToolTip(
-        button, box_value(command.shortcut ? std::format(L"{} ({})", command.name, command.shortcut->text)
-                                           : command.name));
-    button.Click(Guarded([id](FolderView& self, auto&&, auto&&) { self.m_commands.Execute(id); }));
-    m_commandUpdates.push_back([button, &command] { button.IsEnabled(command.canExecute()); });
-}
-
-void FolderView::BuildSortMenu()
-{
-    const auto add = [this](CommandId id) {
-        const skerry::Command& command = m_commands.Find(id);
-        ToggleMenuFlyoutItem item;
-        item.Text(command.name);
-        item.Click(Guarded([id](FolderView& self, auto&&, auto&&) {
-            self.m_commands.Execute(id);
-            // Choosing the active order again must not remove its check mark.
-            self.Update();
-        }));
-        m_commandUpdates.push_back([item, &command] { item.IsChecked(command.isChecked()); });
-        SortMenu().Items().Append(item);
-    };
-    for (const CommandId id :
-         {CommandId::SortByName, CommandId::SortByModified, CommandId::SortByType, CommandId::SortBySize})
-    {
-        add(id);
-    }
-    SortMenu().Items().Append(MenuFlyoutSeparator{});
-    add(CommandId::SortAscending);
-    add(CommandId::SortDescending);
+    m_files->PermanentDeletionRequested(
+        [weakSelf = get_weak()](std::wstring description, std::function<void()> confirmed) {
+            if (const auto self = weakSelf.get())
+            {
+                skerry::AskForPermanentDeletion(*self, std::move(description), self->m_errors,
+                                                std::move(confirmed));
+            }
+        });
 }
 
 void FolderView::AddShortcuts()
 {
     for (const skerry::Command& command : m_commands.All())
     {
-        if (command.shortcut)
+        if (command.shortcut && command.shortcut->key != VirtualKey::None)
         {
-            AddShortcut(command.shortcut->key, command.shortcut->modifiers,
-                        [this, id = command.id] { m_commands.Execute(id); });
+            const auto execute = [this, id = command.id] { m_commands.Execute(id); };
+            AddShortcut(command.shortcut->key, command.shortcut->modifiers, execute, command.isForFiles);
+            if (command.shortcut->alternativeKey != VirtualKey::None)
+            {
+                AddShortcut(command.shortcut->alternativeKey, command.shortcut->modifiers, execute,
+                            command.isForFiles);
+            }
         }
     }
-    const auto focusAddress = [this] { AddressBox().Focus(Microsoft::UI::Xaml::FocusState::Keyboard); };
+    const auto focusAddress = [this] { m_address->FocusAddress(); };
     AddShortcut(VirtualKey::L, VirtualKeyModifiers::Control, focusAddress);
     AddShortcut(VirtualKey::D, VirtualKeyModifiers::Menu, focusAddress);
 }
 
-void FolderView::AddShortcut(VirtualKey key, VirtualKeyModifiers modifiers, std::function<void()> action)
+void FolderView::AddShortcut(VirtualKey key, VirtualKeyModifiers modifiers, std::function<void()> action,
+                             bool isForFiles)
 {
     KeyboardAccelerator accelerator;
     accelerator.Key(key);
     accelerator.Modifiers(modifiers);
-    accelerator.Invoked(
-        Guarded([action](FolderView&, auto&&, KeyboardAcceleratorInvokedEventArgs const& args) {
+    accelerator.Invoked(Guarded(
+        [action, isForFiles](FolderView& self, auto&&, KeyboardAcceleratorInvokedEventArgs const& args) {
+            // The shortcuts of tabs in the background are registered as well.
+            if (self.Visibility() != Visibility::Visible || (isForFiles && !self.AreFilesInFocus()))
+            {
+                return;
+            }
             args.Handled(true);
             action();
         }));
     KeyboardAccelerators().Append(accelerator);
 }
 
-void FolderView::ConnectAddressBox()
+bool FolderView::AreFilesInFocus()
 {
-    AddressBox().GotFocus(Guarded([](FolderView& self, auto&&, auto&&) { self.AddressBox().SelectAll(); }));
-    AddressBox().KeyDown(Guarded([](FolderView& self, auto&&, KeyRoutedEventArgs const& args) {
-        if (args.Key() == VirtualKey::Enter)
-        {
-            args.Handled(true);
-            const hstring address = self.AddressBox().Text();
-            self.ParkFocus();
-            self.m_folder->GoTo(address);
-        }
-        else if (args.Key() == VirtualKey::Escape)
-        {
-            args.Handled(true);
-            self.AddressBox().Text(self.m_folder->Folder().Text());
-            self.ParkFocus();
-        }
-    }));
+    const auto focused = FocusManager::GetFocusedElement(XamlRoot()).try_as<DependencyObject>();
+    if (!focused || focused.try_as<TextBox>())
+    {
+        return false;
+    }
+    // Dialogs and flyouts have a tree of their own.
+    auto root = focused;
+    while (const auto parent = Media::VisualTreeHelper::GetParent(root))
+    {
+        root = parent;
+    }
+    auto ownRoot = Root().as<DependencyObject>();
+    while (const auto parent = Media::VisualTreeHelper::GetParent(ownRoot))
+    {
+        ownRoot = parent;
+    }
+    const auto popups = Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(XamlRoot());
+    // Tooltips are popups as well, but do not take the keyboard.
+    return root == ownRoot && std::ranges::all_of(popups, [](Primitives::Popup const& popup) {
+               return popup.Child().try_as<ToolTip>() != nullptr;
+           });
+}
+
+void FolderView::IsActive(bool isActive)
+{
+    m_items->IsActive(isActive);
+    Visibility(isActive ? Visibility::Visible : Visibility::Collapsed);
+    if (isActive)
+    {
+        Update();
+        FocusItems();
+        m_folder->Resume();
+    }
+    else
+    {
+        m_folder->Pause();
+    }
+}
+
+void FolderView::FocusItems()
+{
+    m_items->TakeFocus();
+}
+
+void FolderView::FocusFirstItem()
+{
+    m_items->FocusFirstItem();
 }
 
 void FolderView::ConnectMouseButtons()
@@ -159,102 +196,13 @@ void FolderView::ConnectMouseButtons()
     }));
 }
 
-void FolderView::ConnectItems()
-{
-    ItemsList().ItemInvoked(Guarded([](FolderView& self, auto&&, ItemsViewItemInvokedEventArgs const& args) {
-        self.m_folder->Open(args.InvokedItem().as<Skerry::FileItemViewModel>());
-    }));
-    ItemsList().Loaded(Guarded([](FolderView& self, auto&&, auto&&) {
-        // Inside the ItemsView, this element creates the visible entries and reuses them while scrolling.
-        const auto repeater = self.ItemsList().ScrollView().Content().as<ItemsRepeater>();
-        repeater.ElementPrepared(self.Guarded([](FolderView& view, ItemsRepeater const& sender,
-                                                 ItemsRepeaterElementPreparedEventArgs const& args) {
-            const auto item = sender.ItemsSourceView().GetAt(args.Index()).as<Skerry::FileItemViewModel>();
-            args.Element().as<FrameworkElement>().Tag(item);
-            view.m_folder->ShowThumbnail(item);
-        }));
-        repeater.ElementClearing(
-            self.Guarded([](FolderView& view, auto&&, ItemsRepeaterElementClearingEventArgs const& args) {
-                const auto element = args.Element().as<FrameworkElement>();
-                view.m_folder->HideThumbnail(element.Tag().as<Skerry::FileItemViewModel>());
-                element.Tag(nullptr);
-            }));
-        self.ObserveScale();
-        self.m_folder->Refresh();
-    }));
-}
-
-void FolderView::ObserveScale()
-{
-    const auto update = [](FolderView& self, auto&&, auto&&) {
-        const double previewSize =
-            unbox_value<double>(Application::Current().Resources().Lookup(box_value(L"TilePreviewSize")));
-        self.m_folder->PreviewScale(previewSize, self.XamlRoot().RasterizationScale());
-    };
-    m_xamlRootChanged = XamlRoot().Changed(auto_revoke, Guarded(update));
-    update(*this, nullptr, nullptr);
-}
-
 void FolderView::Update()
 {
-    for (const auto& updateCommand : m_commandUpdates)
-    {
-        updateCommand();
-    }
-    // Do not overwrite what the user is typing.
-    if (AddressBox().FocusState() == Microsoft::UI::Xaml::FocusState::Unfocused)
-    {
-        AddressBox().Text(m_folder->Folder().Text());
-    }
     StatusText().Text(m_folder->State() == FolderState::Ready ? hstring{m_folder->Status()} : hstring{});
     NoticeText().Text(m_folder->Notice());
     NoticeBar().Visibility(m_folder->Notice().empty() ? Visibility::Collapsed : Visibility::Visible);
-    UpdateItems();
+    m_items->Update();
     UpdatePlaceholder();
-}
-
-void FolderView::UpdateItems()
-{
-    if (m_shownItems == m_folder->Items())
-    {
-        return;
-    }
-    const auto focused = FocusManager::GetFocusedElement(XamlRoot()).try_as<DependencyObject>();
-    for (auto element = focused; element; element = Media::VisualTreeHelper::GetParent(element))
-    {
-        if (element == ItemsList())
-        {
-            ParkFocus();
-            break;
-        }
-    }
-    m_shownItems = m_folder->Items();
-    ItemsList().ItemsSource(m_shownItems);
-    ItemsList().ScrollView().ScrollTo(
-        0, 0, ScrollingScrollOptions{ScrollingAnimationMode::Disabled, ScrollingSnapPointsMode::Ignore});
-    if (m_shownItems.Size() > 0)
-    {
-        // The entries exist only after the next layout.
-        ItemsList().UpdateLayout();
-        ReturnFocusToItems();
-    }
-}
-
-void FolderView::ParkFocus()
-{
-    // If the focused entry disappears, XAML moves the focus to another control, usually the address bar.
-    // The view itself keeps it until there are entries again.
-    IsTabStop(true);
-    Focus(Microsoft::UI::Xaml::FocusState::Programmatic);
-}
-
-void FolderView::ReturnFocusToItems()
-{
-    if (FocusState() != Microsoft::UI::Xaml::FocusState::Unfocused &&
-        ItemsList().Focus(Microsoft::UI::Xaml::FocusState::Programmatic))
-    {
-        IsTabStop(false);
-    }
 }
 
 void FolderView::UpdatePlaceholder()
@@ -267,7 +215,9 @@ void FolderView::UpdatePlaceholder()
         m_loadingHint.Start();
         break;
     case FolderState::Ready:
-        PlaceholderText().Text(m_shownItems.Size() == 0 ? L"Dieser Ordner ist leer." : L"");
+        PlaceholderText().Text(m_folder->Items().Size() > 0 ? L""
+                               : m_folder->Search().empty() ? L"Dieser Ordner ist leer."
+                                                            : L"Nichts gefunden.");
         break;
     case FolderState::Failed:
         PlaceholderText().Text(m_folder->Status());

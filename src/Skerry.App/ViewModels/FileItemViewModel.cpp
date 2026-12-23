@@ -4,6 +4,8 @@
 #include "FileItemViewModel.g.cpp"
 #endif
 
+#include "Themes/ThemeResource.h"
+
 namespace winrt::Skerry::implementation
 {
 
@@ -26,10 +28,30 @@ hstring FileItemViewModel::Name() const
     return hstring{m_item.name};
 }
 
+bool FileItemViewModel::IsFolder() const noexcept
+{
+    return m_item.isFolder;
+}
+
 hstring FileItemViewModel::Details() const
 {
     const std::wstring description = skerry::DescribeItem(m_item, m_imageSize);
     return hstring{m_hasThumbnailFailed ? description + L" · keine Vorschau" : description};
+}
+
+hstring FileItemViewModel::Modified() const
+{
+    return hstring{skerry::FormatModified(m_item)};
+}
+
+hstring FileItemViewModel::Type() const
+{
+    return hstring{skerry::DescribeType(m_item)};
+}
+
+hstring FileItemViewModel::Size() const
+{
+    return m_item.isFolder ? hstring{} : hstring{skerry::FormatSize(m_item.size)};
 }
 
 Media::ImageSource FileItemViewModel::Thumbnail() const
@@ -47,6 +69,34 @@ double FileItemViewModel::ThumbnailHeight() const noexcept
     return m_thumbnailHeight;
 }
 
+bool FileItemViewModel::HasPreviewPlate() const noexcept
+{
+    return m_hasPreviewPlate;
+}
+
+double FileItemViewModel::ImageOpacity() const
+{
+    return m_isCut ? skerry::ThemeResource<double>(L"CutOpacity") : 1.0;
+}
+
+void FileItemViewModel::Update(skerry::FileItem item)
+{
+    m_item = std::move(item);
+    for (const wchar_t* property : {L"Details", L"Modified", L"Type", L"Size"})
+    {
+        m_propertyChanged(*this, Data::PropertyChangedEventArgs{property});
+    }
+}
+
+void FileItemViewModel::IsCut(bool isCut)
+{
+    if (isCut != m_isCut)
+    {
+        m_isCut = isCut;
+        m_propertyChanged(*this, Data::PropertyChangedEventArgs{L"ImageOpacity"});
+    }
+}
+
 std::stop_token FileItemViewModel::BeginThumbnail()
 {
     m_loading.request_stop();
@@ -54,17 +104,28 @@ std::stop_token FileItemViewModel::BeginThumbnail()
     return m_loading.get_token();
 }
 
+void FileItemViewModel::ShowIcon(Media::ImageSource const& icon, double size)
+{
+    m_thumbnail = icon;
+    m_thumbnailWidth = size;
+    m_thumbnailHeight = size;
+    RaiseThumbnailChanged();
+}
+
 void FileItemViewModel::ShowThumbnail(const skerry::Thumbnail& thumbnail, double scale)
 {
-    m_thumbnail = Media::Imaging::WriteableBitmap{thumbnail.size.width, thumbnail.size.height};
-    const auto buffer = m_thumbnail.PixelBuffer();
+    const Media::Imaging::WriteableBitmap bitmap{thumbnail.size.width, thumbnail.size.height};
+    const auto buffer = bitmap.PixelBuffer();
     THROW_HR_IF(E_BOUNDS, buffer.Capacity() < thumbnail.pixels.size());
     std::ranges::copy(thumbnail.pixels, buffer.data());
-    m_thumbnail.Invalidate();
+    bitmap.Invalidate();
+    m_thumbnail = bitmap;
 
     m_thumbnailWidth = thumbnail.size.width / scale;
     m_thumbnailHeight = thumbnail.size.height / scale;
     m_imageSize = thumbnail.originalSize;
+    // Icons from the shell are transparent as well, but made to be visible everywhere.
+    m_hasPreviewPlate = thumbnail.isTransparent && thumbnail.originalSize;
     m_hasThumbnailFailed = false;
     RaiseThumbnailChanged();
 }
@@ -72,6 +133,13 @@ void FileItemViewModel::ShowThumbnail(const skerry::Thumbnail& thumbnail, double
 void FileItemViewModel::ShowThumbnailFailure()
 {
     m_hasThumbnailFailed = true;
+    RaiseThumbnailChanged();
+}
+
+void FileItemViewModel::StretchThumbnail(double factor)
+{
+    m_thumbnailWidth *= factor;
+    m_thumbnailHeight *= factor;
     RaiseThumbnailChanged();
 }
 
@@ -87,7 +155,8 @@ void FileItemViewModel::ClearThumbnail()
 
 void FileItemViewModel::RaiseThumbnailChanged()
 {
-    for (const wchar_t* property : {L"ThumbnailWidth", L"ThumbnailHeight", L"Thumbnail", L"Details"})
+    for (const wchar_t* property :
+         {L"ThumbnailWidth", L"ThumbnailHeight", L"HasPreviewPlate", L"Thumbnail", L"Details"})
     {
         m_propertyChanged(*this, Data::PropertyChangedEventArgs{property});
     }

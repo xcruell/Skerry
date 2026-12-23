@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // Navigation buttons and the path of the open folder. Lies in the title bar.
+    [default_interface]
+    runtimeclass AddressBarView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

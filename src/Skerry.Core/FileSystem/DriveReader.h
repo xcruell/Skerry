@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "Domain/Result.h"
+
+namespace skerry
+{
+
+enum class DriveKind
+{
+    Local,
+    Network,
+};
+
+struct Drive
+{
+    // For example C:\ or \\server\share\.
+    std::wstring root;
+    DriveKind kind{};
+    // Only network locations without a drive letter have a name of their own.
+    std::wstring name;
+
+    [[nodiscard]] bool operator==(const Drive&) const = default;
+};
+
+struct DriveSpace
+{
+    // The name the user gave the drive. Often empty.
+    std::wstring label;
+    uint64_t total{};
+    uint64_t free{};
+};
+
+// All drive letters in use, and the network locations the user has added in Windows. Fast, because it
+// accesses neither the drives nor the network.
+[[nodiscard]] std::vector<Drive> ListDrives();
+
+// The part of ListDrives for the folder in which Windows stores network locations.
+[[nodiscard]] std::vector<Drive> ListNetworkLocations(const std::filesystem::path& folder);
+
+// Blocks, for unreachable network drives even for many seconds. Never call it on the UI thread.
+[[nodiscard]] Result<DriveSpace> ReadDriveSpace(const Drive& drive);
+
+} // namespace skerry

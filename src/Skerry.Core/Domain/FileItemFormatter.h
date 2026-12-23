@@ -16,6 +16,15 @@ struct PixelSize
     [[nodiscard]] bool operator==(const PixelSize&) const = default;
 };
 
+// For example "1,46 KB".
+[[nodiscard]] std::wstring FormatSize(uint64_t bytes);
+
+// Local date and time in the format of the user, for example "23.12.2026 14:05".
+[[nodiscard]] std::wstring FormatModified(const FileItem& item);
+
+// "Ordner", or the name Windows has for the type of a file, for example "Textdokument".
+[[nodiscard]] std::wstring DescribeType(const FileItem& item);
+
 // The short line below the name: "Ordner", "1,46 KB" or "16 × 16 · 1,46 KB".
 [[nodiscard]] std::wstring DescribeItem(const FileItem& item, std::optional<PixelSize> imageSize);
 

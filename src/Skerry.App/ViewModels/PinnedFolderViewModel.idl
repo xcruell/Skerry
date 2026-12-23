@@ -1,0 +1,13 @@
+namespace Skerry
+{
+    // One folder tile of the sidebar.
+    [default_interface]
+    runtimeclass PinnedFolderViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        String Name { get; };
+        String Path { get; };
+        Microsoft.UI.Xaml.Media.ImageSource Icon { get; };
+        // Whether this folder is open at the moment.
+        Boolean IsCurrent { get; };
+    }
+}

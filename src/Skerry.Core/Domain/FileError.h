@@ -14,6 +14,11 @@ enum class FileErrorKind
     Unavailable,
     NotAFolder,
     InvalidPath,
+    InvalidName,
+    AlreadyExists,
+    // A folder cannot be put into itself.
+    IntoItself,
+    DiskFull,
     Other,
 };
 
