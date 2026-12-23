@@ -21,10 +21,12 @@ using skerry::FolderState;
 using Windows::System::VirtualKey;
 using Windows::System::VirtualKeyModifiers;
 
-FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options, skerry::IconProvider& icons,
-                       skerry::ErrorReporter& errors)
+FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
+                       const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
+                       skerry::IconProvider& icons, skerry::ErrorReporter& errors)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
-      m_commands{*m_tab->commands}, m_icons{icons}, m_errors{errors}
+      m_menuOptions{menuOptions}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
+      m_errors{errors}
 {
 }
 
@@ -54,7 +56,7 @@ void FolderView::InitializeComponent()
     ViewFlyout().Opening(Guarded([](FolderView& self, auto&&, auto&&) { self.m_viewOptions->Update(); }));
     AddShortcuts();
     ConnectMouseButtons();
-    m_items = make_self<FolderItemsView>(m_tab, m_options, m_icons, m_errors);
+    m_items = make_self<FolderItemsView>(m_tab, m_options, m_menuOptions, m_scrolling, m_icons, m_errors);
     ItemsHost().Child(*m_items);
 
     // Fast folders appear at once. A hint that flashes up every time would only disturb.

@@ -5,6 +5,8 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 #include <wil/safecast.h>
+#include <wil/stl.h>
+#include <wil/win32_helpers.h>
 
 namespace skerry
 {
@@ -34,6 +36,11 @@ std::filesystem::path SettingsFile()
 std::filesystem::path UserDirectory()
 {
     return KnownFolder(FOLDERID_Profile);
+}
+
+std::filesystem::path ProgramDirectory()
+{
+    return std::filesystem::path{wil::GetModuleFileNameW<std::wstring>()}.parent_path();
 }
 
 std::filesystem::path NetworkLocationsDirectory()

@@ -16,6 +16,9 @@ namespace skerry
 // The folder of the current user, for example C:\Users\Name.
 [[nodiscard]] std::filesystem::path UserDirectory();
 
+// The folder that contains the running program.
+[[nodiscard]] std::filesystem::path ProgramDirectory();
+
 // Where Windows stores the network locations of the current user. May not exist.
 [[nodiscard]] std::filesystem::path NetworkLocationsDirectory();
 

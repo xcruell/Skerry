@@ -18,7 +18,29 @@ constexpr std::chrono::milliseconds ScrollDuration{120};
 // ScrollTo returns this if there is nothing to do.
 constexpr int32_t NoMovement = -1;
 
-double DistancePerNotch(ScrollView const& view)
+} // namespace
+
+WheelScrolling::WheelScrolling(UserSettings& settings, ErrorReporter& errors)
+    : m_settings{settings}, m_errors{errors}
+{
+}
+
+double WheelScrolling::Speed() const noexcept
+{
+    // The file may contain any number.
+    return std::clamp(m_settings.Current().scrollSpeed.value_or(1), MinimumSpeed, MaximumSpeed);
+}
+
+void WheelScrolling::Speed(double speed)
+{
+    const double adjusted = std::clamp(speed, MinimumSpeed, MaximumSpeed);
+    if (adjusted != Speed())
+    {
+        m_settings.Change([adjusted](Settings& settings) { settings.scrollSpeed = adjusted; });
+    }
+}
+
+double WheelScrolling::DistancePerNotch(ScrollView const& view) const
 {
     const auto lines = WheelScrollLines();
     if (!lines)
@@ -27,12 +49,10 @@ double DistancePerNotch(ScrollView const& view)
     }
     const double lineHeight = ThemeResource<double>(L"WheelLineHeight");
     // A page is the most that makes sense, otherwise entries would be skipped unseen.
-    return std::min(*lines * lineHeight, view.ViewportHeight());
+    return std::min(*lines * lineHeight * Speed(), view.ViewportHeight());
 }
 
-} // namespace
-
-void EnableQuickWheelScrolling(ScrollView const& view, ErrorReporter& errors)
+void WheelScrolling::Enable(ScrollView const& view)
 {
     // Shared by the handlers below.
     struct Movement
@@ -43,12 +63,13 @@ void EnableQuickWheelScrolling(ScrollView const& view, ErrorReporter& errors)
     const auto movement = std::make_shared<Movement>();
 
     view.IgnoredInputKinds(ScrollingInputKinds::MouseWheel);
-    view.ScrollAnimationStarting([&errors](auto&&, ScrollingScrollAnimationStartingEventArgs const& args) {
-        errors.Guard(ErrorContext, [&] {
-            args.Animation().as<winrt::Microsoft::UI::Composition::KeyFrameAnimation>().Duration(
-                ScrollDuration);
+    view.ScrollAnimationStarting(
+        [&errors = m_errors](auto&&, ScrollingScrollAnimationStartingEventArgs const& args) {
+            errors.Guard(ErrorContext, [&] {
+                args.Animation().as<winrt::Microsoft::UI::Composition::KeyFrameAnimation>().Duration(
+                    ScrollDuration);
+            });
         });
-    });
     view.ScrollCompleted([movement](auto&&, ScrollingScrollCompletedEventArgs const& args) {
         // Movements that were replaced by a newer one end here as well.
         if (args.CorrelationId() == movement->id)
@@ -56,9 +77,9 @@ void EnableQuickWheelScrolling(ScrollView const& view, ErrorReporter& errors)
             movement->id = NoMovement;
         }
     });
-    view.PointerWheelChanged([&errors, movement](winrt::Windows::Foundation::IInspectable const& sender,
-                                                 Input::PointerRoutedEventArgs const& args) {
-        errors.Guard(ErrorContext, [&] {
+    view.PointerWheelChanged([this, movement](winrt::Windows::Foundation::IInspectable const& sender,
+                                              Input::PointerRoutedEventArgs const& args) {
+        m_errors.Guard(ErrorContext, [&] {
             const auto scrollView = sender.as<ScrollView>();
             const auto properties = args.GetCurrentPoint(scrollView).Properties();
             if (properties.IsHorizontalMouseWheel() ||

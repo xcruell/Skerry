@@ -2,6 +2,7 @@
 
 #include "Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
+#include "Controls/WheelScrolling.h"
 #include "FileSystem/DirectoryReader.h"
 #include "Operations/FileOperationService.h"
 #include "Platform/Logger.h"
@@ -14,6 +15,7 @@
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
 #include "Themes/ThemeService.h"
+#include "ViewModels/MenuOptions.h"
 #include "ViewModels/ViewOptions.h"
 
 namespace skerry
@@ -44,6 +46,8 @@ struct AppServices
     UserSettings settings;
     ThemeService themes;
     ViewOptions viewOptions;
+    WheelScrolling scrolling;
+    MenuOptions menuOptions;
 };
 
 } // namespace skerry

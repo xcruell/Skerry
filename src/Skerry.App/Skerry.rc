@@ -1,0 +1,32 @@
+#pragma code_page(65001)
+#include <winver.h>
+#include "ProgramVersion.h"
+
+// Windows shows the first icon for the program. WindowFrame uses it as well.
+1 ICON "..\\..\\assets\\icons\\app\\skerry.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION SKERRY_VERSION_NUMBERS
+PRODUCTVERSION SKERRY_VERSION_NUMBERS
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040704B0"
+        {
+            VALUE "FileDescription", "Skerry"
+            VALUE "FileVersion", SKERRY_VERSION_TEXT
+            VALUE "InternalName", "Skerry"
+            VALUE "LegalCopyright", "© xcruell, MIT"
+            VALUE "OriginalFilename", "Skerry.exe"
+            VALUE "ProductName", "Skerry"
+            VALUE "ProductVersion", SKERRY_VERSION_TEXT
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0407, 1200
+    }
+}

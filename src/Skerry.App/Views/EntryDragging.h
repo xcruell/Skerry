@@ -1,0 +1,29 @@
+#pragma once
+
+#include "Composition/ErrorReporter.h"
+#include "ViewModels/FolderTabs.h"
+
+namespace skerry
+{
+
+// Drags the selected files out of the list of a tab.
+class EntryDragging
+{
+public:
+    EntryDragging(FolderTabs::Tab tab, winrt::Microsoft::UI::Xaml::Controls::ItemsView list,
+                  ErrorReporter& errors);
+
+    // Decides for the entry below the mouse whether pressing it there drags the files. Call it whenever the
+    // mouse moves, because WinUI asks before the button is pressed.
+    void Prepare(winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const& entries, ViewMode mode,
+                 winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& args) const;
+    void Start(winrt::Microsoft::UI::Xaml::UIElement const& entry,
+               winrt::Microsoft::UI::Xaml::DragStartingEventArgs const& args) const;
+
+private:
+    FolderTabs::Tab m_tab;
+    winrt::Microsoft::UI::Xaml::Controls::ItemsView m_list;
+    ErrorReporter& m_errors;
+};
+
+} // namespace skerry

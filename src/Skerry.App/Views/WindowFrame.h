@@ -31,6 +31,7 @@ private:
                                               UINT_PTR subclassId, DWORD_PTR self) noexcept;
     LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);
 
+    void ShowIcon();
     void RemoveSystemFrame();
     void MakeBackgroundTransparent();
     void ConnectCorners();
@@ -58,6 +59,9 @@ private:
     const PlatformCapabilities& m_platform;
     ErrorReporter& m_errors;
     HWND m_hwnd{};
+    // For the taskbar and Alt+Tab.
+    wil::unique_hicon m_largeIcon;
+    wil::unique_hicon m_smallIcon;
     bool m_isMovingOrSizing{false};
     // Belongs to InputNonClientPointerSource. Only used together with m_shadow.
     HWND m_edgeInput{};

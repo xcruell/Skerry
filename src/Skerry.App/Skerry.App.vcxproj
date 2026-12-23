@@ -57,6 +57,7 @@
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="app.manifest" />
+    <ResourceCompile Include="Skerry.rc" />
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -68,6 +69,7 @@
     <Page Include="Themes\IconButton.xaml" />
     <Page Include="Themes\Colors.xaml" />
     <Page Include="Themes\Metrics.xaml" />
+    <Page Include="Themes\Settings.xaml" />
     <Page Include="Themes\Sidebar.xaml" />
     <Page Include="Themes\Tile.xaml" />
     <Page Include="Views\AppearanceView.xaml" />
@@ -76,6 +78,7 @@
     <Page Include="Views\FolderView.xaml" />
     <Page Include="Views\MainWindow.xaml" />
     <Page Include="Views\SearchView.xaml" />
+    <Page Include="Views\SettingsView.xaml" />
     <Page Include="Views\SidebarView.xaml" />
     <Page Include="Views\TabStripView.xaml" />
     <Page Include="Views\ViewOptionsView.xaml" />
@@ -91,12 +94,14 @@
     <Midl Include="Views\FolderView.idl" />
     <Midl Include="Views\MainWindow.idl" />
     <Midl Include="Views\SearchView.idl" />
+    <Midl Include="Views\SettingsView.idl" />
     <Midl Include="Views\SidebarView.idl" />
     <Midl Include="Views\TabStripView.idl" />
     <Midl Include="Views\ViewOptionsView.idl" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="ProgramVersion.h" />
     <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Composition\AppServices.h" />
     <ClInclude Include="Composition\ErrorReporter.h" />
@@ -106,10 +111,12 @@
     <ClInclude Include="Controls\CommandMenu.h" />
     <ClInclude Include="Controls\DeletionQuestion.h" />
     <ClInclude Include="Controls\FileDrag.h" />
+    <ClInclude Include="Controls\ItemsFocus.h" />
     <ClInclude Include="Controls\MiddleClick.h" />
     <ClInclude Include="Controls\RenameBox.h" />
     <ClInclude Include="Controls\RepeaterElements.h" />
     <ClInclude Include="Controls\SelectionRectangle.h" />
+    <ClInclude Include="Controls\SwitchButton.h" />
     <ClInclude Include="Controls\TileReordering.h" />
     <ClInclude Include="Controls\WheelScrolling.h" />
     <ClInclude Include="Controls\WindowTitleBar.xaml.h"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClInclude>
@@ -123,6 +130,7 @@
     <ClInclude Include="ViewModels\FileOperationsViewModel.h" />
     <ClInclude Include="ViewModels\FolderTabs.h" />
     <ClInclude Include="ViewModels\FolderViewModel.h" />
+    <ClInclude Include="ViewModels\MenuOptions.h" />
     <ClInclude Include="ViewModels\PinnedFolderViewModel.h" />
     <ClInclude Include="ViewModels\SidebarViewModel.h" />
     <ClInclude Include="ViewModels\TargetActions.h" />
@@ -130,11 +138,14 @@
     <ClInclude Include="Views\AppearanceView.xaml.h"><DependentUpon>Views\AppearanceView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\AddressBarView.xaml.h"><DependentUpon>Views\AddressBarView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\ContextMenu.h" />
+    <ClInclude Include="Views\DetailsColumns.h" />
+    <ClInclude Include="Views\EntryDragging.h" />
     <ClInclude Include="Views\FolderItemsView.xaml.h"><DependentUpon>Views\FolderItemsView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\FolderView.xaml.h"><DependentUpon>Views\FolderView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\MainWindow.xaml.h"><DependentUpon>Views\MainWindow.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\SearchView.xaml.h"><DependentUpon>Views\SearchView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\TabStripView.xaml.h"><DependentUpon>Views\TabStripView.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="Views\SettingsView.xaml.h"><DependentUpon>Views\SettingsView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\SidebarView.xaml.h"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\TransparentBackdrop.h" />
     <ClInclude Include="Views\ViewOptionsView.xaml.h"><DependentUpon>Views\ViewOptionsView.xaml</DependentUpon></ClInclude>
@@ -152,10 +163,12 @@
     <ClCompile Include="Controls\CommandMenu.cpp" />
     <ClCompile Include="Controls\DeletionQuestion.cpp" />
     <ClCompile Include="Controls\FileDrag.cpp" />
+    <ClCompile Include="Controls\ItemsFocus.cpp" />
     <ClCompile Include="Controls\MiddleClick.cpp" />
     <ClCompile Include="Controls\RenameBox.cpp" />
     <ClCompile Include="Controls\RepeaterElements.cpp" />
     <ClCompile Include="Controls\SelectionRectangle.cpp" />
+    <ClCompile Include="Controls\SwitchButton.cpp" />
     <ClCompile Include="Controls\TileReordering.cpp" />
     <ClCompile Include="Controls\WheelScrolling.cpp" />
     <ClCompile Include="Controls\WindowTitleBar.xaml.cpp"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClCompile>
@@ -168,6 +181,7 @@
     <ClCompile Include="ViewModels\FileOperationsViewModel.cpp" />
     <ClCompile Include="ViewModels\FolderTabs.cpp" />
     <ClCompile Include="ViewModels\FolderViewModel.cpp" />
+    <ClCompile Include="ViewModels\MenuOptions.cpp" />
     <ClCompile Include="ViewModels\PinnedFolderViewModel.cpp" />
     <ClCompile Include="ViewModels\SidebarViewModel.cpp" />
     <ClCompile Include="ViewModels\TargetActions.cpp" />
@@ -175,11 +189,14 @@
     <ClCompile Include="Views\AppearanceView.xaml.cpp"><DependentUpon>Views\AppearanceView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\AddressBarView.xaml.cpp"><DependentUpon>Views\AddressBarView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\ContextMenu.cpp" />
+    <ClCompile Include="Views\DetailsColumns.cpp" />
+    <ClCompile Include="Views\EntryDragging.cpp" />
     <ClCompile Include="Views\FolderItemsView.xaml.cpp"><DependentUpon>Views\FolderItemsView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\FolderView.xaml.cpp"><DependentUpon>Views\FolderView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\MainWindow.xaml.cpp"><DependentUpon>Views\MainWindow.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\SearchView.xaml.cpp"><DependentUpon>Views\SearchView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\TabStripView.xaml.cpp"><DependentUpon>Views\TabStripView.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="Views\SettingsView.xaml.cpp"><DependentUpon>Views\SettingsView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\SidebarView.xaml.cpp"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\TransparentBackdrop.cpp" />
     <ClCompile Include="Views\ViewOptionsView.xaml.cpp"><DependentUpon>Views\ViewOptionsView.xaml</DependentUpon></ClCompile>
@@ -222,10 +239,11 @@
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\laptop.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\document-text.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\image.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
-    <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\paint-brush.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\settings.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\video.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\file-types\*.svg"><DestinationFolders>$(OutDir)icons\file-types</DestinationFolders></CopyFileToFolders>
-    <CopyFileToFolders Include="$(RepoRoot)assets\icons\LICENSE-*.txt"><DestinationFolders>$(OutDir)icons</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\LICENSE-*.txt"><DestinationFolders>$(OutDir)licenses</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)LICENSE"><DestinationFolders>$(OutDir)licenses</DestinationFolders></CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)src\Skerry.Core\Skerry.Core.vcxproj">

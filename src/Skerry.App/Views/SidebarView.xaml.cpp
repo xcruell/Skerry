@@ -7,7 +7,6 @@
 #include "Controls/MiddleClick.h"
 #include "Controls/RepeaterElements.h"
 #include "Controls/TileReordering.h"
-#include "Controls/WheelScrolling.h"
 #include "Views/ContextMenu.h"
 
 namespace winrt::Skerry::implementation
@@ -17,16 +16,18 @@ using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 
 SidebarView::SidebarView(com_ptr<skerry::SidebarViewModel> sidebar, com_ptr<skerry::FolderTabs> tabs,
+                         const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
                          skerry::IconProvider& icons, skerry::ErrorReporter& errors)
-    : m_sidebar{std::move(sidebar)}, m_tabs{std::move(tabs)}, m_icons{icons}, m_errors{errors}
+    : m_sidebar{std::move(sidebar)}, m_tabs{std::move(tabs)}, m_menuOptions{menuOptions},
+      m_scrolling{scrolling}, m_icons{icons}, m_errors{errors}
 {
 }
 
 void SidebarView::InitializeComponent()
 {
     SidebarViewT::InitializeComponent();
-    skerry::EnableQuickWheelScrolling(FolderScroller(), m_errors);
-    skerry::EnableQuickWheelScrolling(DriveScroller(), m_errors);
+    m_scrolling.Enable(FolderScroller());
+    m_scrolling.Enable(DriveScroller());
     ConnectTiles(FolderTiles(), m_sidebar->PinnedFolders());
     ConnectTiles(DriveTiles(), m_sidebar->Drives());
     skerry::EnableFileDrop(
@@ -127,8 +128,9 @@ void SidebarView::ShowMenu(FrameworkElement const& tile, Input::ContextRequested
     const bool hasPosition = args.TryGetPosition(tile, position);
     // Bound to the path in the template.
     const std::wstring path{unbox_value<hstring>(tile.Tag())};
-    skerry::ShowContextMenu(skerry::ContextMenuKind::SidebarTile, *m_tabs->Active()->commands, {{path}, true},
-                            m_icons, m_errors, tile, hasPosition ? std::optional{position} : std::nullopt);
+    skerry::ShowContextMenu(skerry::ContextMenuKind::SidebarTile, m_menuOptions, *m_tabs->Active()->commands,
+                            {{path}, true}, m_icons, m_errors, tile,
+                            hasPosition ? std::optional{position} : std::nullopt);
 }
 
 } // namespace winrt::Skerry::implementation

@@ -5,9 +5,9 @@
 #endif
 
 #include "Platform/KnownFolders.h"
-#include "Views/AppearanceView.xaml.h"
 #include "Views/FolderView.xaml.h"
 #include "Views/SearchView.xaml.h"
+#include "Views/SettingsView.xaml.h"
 #include "Views/SidebarView.xaml.h"
 #include "Views/TabStripView.xaml.h"
 
@@ -57,11 +57,11 @@ void MainWindow::InitializeComponent()
     TitleBarView().Center(make<SearchView>(m_tabs, m_services.errors, withActiveView(&FolderView::FocusItems),
                                            withActiveView(&FolderView::FocusFirstItem)));
     TabStripHost().Child(make<TabStripView>(m_tabs, m_services.icons, m_services.errors));
-    SidebarHost().Child(make<SidebarView>(m_sidebar, m_tabs, m_services.icons, m_services.errors));
+    SidebarHost().Child(make<SidebarView>(m_sidebar, m_tabs, m_services.menuOptions, m_services.scrolling,
+                                          m_services.icons, m_services.errors));
 
     m_services.themes.Connect(WindowSurface());
-    AppearanceIcon().Source(m_services.icons.Get(skerry::Icon::Appearance));
-    AppearanceFlyout().Content(make<AppearanceView>(m_services.themes, m_services.errors));
+    ConnectSettings();
 
     // Drives and pinned folders may have changed while another program was in front.
     Activated([weakWindow = get_weak()](auto&&, Microsoft::UI::Xaml::WindowActivatedEventArgs const& args) {
@@ -88,10 +88,86 @@ void MainWindow::InitializeComponent()
     ShowTabs();
 }
 
+void MainWindow::ConnectSettings()
+{
+    SettingsIcon().Source(m_services.icons.Get(skerry::Icon::Settings));
+    SettingsButton().Click([weakWindow = get_weak()](auto&&, auto&&) {
+        if (const auto self = weakWindow.get())
+        {
+            self->m_services.errors.Guard(L"Einstellungen", [&] {
+                if (self->m_placeBeforeSettings)
+                {
+                    self->CloseSettings();
+                }
+                else
+                {
+                    self->ShowSettings();
+                }
+            });
+        }
+    });
+    // Presses the button.
+    Microsoft::UI::Xaml::Input::KeyboardAccelerator accelerator;
+    accelerator.Key(static_cast<Windows::System::VirtualKey>(VK_OEM_COMMA));
+    accelerator.Modifiers(Windows::System::VirtualKeyModifiers::Control);
+    SettingsButton().KeyboardAccelerators().Append(accelerator);
+}
+
+void MainWindow::ShowSettings()
+{
+    const auto& folder = m_shownTab->folder;
+    m_placeBeforeSettings =
+        Place{folder->Folder().Text(), folder->Search(), folder->State() != skerry::FolderState::Loading};
+    // Its shortcuts must not work on files that nobody sees.
+    ActiveView()->IsActive(false);
+    TabStripHost().Visibility(Microsoft::UI::Xaml::Visibility::Collapsed);
+    const auto withWindow = [weakWindow = get_weak()](auto action) {
+        return [weakWindow, action](auto&&... args) {
+            if (const auto self = weakWindow.get())
+            {
+                action(*self, std::forward<decltype(args)>(args)...);
+            }
+        };
+    };
+    const auto page = make<SettingsView>(
+        m_services.themes, m_services.scrolling, m_services.menuOptions, m_services.errors,
+        withWindow([](MainWindow& self) { self.CloseSettings(); }),
+        withWindow([](MainWindow& self, std::wstring path) { self.m_tabs->Active()->folder->GoTo(path); }));
+    SettingsHost().Child(page);
+    SettingsHost().Visibility(Microsoft::UI::Xaml::Visibility::Visible);
+    SettingsHost().UpdateLayout();
+    page.Focus(Microsoft::UI::Xaml::FocusState::Programmatic);
+}
+
+void MainWindow::CloseSettings()
+{
+    m_placeBeforeSettings.reset();
+    SettingsHost().Visibility(Microsoft::UI::Xaml::Visibility::Collapsed);
+    SettingsHost().Child(nullptr);
+    ActiveView()->IsActive(true);
+    ShowTabs();
+}
+
+bool MainWindow::HasLeftSettings() const
+{
+    const auto& folder = m_shownTab->folder;
+    return m_shownTab != m_tabs->Active() || m_placeBeforeSettings->folder != folder->Folder().Text() ||
+           m_placeBeforeSettings->search != folder->Search() ||
+           // The same folder was opened once more.
+           (m_placeBeforeSettings->isLoaded && folder->State() == skerry::FolderState::Loading);
+}
+
 void MainWindow::ShowTabs()
 {
-    TabStripHost().Visibility(m_tabs->HasSeveral() ? Microsoft::UI::Xaml::Visibility::Visible
-                                                   : Microsoft::UI::Xaml::Visibility::Collapsed);
+    if (m_placeBeforeSettings && HasLeftSettings())
+    {
+        // Leads here again.
+        CloseSettings();
+        return;
+    }
+    TabStripHost().Visibility(m_tabs->HasSeveral() && !m_placeBeforeSettings
+                                  ? Microsoft::UI::Xaml::Visibility::Visible
+                                  : Microsoft::UI::Xaml::Visibility::Collapsed);
     if (m_shownTab != m_tabs->Active())
     {
         ShowActiveTab();
@@ -120,8 +196,8 @@ void MainWindow::ShowActiveTab()
     m_shownTab = m_tabs->Active();
     if (std::ranges::find(m_views, m_shownTab, &decltype(m_views)::value_type::first) == m_views.end())
     {
-        const auto view =
-            make_self<FolderView>(m_shownTab, m_services.viewOptions, m_services.icons, m_services.errors);
+        const auto view = make_self<FolderView>(m_shownTab, m_services.viewOptions, m_services.menuOptions,
+                                                m_services.scrolling, m_services.icons, m_services.errors);
         ContentHost().Children().Append(*view);
         m_views.emplace_back(m_shownTab, view);
     }

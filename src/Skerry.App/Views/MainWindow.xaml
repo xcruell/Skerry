@@ -26,18 +26,13 @@
         <skerry:WindowTitleBar x:Name="TitleBarView" Grid.ColumnSpan="2" Title="Skerry">
             <skerry:WindowTitleBar.Tools>
                 <Button
-                    x:Name="AppearanceButton"
-                    AutomationProperties.Name="Farben ändern"
+                    x:Name="SettingsButton"
+                    AutomationProperties.Name="Einstellungen"
+                    KeyboardAcceleratorPlacementMode="Hidden"
                     Style="{StaticResource ToolbarButtonStyle}"
-                    ToolTipService.ToolTip="Farben ändern">
-                    <Button.Flyout>
-                        <Flyout
-                            x:Name="AppearanceFlyout"
-                            FlyoutPresenterStyle="{StaticResource PanelFlyoutStyle}"
-                            Placement="BottomEdgeAlignedRight" />
-                    </Button.Flyout>
+                    ToolTipService.ToolTip="Einstellungen (Strg+Komma)">
                     <Image
-                        x:Name="AppearanceIcon"
+                        x:Name="SettingsIcon"
                         Width="{StaticResource ToolbarIconSize}"
                         Height="{StaticResource ToolbarIconSize}" />
                 </Button>
@@ -73,5 +68,13 @@
             Grid.Row="2"
             Grid.Column="1"
             Margin="{StaticResource ContentMargin}" />
+
+        <!-- Shown in place of the active tab. -->
+        <Border
+            x:Name="SettingsHost"
+            Grid.Row="2"
+            Grid.Column="1"
+            Margin="{StaticResource ContentMargin}"
+            Visibility="Collapsed" />
     </Grid>
 </Window>

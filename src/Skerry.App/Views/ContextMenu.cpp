@@ -22,9 +22,9 @@ winrt::Windows::Graphics::PointInt32 ScreenPosition(FrameworkElement const& owne
 
 } // namespace
 
-void ShowContextMenu(ContextMenuKind kind, const CommandRegistry& commands, ActionTarget target,
-                     IconProvider& icons, ErrorReporter& errors, FrameworkElement const& owner,
-                     std::optional<Point> position)
+void ShowContextMenu(ContextMenuKind kind, const MenuOptions& options, const CommandRegistry& commands,
+                     ActionTarget target, IconProvider& icons, ErrorReporter& errors,
+                     FrameworkElement const& owner, std::optional<Point> position)
 {
     target.menuPosition = ScreenPosition(owner, position);
     const auto find = [&](CommandId id) -> const Command& { return commands.Find(id); };
@@ -41,26 +41,44 @@ void ShowContextMenu(ContextMenuKind kind, const CommandRegistry& commands, Acti
     {
         menu.Add(find(CommandId::NewFolder));
         menu.Add(find(CommandId::Paste));
-        menu.Add(find(CommandId::Undo));
+        if (options.IsVisible(MenuEntry::Undo))
+        {
+            menu.Add(find(CommandId::Undo));
+        }
         menu.AddSeparator();
-        menu.AddOptions(
-            L"Ansicht", Icon::View,
-            {{find(CommandId::ViewTiles), find(CommandId::ViewList), find(CommandId::ViewDetails)}});
-        menu.AddOptions(L"Sortieren", Icon::Sort,
-                        {{find(CommandId::SortByName), find(CommandId::SortByModified),
-                          find(CommandId::SortByType), find(CommandId::SortBySize)},
-                         {find(CommandId::SortAscending), find(CommandId::SortDescending)}});
-        menu.Add(find(CommandId::Refresh));
+        if (options.IsVisible(MenuEntry::View))
+        {
+            menu.AddOptions(
+                L"Ansicht", Icon::View,
+                {{find(CommandId::ViewTiles), find(CommandId::ViewList), find(CommandId::ViewDetails)}});
+        }
+        if (options.IsVisible(MenuEntry::Sort))
+        {
+            menu.AddOptions(L"Sortieren", Icon::Sort,
+                            {{find(CommandId::SortByName), find(CommandId::SortByModified),
+                              find(CommandId::SortByType), find(CommandId::SortBySize)},
+                             {find(CommandId::SortAscending), find(CommandId::SortDescending)}});
+        }
+        if (options.IsVisible(MenuEntry::Refresh))
+        {
+            menu.Add(find(CommandId::Refresh));
+        }
         menu.AddSeparator();
     }
+    const auto addIfWanted = [&](MenuEntry entry, CommandId id) {
+        if (options.IsVisible(entry))
+        {
+            menu.AddIfAvailable(forTarget(id));
+        }
+    };
     menu.AddIfAvailable(forTarget(CommandId::Open));
-    menu.AddIfAvailable(forTarget(CommandId::OpenInNewTab));
-    menu.AddIfAvailable(forTarget(CommandId::OpenWith));
+    addIfWanted(MenuEntry::OpenInNewTab, CommandId::OpenInNewTab);
+    addIfWanted(MenuEntry::OpenWith, CommandId::OpenWith);
     menu.AddSeparator();
-    menu.AddIfAvailable(forTarget(CommandId::Pin));
-    menu.AddIfAvailable(forTarget(CommandId::Unpin));
-    menu.Add(forTarget(CommandId::CopyPath));
-    menu.Add(forTarget(CommandId::Properties));
+    addIfWanted(MenuEntry::Pin, CommandId::Pin);
+    addIfWanted(MenuEntry::Pin, CommandId::Unpin);
+    addIfWanted(MenuEntry::CopyPath, CommandId::CopyPath);
+    addIfWanted(MenuEntry::Properties, CommandId::Properties);
     menu.AddSeparator();
     menu.Add(forTarget(CommandId::ClassicMenu));
     menu.Show(owner, position);

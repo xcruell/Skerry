@@ -8,8 +8,6 @@
 #include "Controls/RenameBox.h"
 #include "Controls/RepeaterElements.h"
 #include "Controls/SelectionRectangle.h"
-#include "Controls/WheelScrolling.h"
-#include "Shell/FileDragging.h"
 #include "Themes/ThemeResource.h"
 #include "Views/ContextMenu.h"
 
@@ -25,9 +23,11 @@ using skerry::ViewMode;
 using Windows::System::VirtualKeyModifiers;
 
 FolderItemsView::FolderItemsView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
+                                 const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
                                  skerry::IconProvider& icons, skerry::ErrorReporter& errors)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
-      m_commands{*m_tab->commands}, m_icons{icons}, m_errors{errors}
+      m_menuOptions{menuOptions}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
+      m_errors{errors}
 {
 }
 
@@ -39,6 +39,8 @@ FolderItemsView::~FolderItemsView()
 void FolderItemsView::InitializeComponent()
 {
     FolderItemsViewT::InitializeComponent();
+    m_focus.emplace(*this, ItemsList());
+    m_dragging.emplace(m_tab, ItemsList(), m_errors);
     ConnectColumnHeader(NameHeader(), CommandId::SortByName);
     ConnectColumnHeader(ModifiedHeader(), CommandId::SortByModified);
     ConnectColumnHeader(TypeHeader(), CommandId::SortByType);
@@ -113,7 +115,11 @@ void FolderItemsView::ConnectItems()
             self.m_folder->Open(args.InvokedItem().as<Skerry::FileItemViewModel>());
         }));
     ItemsList().SizeChanged(Guarded([](FolderItemsView& self, auto&&, SizeChangedEventArgs const& args) {
-        self.ApplyColumns(args.NewSize().Width);
+        if (self.m_columns.FitInto(args.NewSize().Width))
+        {
+            self.m_columns.ApplyTo(self.ColumnHeaders());
+            self.PrepareAllElements();
+        }
     }));
     ItemsList().PointerWheelChanged(
         Guarded([](FolderItemsView& self, auto&&, PointerRoutedEventArgs const& args) {
@@ -134,20 +140,25 @@ void FolderItemsView::ConnectItems()
             self->m_commands.ForTarget(CommandId::OpenInNewTab, {{path}, item.IsFolder()}).Run();
         }
     });
-    ItemsList().LostFocus(Guarded([](FolderItemsView& self, auto&&, auto&&) { self.OnFocusLeft(); }));
+    ItemsList().LostFocus(Guarded([](FolderItemsView& self, auto&&, auto&&) { self.m_focus->OnLeft(); }));
     ContextRequested(Guarded(
         [](FolderItemsView& self, auto&&, ContextRequestedEventArgs const& args) { self.ShowMenu(args); }));
     ItemsList().Loaded(Guarded([](FolderItemsView& self, auto&&, auto&&) {
-        skerry::EnableQuickWheelScrolling(self.ItemsList().ScrollView(), self.m_errors);
+        self.m_scrolling.Enable(self.ItemsList().ScrollView());
         self.ObserveRepeater();
         self.ObserveScale();
         if (self.m_isActive)
         {
             // Otherwise the search field would get it, as the first control of the window.
-            self.ParkFocus();
+            self.m_focus->Park();
         }
         self.m_folder->Refresh();
     }));
+}
+
+void FolderItemsView::StartDragging(UIElement const& sender, DragStartingEventArgs const& args)
+{
+    m_dragging->Start(sender, args);
 }
 
 void FolderItemsView::ShowMenu(ContextRequestedEventArgs const& args)
@@ -161,14 +172,14 @@ void FolderItemsView::ShowMenu(ContextRequestedEventArgs const& args)
     }
     else if (!ItemsList().IsSelected(index))
     {
-        SelectOnly(index);
+        skerry::SelectOnly(ItemsList(), index);
     }
     const FrameworkElement owner = index < 0 ? *this : entry.as<FrameworkElement>();
     // No position if a key was used.
     Windows::Foundation::Point position;
     const bool hasPosition = args.TryGetPosition(owner, position);
     skerry::ShowContextMenu(index < 0 ? skerry::ContextMenuKind::Folder : skerry::ContextMenuKind::Entries,
-                            m_commands, m_files->Target(), m_icons, m_errors, owner,
+                            m_menuOptions, m_commands, m_files->Target(), m_icons, m_errors, owner,
                             hasPosition ? std::optional{position} : std::nullopt);
 }
 
@@ -189,53 +200,18 @@ void FolderItemsView::ConnectFileOperations()
     m_folder->UpdatesPassThrough([weakSelf = get_weak()](std::function<void()> apply) {
         if (const auto self = weakSelf.get())
         {
-            const int32_t current = self->HasFocusedItem() ? self->ItemsList().CurrentItemIndex() : -1;
             // Otherwise a change by another program would scroll back to where the user was before.
-            self->m_focusedIndex = self->IsOnScreen(current) ? current : -1;
+            self->m_focusedIndex = self->m_focus->VisibleIndex();
             self->m_focusedItem = self->m_focusedIndex >= 0
-                                      ? self->m_shownItems.GetAt(static_cast<uint32_t>(current))
+                                      ? self->m_shownItems.GetAt(static_cast<uint32_t>(self->m_focusedIndex))
                                       : nullptr;
-            self->WithoutFocus([weakSelf, apply = std::move(apply)] {
+            self->m_focus->RunWithoutFocus([weakSelf, apply = std::move(apply)] {
                 if (const auto view = weakSelf.get())
                 {
                     view->ChangeSelection(apply);
                 }
             });
         }
-    });
-}
-
-void FolderItemsView::StartDragging(UIElement const& sender, DragStartingEventArgs const& args)
-{
-    m_errors.Guard(L"Ziehen", [&] {
-        const auto item = sender.as<FrameworkElement>().Tag().try_as<Skerry::FileItemViewModel>();
-        // A double click opens the folder while the button is still down. Moving the mouse then drags an
-        // entry that is no longer shown.
-        uint32_t index = 0;
-        if (!item || !m_folder->Items().IndexOf(item, index))
-        {
-            args.Cancel(true);
-            return;
-        }
-        if (!ItemsList().IsSelected(static_cast<int32_t>(index)))
-        {
-            SelectOnly(static_cast<int32_t>(index));
-        }
-        // WinUI hides from other programs which mouse button is pressed, and the Windows Explorer then asks
-        // what to do with the files. Therefore Windows itself does the dragging, after this event is over.
-        args.Cancel(true);
-        sender.ReleasePointerCaptures();
-        // False only if the window is closing.
-        static_cast<void>(DispatcherQueue().TryEnqueue(
-            [folder = m_folder, paths = m_files->Target().paths, &errors = m_errors] {
-                errors.Guard(L"Ziehen", [&] {
-                    if (const auto error = skerry::DragFiles(paths))
-                    {
-                        folder->ShowNotice(
-                            std::format(L"Die Dateien lassen sich nicht ziehen. {}", error->Message()));
-                    }
-                });
-            }));
     });
 }
 
@@ -247,7 +223,7 @@ std::optional<skerry::DropOffer> FolderItemsView::OfferDrop(DragEventArgs const&
         return std::nullopt;
     }
     const auto position = args.GetPosition(m_repeater);
-    if (const auto index = MeasureGrid().IndexAt(position.X, position.Y))
+    if (const auto index = skerry::MeasureGrid(m_repeater).IndexAt(position.X, position.Y))
     {
         const auto item = m_shownItems.GetAt(static_cast<uint32_t>(*index)).as<Skerry::FileItemViewModel>();
         if (item.IsFolder())
@@ -263,15 +239,20 @@ std::optional<skerry::DropOffer> FolderItemsView::OfferDrop(DragEventArgs const&
 
 void FolderItemsView::ConnectSelectionRectangle()
 {
-    ItemsList().PointerMoved(Guarded(
-        [](FolderItemsView& self, auto&&, PointerRoutedEventArgs const& args) { self.UpdateCanDrag(args); }));
+    ItemsList().PointerMoved(Guarded([](FolderItemsView& self, auto&&, PointerRoutedEventArgs const& args) {
+        if (self.m_repeater)
+        {
+            self.m_dragging->Prepare(self.m_repeater, self.m_options.Mode(), args);
+        }
+    }));
     skerry::EnableSelectionRectangle(
         ItemsList(), SelectionFrame(), m_errors,
         {
             .grid =
                 [weakSelf = get_weak()] {
                     const auto self = weakSelf.get();
-                    return self ? self->MeasureGrid() : skerry::EntryGrid{};
+                    return self && self->m_repeater ? skerry::MeasureGrid(self->m_repeater)
+                                                    : skerry::EntryGrid{};
                 },
             .placeOf =
                 [weakSelf = get_weak()](PointerRoutedEventArgs const& args) {
@@ -305,9 +286,9 @@ void FolderItemsView::ConnectSelectionRectangle()
             .takeFocus =
                 [weakSelf = get_weak()] {
                     const auto self = weakSelf.get();
-                    if (self && !self->HasFocusedItem())
+                    if (self && !self->m_focus->IsInList())
                     {
-                        self->ParkFocus();
+                        self->m_focus->Park();
                     }
                 },
         });
@@ -323,12 +304,6 @@ void FolderItemsView::ChangeSelection(const std::function<void()>& change)
     ReportSelection();
 }
 
-void FolderItemsView::SelectOnly(int32_t index)
-{
-    ItemsList().DeselectAll();
-    ItemsList().Select(index);
-}
-
 void FolderItemsView::ReportSelection()
 {
     std::vector<Skerry::FileItemViewModel> items;
@@ -339,80 +314,11 @@ void FolderItemsView::ReportSelection()
     m_files->Select(std::move(items));
 }
 
-void FolderItemsView::UpdateCanDrag(PointerRoutedEventArgs const& args)
-{
-    // The decision has to be made before the button is pressed.
-    if (!m_repeater || args.GetCurrentPoint(*this).Properties().IsLeftButtonPressed())
-    {
-        return;
-    }
-    if (const auto entry = skerry::FindElementOf(m_repeater, args.OriginalSource()))
-    {
-        entry.CanDrag(ItemsList().IsSelected(m_repeater.GetElementIndex(entry)) || IsOnName(entry, args));
-    }
-}
-
-bool FolderItemsView::IsOnName(UIElement const& entry, PointerRoutedEventArgs const& args) const
-{
-    if (m_shownMode == ViewMode::Tiles)
-    {
-        return true;
-    }
-    // In rows, most of the space is empty. The first text is the name.
-    for (const auto& child : entry.as<ItemContainer>().Child().as<Grid>().Children())
-    {
-        if (const auto name = child.try_as<TextBlock>())
-        {
-            return args.GetCurrentPoint(name).Position().X <= name.DesiredSize().Width;
-        }
-    }
-    return true;
-}
-
-skerry::EntryGrid FolderItemsView::MeasureGrid() const
-{
-    // Measured at the visible entries, because the layout rounds the distances from the resources.
-    skerry::EntryGrid grid;
-    std::set<float> columnPositions;
-    int lastIndex = -1;
-    float lastTop = 0;
-    const int32_t childCount = Media::VisualTreeHelper::GetChildrenCount(m_repeater);
-    for (int32_t child = 0; child < childCount; ++child)
-    {
-        const auto element = Media::VisualTreeHelper::GetChild(m_repeater, child).as<FrameworkElement>();
-        // The repeater keeps unused elements.
-        if (!element.Tag())
-        {
-            continue;
-        }
-        const auto position = element.ActualOffset();
-        columnPositions.insert(position.x);
-        if (const int index = m_repeater.GetElementIndex(element); index > lastIndex)
-        {
-            lastIndex = index;
-            lastTop = position.y;
-            grid.width = element.ActualWidth();
-            grid.height = element.ActualHeight();
-        }
-    }
-    if (lastIndex < 0)
-    {
-        return grid;
-    }
-    grid.count = static_cast<int>(m_shownItems.Size());
-    grid.columns = static_cast<int>(columnPositions.size());
-    const int lastRow = lastIndex / grid.columns;
-    grid.columnStep = grid.columns > 1 ? *columnPositions.rbegin() / (grid.columns - 1) : grid.width;
-    // Over many rows, even a small error would add up. The last row has the most exact average.
-    grid.rowStep = lastRow > 0 ? static_cast<double>(lastTop) / lastRow : grid.height;
-    return grid;
-}
-
 void FolderItemsView::FocusFirstItem()
 {
     if (m_shownItems.Size() > 0)
     {
-        FocusItem(0);
+        m_focus->MoveTo(0);
     }
 }
 
@@ -423,7 +329,7 @@ void FolderItemsView::AskForName(Skerry::FileItemViewModel const& item)
     {
         return;
     }
-    FocusItem(static_cast<int32_t>(index));
+    m_focus->MoveTo(static_cast<int32_t>(index));
     const auto element = m_repeater.TryGetElement(static_cast<int32_t>(index)).as<FrameworkElement>();
     skerry::ShowRenameBox(
         element, std::wstring{item.Name()}, item.IsFolder(), m_errors,
@@ -439,22 +345,6 @@ void FolderItemsView::AskForName(Skerry::FileItemViewModel const& item)
                 target.Focus(Microsoft::UI::Xaml::FocusState::Programmatic);
             }
         });
-}
-
-void FolderItemsView::FocusItem(int32_t index)
-{
-    // The list searches for the entry without end if it was empty until now and has no layout yet.
-    ItemsList().UpdateLayout();
-    BringIntoViewOptions options;
-    options.AnimationDesired(false);
-    ItemsList().StartBringItemIntoView(index, options);
-    // The element exists only after the next layout.
-    ItemsList().UpdateLayout();
-    if (const auto element = m_repeater.TryGetElement(index))
-    {
-        element.Focus(Microsoft::UI::Xaml::FocusState::Programmatic);
-        IsTabStop(false);
-    }
 }
 
 void FolderItemsView::ApplySelectionRequest()
@@ -482,7 +372,7 @@ void FolderItemsView::ApplySelectionRequest()
         {
             ItemsList().Select(index);
         }
-        FocusItem(indices.front());
+        m_focus->MoveTo(indices.front());
         if (request.isRenameWanted)
         {
             m_files->BeginRename();
@@ -491,9 +381,9 @@ void FolderItemsView::ApplySelectionRequest()
     else if (uint32_t index = 0; previousFocus >= 0 && m_shownItems.Size() > 0)
     {
         // After deleting, the next entry takes the place.
-        FocusItem(m_shownItems.IndexOf(previousItem, index)
-                      ? static_cast<int32_t>(index)
-                      : std::min(previousFocus, static_cast<int32_t>(m_shownItems.Size()) - 1));
+        m_focus->MoveTo(m_shownItems.IndexOf(previousItem, index)
+                            ? static_cast<int32_t>(index)
+                            : std::min(previousFocus, static_cast<int32_t>(m_shownItems.Size()) - 1));
     }
 }
 
@@ -581,19 +471,6 @@ void FolderItemsView::ResizeTiles()
     }
 }
 
-void FolderItemsView::ApplyColumns(double width)
-{
-    const bool hasModifiedColumn = width >= ThemeResource<double>(L"ModifiedColumnMinListWidth");
-    const bool hasTypeColumn = width >= ThemeResource<double>(L"TypeColumnMinListWidth");
-    if (hasModifiedColumn != m_hasModifiedColumn || hasTypeColumn != m_hasTypeColumn)
-    {
-        m_hasModifiedColumn = hasModifiedColumn;
-        m_hasTypeColumn = hasTypeColumn;
-        SetColumns(ColumnHeaders());
-        PrepareAllElements();
-    }
-}
-
 void FolderItemsView::ApplyPreviewSize()
 {
     // Before Loaded there is no scale yet.
@@ -615,7 +492,7 @@ void FolderItemsView::PrepareElement(UIElement const& element) const
     }
     else if (m_shownMode == ViewMode::Details)
     {
-        SetColumns(content);
+        m_columns.ApplyTo(content);
     }
 }
 
@@ -637,16 +514,6 @@ void FolderItemsView::PrepareAllElements() const
     }
 }
 
-void FolderItemsView::SetColumns(Grid const& row) const
-{
-    const auto set = [&](uint32_t column, bool isVisible, const wchar_t* width) {
-        row.ColumnDefinitions().GetAt(column).Width(isVisible ? ThemeResource<GridLength>(width)
-                                                              : GridLengthHelper::FromPixels(0));
-    };
-    set(2, m_hasModifiedColumn, L"ModifiedColumnWidth");
-    set(3, m_hasTypeColumn, L"TypeColumnWidth");
-}
-
 void FolderItemsView::Update()
 {
     for (const auto& updateHeader : m_headerUpdates)
@@ -663,7 +530,7 @@ void FolderItemsView::Update()
         m_shownItems = m_folder->Items();
         ReplaceItems();
     }
-    else if (!m_pendingChange)
+    else if (!m_focus->IsChangeWaiting())
     {
         ApplyOptions();
         ApplySelectionRequest();
@@ -683,95 +550,20 @@ void FolderItemsView::ShowItems()
     {
         // The entries exist only after the next layout.
         ItemsList().UpdateLayout();
-        ReturnFocusToItems();
+        m_focus->Return();
         ApplySelectionRequest();
     }
 }
 
-void FolderItemsView::ParkFocus()
-{
-    // If the focused entry disappears, XAML moves the focus to another control, usually the address bar.
-    // The view itself keeps it until there are entries again.
-    IsTabStop(true);
-    Focus(Microsoft::UI::Xaml::FocusState::Programmatic);
-}
-
 void FolderItemsView::TakeFocus()
 {
-    ParkFocus();
-    ReturnFocusToItems();
-}
-
-bool FolderItemsView::IsOnScreen(int32_t index)
-{
-    const auto element = index >= 0 ? m_repeater.TryGetElement(index).try_as<FrameworkElement>() : nullptr;
-    if (!element)
-    {
-        return false;
-    }
-    const float top = element.TransformToVisual(ItemsList()).TransformPoint({0, 0}).Y;
-    return top + element.ActualHeight() > 0 && top < ItemsList().ActualHeight();
-}
-
-bool FolderItemsView::HasFocusedItem()
-{
-    // Before the view is loaded nothing can have the focus.
-    const auto focused =
-        XamlRoot() ? FocusManager::GetFocusedElement(XamlRoot()).try_as<DependencyObject>() : nullptr;
-    for (auto element = focused; element; element = Media::VisualTreeHelper::GetParent(element))
-    {
-        if (element == ItemsList())
-        {
-            return true;
-        }
-    }
-    return false;
+    m_focus->Park();
+    m_focus->Return();
 }
 
 void FolderItemsView::ReplaceItems()
 {
-    WithoutFocus([this] { ShowItems(); });
-}
-
-void FolderItemsView::WithoutFocus(std::function<void()> change)
-{
-    if (HasFocusedItem())
-    {
-        // The repeater releases the element when it hears that the focus has left, which is later.
-        // OnFocusLeft continues.
-        m_pendingChange = std::move(change);
-        ParkFocus();
-    }
-    else if (m_pendingChange)
-    {
-        // Replacing shows the newest content anyway, and changes of the list check whether they are outdated.
-        m_pendingChange = [previous = std::move(m_pendingChange), change = std::move(change)] {
-            previous();
-            change();
-        };
-    }
-    else
-    {
-        change();
-    }
-}
-
-void FolderItemsView::OnFocusLeft()
-{
-    // The event is also raised when the focus moves from one entry to another.
-    if (m_pendingChange && !HasFocusedItem())
-    {
-        std::exchange(m_pendingChange, nullptr)();
-    }
-}
-
-void FolderItemsView::ReturnFocusToItems()
-{
-    if (FocusState() != Microsoft::UI::Xaml::FocusState::Unfocused &&
-        ItemsList().Focus(Microsoft::UI::Xaml::FocusState::Programmatic))
-    {
-        IsTabStop(false);
-    }
+    m_focus->RunWithoutFocus([this] { ShowItems(); });
 }
 
 } // namespace winrt::Skerry::implementation

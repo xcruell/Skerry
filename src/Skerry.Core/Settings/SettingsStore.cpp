@@ -26,6 +26,8 @@ constexpr const wchar_t* ColorStyleName = L"colorStyle";
 constexpr const wchar_t* AppearanceName = L"appearance";
 constexpr const wchar_t* ViewModeName = L"viewMode";
 constexpr const wchar_t* TileSizeName = L"tileSize";
+constexpr const wchar_t* ScrollSpeedName = L"scrollSpeed";
+constexpr const wchar_t* HiddenMenuEntriesName = L"hiddenMenuEntries";
 constexpr const wchar_t* PinnedFolderOrderName = L"pinnedFolderOrder";
 
 constexpr std::pair<Appearance, const wchar_t*> AppearanceNames[]{
@@ -225,6 +227,8 @@ Result<Settings> SettingsStore::Load() const
         ReadChoice(values, AppearanceName, AppearanceNames, settings.appearance);
         ReadChoice(values, ViewModeName, ViewModeNames, settings.viewMode);
         settings.tileSize = ReadNumber(values, TileSizeName);
+        settings.scrollSpeed = ReadNumber(values, ScrollSpeedName);
+        settings.hiddenMenuEntries = ReadTexts(values, HiddenMenuEntriesName);
         settings.pinnedFolderOrder = ReadTexts(values, PinnedFolderOrderName);
     }
     return settings;
@@ -254,6 +258,11 @@ std::optional<FileError> SettingsStore::Save(const Settings& settings) const
     {
         WriteNumber(object.get(), TileSizeName, *settings.tileSize);
     }
+    if (settings.scrollSpeed)
+    {
+        WriteNumber(object.get(), ScrollSpeedName, *settings.scrollSpeed);
+    }
+    WriteTexts(object.get(), HiddenMenuEntriesName, settings.hiddenMenuEntries);
     WriteTexts(object.get(), PinnedFolderOrderName, settings.pinnedFolderOrder);
     wil::unique_hstring text;
     THROW_IF_FAILED(object.query<IJsonValue>()->Stringify(&text));

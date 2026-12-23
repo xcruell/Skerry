@@ -13,6 +13,7 @@ A modern file manager for Windows 10 and 11 with its own design, written in C++ 
 - Drag and drop within Skerry and to and from other programs, a selection rectangle, and search in the open folder
 - A sidebar with pinned folders as a grid that you can rearrange, and drives with their free space
 - Six color styles, each in light and dark
+- A settings page for colors, scroll speed and the entries of the context menu
 - Its own context menu, with the classic Windows menu one click away
 
 ## Build
@@ -22,6 +23,8 @@ Requires Windows 10 22H2 or later and Visual Studio 2026 with the workload **Win
 ```powershell
 powershell -ExecutionPolicy Bypass -File run.ps1
 ```
+
+To create a program folder and a zip file that run on other computers, use `package.ps1`. Both end up in `build\Package`.
 
 ## Credits
 

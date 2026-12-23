@@ -3,8 +3,10 @@
 #include "FolderView.g.h"
 
 #include "Composition/ErrorReporter.h"
+#include "Controls/WheelScrolling.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/FolderTabs.h"
+#include "ViewModels/MenuOptions.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -15,8 +17,9 @@ struct ViewOptionsView;
 
 struct FolderView : FolderViewT<FolderView>
 {
-    FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options, skerry::IconProvider& icons,
-               skerry::ErrorReporter& errors);
+    FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
+               const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
+               skerry::IconProvider& icons, skerry::ErrorReporter& errors);
     ~FolderView();
 
     // C++/WinRT calls this once after construction. Named elements exist only from then on.
@@ -54,6 +57,8 @@ private:
     com_ptr<skerry::FolderViewModel> m_folder;
     com_ptr<skerry::FileOperationsViewModel> m_files;
     skerry::ViewOptions& m_options;
+    const skerry::MenuOptions& m_menuOptions;
+    skerry::WheelScrolling& m_scrolling;
     const skerry::CommandRegistry& m_commands;
     skerry::IconProvider& m_icons;
     skerry::ErrorReporter& m_errors;

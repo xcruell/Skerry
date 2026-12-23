@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // The settings page. Has no constructor here, because MainWindow creates it with the objects it needs.
+    [default_interface]
+    runtimeclass SettingsView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

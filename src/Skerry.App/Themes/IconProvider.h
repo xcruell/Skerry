@@ -30,7 +30,7 @@ enum class Icon
     Properties,
     More,
     Sort,
-    Appearance,
+    Settings,
     Folder,
     Home,
     Desktop,

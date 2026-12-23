@@ -104,6 +104,7 @@ WindowFrame::WindowFrame(Window const& window, Controls::Grid const& surface,
 {
     m_hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(m_appWindow.Id());
 
+    ShowIcon();
     RemoveSystemFrame();
     MakeBackgroundTransparent();
     ConnectButtons();
@@ -122,6 +123,24 @@ WindowFrame::~WindowFrame()
     {
         m_errors.Guard(ErrorContext, [&] { Disconnect(); });
     }
+}
+
+void WindowFrame::ShowIcon()
+{
+    const auto load = [&](int widthMetric, int heightMetric) {
+        const UINT dpi = GetDpiForWindow(m_hwnd);
+        // The first icon in Skerry.rc.
+        wil::unique_hicon icon{
+            static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                          GetSystemMetricsForDpi(widthMetric, dpi),
+                                          GetSystemMetricsForDpi(heightMetric, dpi), LR_DEFAULTCOLOR))};
+        THROW_LAST_ERROR_IF_NULL(icon);
+        return icon;
+    };
+    m_largeIcon = load(SM_CXICON, SM_CYICON);
+    m_smallIcon = load(SM_CXSMICON, SM_CYSMICON);
+    SendMessageW(m_hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(m_largeIcon.get()));
+    SendMessageW(m_hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(m_smallIcon.get()));
 }
 
 void WindowFrame::RemoveSystemFrame()

@@ -59,8 +59,8 @@ const wchar_t* PathOf(Icon icon)
         return L"custom/more";
     case Icon::Sort:
         return L"fluent-color/data-bar-vertical-ascending";
-    case Icon::Appearance:
-        return L"fluent-color/paint-brush";
+    case Icon::Settings:
+        return L"fluent-color/settings";
     case Icon::Folder:
         return L"custom/folder";
     case Icon::Home:

@@ -35,6 +35,10 @@ struct Settings
     ViewMode viewMode{ViewMode::Tiles};
     // Longer side of a preview in device-independent pixels. Empty: the standard size.
     std::optional<double> tileSize;
+    // How fast the mouse wheel scrolls, 1 is normal. Empty: the standard speed.
+    std::optional<double> scrollSpeed;
+    // Ids of entries that the user removed from the context menu.
+    std::vector<std::wstring> hiddenMenuEntries;
     // Paths of pinned folders in the order chosen in Skerry.
     std::vector<std::wstring> pinnedFolderOrder;
 };
