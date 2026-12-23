@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Skerry.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:skerry="using:Skerry"
+    Title="Skerry">
+    <Grid x:Name="WindowSurface" Background="{ThemeResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <skerry:WindowTitleBar x:Name="TitleBarView" Title="Skerry" />
+
+        <Border
+            Grid.Row="1"
+            Margin="{StaticResource ContentMargin}"
+            Background="{ThemeResource Surface}"
+            CornerRadius="{StaticResource SurfaceRadius}" />
+    </Grid>
+</Window>

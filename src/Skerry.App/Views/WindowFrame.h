@@ -1,0 +1,76 @@
+#pragma once
+
+#include <winrt/Skerry.h>
+
+#include "Composition/ErrorReporter.h"
+#include "Platform/PlatformCapabilities.h"
+
+namespace skerry
+{
+
+// Replaces the Windows title bar and border of one window, while Windows keeps handling moving, resizing,
+// snapping, the shadow and the system menu. The only place in the app that works with window handles.
+//
+// The client area is stretched over the whole window (WM_NCCALCSIZE). Which parts of it behave like a title
+// bar, a border or the maximize button is declared to Windows through InputNonClientPointerSource.
+class WindowFrame
+{
+public:
+    // surface fills the whole window and paints its background.
+    WindowFrame(winrt::Microsoft::UI::Xaml::Window const& window,
+                winrt::Microsoft::UI::Xaml::Controls::Grid const& surface,
+                winrt::Skerry::WindowTitleBar const& titleBar, const PlatformCapabilities& platform,
+                ErrorReporter& errors);
+    ~WindowFrame();
+    WindowFrame(const WindowFrame&) = delete;
+    WindowFrame& operator=(const WindowFrame&) = delete;
+
+private:
+    static LRESULT CALLBACK SubclassProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
+                                              UINT_PTR subclassId, DWORD_PTR self) noexcept;
+    LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);
+
+    void RemoveSystemFrame();
+    void MakeBackgroundTransparent();
+    void ConnectButtons();
+    void ConnectMaximizeRegion();
+    void ObserveLayout();
+    void Disconnect();
+
+    void Update();
+    void UpdateCorners();
+    void UpdateRegions();
+    void ToggleMaximized();
+    void SetMaximizeButtonState(const wchar_t* state);
+    [[nodiscard]] winrt::Windows::Graphics::RectInt32 PixelBounds(
+        winrt::Microsoft::UI::Xaml::FrameworkElement const& element) const;
+
+    // Weak, because the window owns this object.
+    winrt::weak_ref<winrt::Microsoft::UI::Xaml::Window> m_window;
+    winrt::Microsoft::UI::Xaml::Controls::Grid m_surface;
+    winrt::Skerry::WindowTitleBar m_titleBar;
+    const PlatformCapabilities& m_platform;
+    ErrorReporter& m_errors;
+    HWND m_hwnd{};
+    winrt::Microsoft::UI::Windowing::AppWindow m_appWindow{nullptr};
+    winrt::Microsoft::UI::Windowing::OverlappedPresenter m_presenter{nullptr};
+    winrt::Microsoft::UI::Input::InputNonClientPointerSource m_nonClientInput{nullptr};
+
+    // Unsubscribe automatically when this object is destroyed.
+    winrt::Microsoft::UI::Xaml::Controls::Primitives::ButtonBase::Click_revoker m_minimizeClick;
+    winrt::Microsoft::UI::Xaml::Controls::Primitives::ButtonBase::Click_revoker m_maximizeClick;
+    winrt::Microsoft::UI::Xaml::Controls::Primitives::ButtonBase::Click_revoker m_closeClick;
+    winrt::Microsoft::UI::Xaml::FrameworkElement::Loaded_revoker m_titleBarLoaded;
+    winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker m_titleBarSizeChanged;
+    winrt::Microsoft::UI::Xaml::XamlRoot::Changed_revoker m_xamlRootChanged;
+
+    // AppWindow and InputNonClientPointerSource have no weak references, which revokers need. Disconnect
+    // unsubscribes these.
+    winrt::event_token m_appWindowChanged;
+    winrt::event_token m_nonClientEntered;
+    winrt::event_token m_nonClientExited;
+    winrt::event_token m_nonClientPressed;
+    winrt::event_token m_nonClientReleased;
+};
+
+} // namespace skerry

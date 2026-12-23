@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C02}</ProjectGuid>
+    <RootNamespace>Skerry</RootNamespace>
+    <!-- The .exe and .pri must be named like the root namespace. -->
+    <TargetName>$(RootNamespace)</TargetName>
+    <DefaultLanguage>de-DE</DefaultLanguage>
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin>
+    <AppContainerApplication>false</AppContainerApplication>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <!-- No MSIX package: Skerry.exe starts directly from its folder and brings the Windows App SDK along. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <AppxPackage>false</AppxPackage>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup>
+    <!-- Only from here on is $(IntDir) known (Directory.Build.props). Keeps generated code out of src. -->
+    <GeneratedFilesDir>$(IntDir)Generated Files\</GeneratedFilesDir>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+    <UseDebugLibraries Condition="'$(Configuration)' == 'Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)' == 'Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="$(RepoRoot)Cpp.Common.props" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(GeneratedFilesDir)Controls;$(GeneratedFilesDir)Views;$(RepoRoot)src\Skerry.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>comctl32.lib;CoreMessaging.lib;dwmapi.lib;gdi32.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.CppWinRT" Version="3.0.260818.1" />
+    <PackageReference Include="Microsoft.Windows.ImplementationLibrary" Version="1.0.260126.7" />
+  </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="app.manifest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="Controls\WindowTitleBar.xaml" />
+    <Page Include="Themes\CaptionButton.xaml" />
+    <Page Include="Themes\Colors.xaml" />
+    <Page Include="Themes\Metrics.xaml" />
+    <Page Include="Views\MainWindow.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Midl Include="Controls\WindowTitleBar.idl" />
+    <Midl Include="Views\MainWindow.idl" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="Composition\AppServices.h" />
+    <ClInclude Include="Composition\ErrorReporter.h" />
+    <ClInclude Include="Controls\WindowTitleBar.xaml.h"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="Views\MainWindow.xaml.h"><DependentUpon>Views\MainWindow.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="Views\TransparentBackdrop.h" />
+    <ClInclude Include="Views\WindowFrame.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp"><PrecompiledHeader>Create</PrecompiledHeader></ClCompile>
+    <ClCompile Include="App.xaml.cpp"><DependentUpon>App.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="Composition\AppServices.cpp" />
+    <ClCompile Include="Composition\ErrorReporter.cpp" />
+    <ClCompile Include="Controls\WindowTitleBar.xaml.cpp"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="Views\MainWindow.xaml.cpp"><DependentUpon>Views\MainWindow.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="Views\TransparentBackdrop.cpp" />
+    <ClCompile Include="Views\WindowFrame.cpp" />
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)src\Skerry.Core\Skerry.Core.vcxproj">
+      <Project>{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C01}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

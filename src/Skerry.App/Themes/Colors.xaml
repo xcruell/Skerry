@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors by meaning. Views use only these names, never color values. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="WindowBackground" Color="#0E151D" />
+            <SolidColorBrush x:Key="Surface" Color="#151F2A" />
+            <SolidColorBrush x:Key="SurfaceHover" Color="#223142" />
+            <SolidColorBrush x:Key="TextPrimary" Color="#E6EDF5" />
+            <SolidColorBrush x:Key="Danger" Color="#C93A42" />
+            <SolidColorBrush x:Key="OnDanger" Color="#FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="WindowBackground" Color="#E6ECF3" />
+            <SolidColorBrush x:Key="Surface" Color="#F6F9FC" />
+            <SolidColorBrush x:Key="SurfaceHover" Color="#D3DDE8" />
+            <SolidColorBrush x:Key="TextPrimary" Color="#17222E" />
+            <SolidColorBrush x:Key="Danger" Color="#C93A42" />
+            <SolidColorBrush x:Key="OnDanger" Color="#FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="WindowBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="Surface" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SurfaceHover" Color="{ThemeResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="TextPrimary" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="Danger" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="OnDanger" Color="{ThemeResource SystemColorHighlightTextColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
