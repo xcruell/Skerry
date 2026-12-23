@@ -6,6 +6,10 @@
     <!-- Windows 10 lacks Segoe UI Variable and falls back to Segoe UI. -->
     <FontFamily x:Key="AppFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <x:Double x:Key="BodyFontSize">13</x:Double>
+    <x:Double x:Key="CaptionFontSize">11.5</x:Double>
+    <x:Double x:Key="PlaceholderFontSize">15</x:Double>
+    <x:Double x:Key="PlaceholderMaxWidth">420</x:Double>
+    <x:Double x:Key="DisabledOpacity">0.35</x:Double>
 
     <x:Double x:Key="TitleBarHeight">44</x:Double>
     <Thickness x:Key="TitleBarTextMargin">18,0,0,0</Thickness>
@@ -18,4 +22,21 @@
     <Thickness x:Key="ContentMargin">8,0,8,8</Thickness>
     <CornerRadius x:Key="WindowRadius">14</CornerRadius>
     <CornerRadius x:Key="SurfaceRadius">14</CornerRadius>
+
+    <Thickness x:Key="ToolbarPadding">10,10,14,6</Thickness>
+    <x:Double x:Key="ToolbarSpacing">12</x:Double>
+    <x:Double x:Key="ToolbarButtonSize">40</x:Double>
+    <Thickness x:Key="ToolbarButtonInset">2</Thickness>
+    <Thickness x:Key="NoticeMargin">14,4,14,4</Thickness>
+    <Thickness x:Key="NoticePadding">14,9,14,9</Thickness>
+
+    <Thickness x:Key="ItemsPadding">12,6,12,12</Thickness>
+    <x:Double x:Key="TileWidth">132</x:Double>
+    <x:Double x:Key="TileHeight">174</x:Double>
+    <x:Double x:Key="TileSpacing">6</x:Double>
+    <Thickness x:Key="TilePadding">8,8,8,8</Thickness>
+    <Thickness x:Key="TileNameMargin">0,6,0,0</Thickness>
+    <!-- The longer side of a preview. The row of the tile has the same height. -->
+    <x:Double x:Key="TilePreviewSize">96</x:Double>
+    <GridLength x:Key="TilePreviewRowHeight">96</GridLength>
 </ResourceDictionary>

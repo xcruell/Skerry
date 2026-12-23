@@ -9,6 +9,7 @@
             <SolidColorBrush x:Key="Surface" Color="#151F2A" />
             <SolidColorBrush x:Key="SurfaceHover" Color="#223142" />
             <SolidColorBrush x:Key="TextPrimary" Color="#E6EDF5" />
+            <SolidColorBrush x:Key="TextSecondary" Color="#9FB0C2" />
             <SolidColorBrush x:Key="Danger" Color="#C93A42" />
             <SolidColorBrush x:Key="OnDanger" Color="#FFFFFF" />
         </ResourceDictionary>
@@ -17,6 +18,7 @@
             <SolidColorBrush x:Key="Surface" Color="#F6F9FC" />
             <SolidColorBrush x:Key="SurfaceHover" Color="#D3DDE8" />
             <SolidColorBrush x:Key="TextPrimary" Color="#17222E" />
+            <SolidColorBrush x:Key="TextSecondary" Color="#4A5B6D" />
             <SolidColorBrush x:Key="Danger" Color="#C93A42" />
             <SolidColorBrush x:Key="OnDanger" Color="#FFFFFF" />
         </ResourceDictionary>
@@ -25,6 +27,7 @@
             <SolidColorBrush x:Key="Surface" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="SurfaceHover" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="TextPrimary" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextSecondary" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="Danger" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="OnDanger" Color="{ThemeResource SystemColorHighlightTextColor}" />
         </ResourceDictionary>

@@ -21,8 +21,8 @@
     </ClCompile>
     <Link>
       <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
-      <!-- Needed by wil/filesystem.h, which Skerry.Core uses. -->
-      <AdditionalDependencies>pathcch.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <!-- Windows libraries that Skerry.Core uses. A static library cannot link them itself. -->
+      <AdditionalDependencies>gdi32.lib;ole32.lib;pathcch.lib;shell32.lib;shlwapi.lib;user32.lib;windowscodecs.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">

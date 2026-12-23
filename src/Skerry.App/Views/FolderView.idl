@@ -1,0 +1,9 @@
+namespace Skerry
+{
+    // Toolbar, address bar and content of a folder. Has no constructor here, because MainWindow creates it with
+    // the objects it needs.
+    [default_interface]
+    runtimeclass FolderView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

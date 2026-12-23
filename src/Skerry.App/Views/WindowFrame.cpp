@@ -65,10 +65,10 @@ RECT MaximizedClientArea(const RECT& windowRect)
 } // namespace
 
 WindowFrame::WindowFrame(Window const& window, Controls::Grid const& surface,
-                         winrt::Skerry::WindowTitleBar const& titleBar,
-                         const PlatformCapabilities& platform, ErrorReporter& errors)
-    : m_window{window}, m_surface{surface}, m_titleBar{titleBar}, m_platform{platform}, m_errors{errors}, m_appWindow{window.AppWindow()},
-      m_presenter{m_appWindow.Presenter().as<OverlappedPresenter>()},
+                         winrt::Skerry::WindowTitleBar const& titleBar, const PlatformCapabilities& platform,
+                         ErrorReporter& errors)
+    : m_window{window}, m_surface{surface}, m_titleBar{titleBar}, m_platform{platform}, m_errors{errors},
+      m_appWindow{window.AppWindow()}, m_presenter{m_appWindow.Presenter().as<OverlappedPresenter>()},
       m_nonClientInput{InputNonClientPointerSource::GetForWindowId(m_appWindow.Id())}
 {
     m_hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(m_appWindow.Id());
@@ -95,12 +95,14 @@ void WindowFrame::RemoveSystemFrame()
         SetWindowSubclass(m_hwnd, SubclassProcedure, 0, reinterpret_cast<DWORD_PTR>(this)));
 
     // Windows draws the shadow only for windows with a frame. One row below the opaque content is enough.
-    wchar_t ex[8]{}; GetEnvironmentVariableW(L"SK_EXP", ex, 8); const int x = _wtoi(ex);
-    const BOOL dark = TRUE; if (x == 2 || x == 3) { (void)DwmSetWindowAttribute(m_hwnd, 20, &dark, 4); }
-    const DWMNCRENDERINGPOLICY pol = DWMNCRP_ENABLED; if (x == 4) { (void)DwmSetWindowAttribute(m_hwnd, DWMWA_NCRENDERING_POLICY, &pol, 4); }
-    const DWMNCRENDERINGPOLICY dis = DWMNCRP_DISABLED; if (x == 5) { (void)DwmSetWindowAttribute(m_hwnd, DWMWA_NCRENDERING_POLICY, &dis, 4); }
-    MARGINS margins{0, 0, 0, 1}; if (x == 1 || x == 3 || x == 4) { margins = {}; } if (x == 6) { margins = {-1, -1, -1, -1}; }
+    const MARGINS margins{0, 0, 0, 1};
     THROW_IF_FAILED(DwmExtendFrameIntoClientArea(m_hwnd, &margins));
+
+    // DWM draws its own frame behind transparent parts of the window: white by default, almost invisible in
+    // dark mode. This is independent of the theme of Skerry, because the content covers everything else.
+    const BOOL useDarkFrame = TRUE;
+    THROW_IF_FAILED(
+        DwmSetWindowAttribute(m_hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &useDarkFrame, sizeof(useDarkFrame)));
 
     if (m_platform.CanHideSystemWindowBorder())
     {
@@ -218,10 +220,12 @@ void WindowFrame::Update()
 void WindowFrame::UpdateCorners()
 {
     // Windows 11 rounds windows itself. Maximized and snapped windows have to fill their area completely.
-    const bool isRounded = !m_platform.RoundsWindowCorners() && !IsZoomed(m_hwnd) && !IsWindowArranged(m_hwnd);
-    m_surface.CornerRadius(isRounded ? winrt::unbox_value<CornerRadius>(Application::Current().Resources().Lookup(
-                                           winrt::box_value(L"WindowRadius")))
-                                     : CornerRadius{});
+    const bool isRounded =
+        !m_platform.RoundsWindowCorners() && !IsZoomed(m_hwnd) && !IsWindowArranged(m_hwnd);
+    m_surface.CornerRadius(isRounded
+                               ? winrt::unbox_value<CornerRadius>(Application::Current().Resources().Lookup(
+                                     winrt::box_value(L"WindowRadius")))
+                               : CornerRadius{});
 }
 
 void WindowFrame::UpdateRegions()

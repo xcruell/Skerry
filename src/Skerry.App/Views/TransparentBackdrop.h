@@ -11,9 +11,11 @@ struct TransparentBackdrop : winrt::Microsoft::UI::Xaml::Media::SystemBackdropT<
 {
     TransparentBackdrop();
 
-    void OnTargetConnected(winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target,
-                           winrt::Microsoft::UI::Xaml::XamlRoot const& xamlRoot);
-    void OnTargetDisconnected(winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target);
+    void OnTargetConnected(
+        winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target,
+        winrt::Microsoft::UI::Xaml::XamlRoot const& xamlRoot);
+    void OnTargetDisconnected(
+        winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop const& target);
 
 private:
     // The compositor of Windows itself needs this queue on its thread. XAML only creates its own.

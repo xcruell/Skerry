@@ -8,11 +8,26 @@
 namespace skerry
 {
 
+namespace
+{
+
+std::filesystem::path KnownFolder(REFKNOWNFOLDERID id)
+{
+    wil::unique_cotaskmem_string path;
+    THROW_IF_FAILED(SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, nullptr, &path));
+    return path.get();
+}
+
+} // namespace
+
 std::filesystem::path LogDirectory()
 {
-    wil::unique_cotaskmem_string localAppData;
-    THROW_IF_FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &localAppData));
-    return std::filesystem::path{localAppData.get()} / L"Skerry" / L"logs";
+    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"logs";
+}
+
+std::filesystem::path UserDirectory()
+{
+    return KnownFolder(FOLDERID_Profile);
 }
 
 } // namespace skerry

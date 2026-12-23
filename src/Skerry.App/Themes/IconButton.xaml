@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Minimize, maximize and close. The whole button reacts, only the rounded inner plate is painted.
-    Background and BorderBrush are the colors of plate and glyph while the pointer is over the button.
+    Buttons that show only an icon. The whole button reacts, only the rounded inner plate is painted.
+    Padding is the distance between both. Background and BorderBrush are the colors of plate and glyph while the pointer is over the button.
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -11,14 +11,11 @@
         <ResourceDictionary Source="ms-appx:///Themes/Metrics.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
-    <Style x:Key="CaptionButtonStyle" TargetType="Button">
-        <Setter Property="Width" Value="{StaticResource CaptionButtonWidth}" />
-        <Setter Property="Height" Value="{StaticResource TitleBarHeight}" />
+    <Style x:Key="IconButtonStyle" TargetType="Button">
         <Setter Property="Foreground" Value="{ThemeResource TextPrimary}" />
         <Setter Property="Background" Value="{ThemeResource SurfaceHover}" />
         <Setter Property="BorderBrush" Value="{ThemeResource TextPrimary}" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
-        <Setter Property="FocusVisualMargin" Value="{StaticResource CaptionButtonInset}" />
         <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -33,6 +30,11 @@
                                         <Setter Target="Glyph.Foreground" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
                                     </VisualState.Setters>
                                 </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Glyph.Opacity" Value="{StaticResource DisabledOpacity}" />
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Plate.Opacity" Value="0.8" />
@@ -43,7 +45,7 @@
                         </VisualStateManager.VisualStateGroups>
                         <Border
                             x:Name="Plate"
-                            Margin="{StaticResource CaptionButtonInset}"
+                            Margin="{TemplateBinding Padding}"
                             Background="{TemplateBinding Background}"
                             Opacity="0"
                             CornerRadius="{TemplateBinding CornerRadius}" />
@@ -57,6 +59,20 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Minimize and maximize. -->
+    <Style x:Key="CaptionButtonStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource CaptionButtonWidth}" />
+        <Setter Property="Height" Value="{StaticResource TitleBarHeight}" />
+        <Setter Property="Padding" Value="{StaticResource CaptionButtonInset}" />
+        <Setter Property="FocusVisualMargin" Value="{StaticResource CaptionButtonInset}" />
+    </Style>
+
+    <Style x:Key="ToolbarButtonStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource ToolbarButtonSize}" />
+        <Setter Property="Height" Value="{StaticResource ToolbarButtonSize}" />
+        <Setter Property="Padding" Value="{StaticResource ToolbarButtonInset}" />
     </Style>
 
     <Style x:Key="CloseButtonStyle" BasedOn="{StaticResource CaptionButtonStyle}" TargetType="Button">

@@ -1,0 +1,165 @@
+#include "FolderPath.h"
+
+#include <algorithm>
+
+#include <Windows.h>
+#include <wil/result.h>
+#include <wil/stl.h>
+#include <wil/win32_helpers.h>
+
+namespace skerry
+{
+
+namespace
+{
+
+constexpr std::wstring_view ExtendedPrefix = L"\\\\?\\";
+constexpr std::wstring_view ExtendedUncPrefix = L"\\\\?\\UNC\\";
+
+std::wstring_view Trim(std::wstring_view text)
+{
+    constexpr std::wstring_view Ignored = L" \t\r\n\"";
+    const size_t first = text.find_first_not_of(Ignored);
+    if (first == std::wstring_view::npos)
+    {
+        return {};
+    }
+    return text.substr(first, text.find_last_not_of(Ignored) - first + 1);
+}
+
+std::wstring RemoveExtendedPrefix(std::wstring path)
+{
+    if (path.starts_with(ExtendedUncPrefix))
+    {
+        return L"\\\\" + path.substr(ExtendedUncPrefix.size());
+    }
+    if (path.starts_with(ExtendedPrefix))
+    {
+        return path.substr(ExtendedPrefix.size());
+    }
+    return path;
+}
+
+bool StartsWithDrive(std::wstring_view path)
+{
+    return path.size() >= 2 && path[1] == L':' &&
+           ((path[0] >= L'A' && path[0] <= L'Z') || (path[0] >= L'a' && path[0] <= L'z'));
+}
+
+// Length of "C:\" or "\\server\share". 0 if the path has no complete root.
+size_t RootLength(std::wstring_view path)
+{
+    if (StartsWithDrive(path))
+    {
+        return path.size() >= 3 && path[2] == L'\\' ? 3 : 0;
+    }
+    // \\.\ addresses devices, not folders.
+    if (!path.starts_with(L"\\\\") || path.starts_with(L"\\\\.\\"))
+    {
+        return 0;
+    }
+    const size_t serverEnd = path.find(L'\\', 2);
+    if (serverEnd == std::wstring_view::npos || serverEnd == 2 || serverEnd + 1 >= path.size())
+    {
+        return 0;
+    }
+    return std::min(path.find(L'\\', serverEnd + 1), path.size());
+}
+
+// Resolves "." and "..", without checking whether the path exists.
+std::wstring FullPath(const std::wstring& path)
+{
+    const DWORD capacity = GetFullPathNameW(path.c_str(), 0, nullptr, nullptr);
+    THROW_LAST_ERROR_IF(capacity == 0);
+    std::wstring result(capacity, L'\0');
+    const DWORD length = GetFullPathNameW(path.c_str(), capacity, result.data(), nullptr);
+    THROW_LAST_ERROR_IF(length == 0);
+    THROW_HR_IF(E_UNEXPECTED, length >= capacity);
+    result.resize(length);
+    return result;
+}
+
+} // namespace
+
+FolderPath::FolderPath(std::wstring text) : m_text{std::move(text)} {}
+
+Result<FolderPath> FolderPath::Parse(std::wstring_view input)
+{
+    const auto invalid = [&] { return FileError::FromWin32(ERROR_INVALID_NAME, std::wstring{input}); };
+
+    std::wstring path;
+    THROW_IF_FAILED(wil::ExpandEnvironmentStringsW(std::wstring{Trim(input)}.c_str(), path));
+    std::ranges::replace(path, L'/', L'\\');
+    path = RemoveExtendedPrefix(std::move(path));
+    if (StartsWithDrive(path) && path.size() == 2)
+    {
+        // "D:" alone would mean the current folder of drive D.
+        path += L'\\';
+    }
+    if (path.find_first_of(L"<>|?*\"") != std::wstring::npos || RootLength(path) == 0)
+    {
+        return invalid();
+    }
+
+    std::wstring normalized = FullPath(path);
+    if (RootLength(normalized) == 0)
+    {
+        return invalid();
+    }
+    while (normalized.size() > RootLength(normalized) && normalized.back() == L'\\')
+    {
+        normalized.pop_back();
+    }
+    if (StartsWithDrive(normalized))
+    {
+        normalized[0] = static_cast<wchar_t>(towupper(normalized[0]));
+    }
+    return FolderPath{std::move(normalized)};
+}
+
+const std::wstring& FolderPath::Text() const noexcept
+{
+    return m_text;
+}
+
+std::wstring FolderPath::Name() const
+{
+    return Parent() ? m_text.substr(m_text.rfind(L'\\') + 1) : m_text;
+}
+
+std::optional<FolderPath> FolderPath::Parent() const
+{
+    const size_t rootLength = RootLength(m_text);
+    if (m_text.size() == rootLength)
+    {
+        return std::nullopt;
+    }
+    return FolderPath{m_text.substr(0, std::max(m_text.rfind(L'\\'), rootLength))};
+}
+
+std::wstring FolderPath::PathOf(std::wstring_view entryName) const
+{
+    std::wstring path = m_text;
+    if (path.back() != L'\\')
+    {
+        path += L'\\';
+    }
+    path += entryName;
+    return path;
+}
+
+FolderPath FolderPath::Child(std::wstring_view folderName) const
+{
+    return FolderPath{PathOf(folderName)};
+}
+
+std::wstring ToExtendedPath(std::wstring_view path)
+{
+    if (path.starts_with(L"\\\\"))
+    {
+        return std::wstring{ExtendedUncPrefix}.append(path.substr(2));
+    }
+    return std::wstring{ExtendedPrefix}.append(path);
+}
+
+} // namespace skerry

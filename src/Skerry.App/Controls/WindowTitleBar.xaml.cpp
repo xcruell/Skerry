@@ -4,8 +4,6 @@
 #include "WindowTitleBar.g.cpp"
 #endif
 
-#include <winrt/Microsoft.UI.Xaml.Automation.h>
-
 namespace winrt::Skerry::implementation
 {
 

@@ -1,8 +1,12 @@
 #pragma once
 
 #include "Composition/ErrorReporter.h"
+#include "FileSystem/DirectoryReader.h"
 #include "Platform/Logger.h"
 #include "Platform/PlatformCapabilities.h"
+#include "Platform/ShellThread.h"
+#include "Shell/FileLauncher.h"
+#include "Shell/ThumbnailService.h"
 
 namespace skerry
 {
@@ -16,6 +20,10 @@ struct AppServices
     PlatformCapabilities platform;
     Logger logger;
     ErrorReporter errors;
+    DirectoryReader directoryReader;
+    ThumbnailService thumbnails;
+    ShellThread shellThread;
+    FileLauncher fileLauncher;
 };
 
 } // namespace skerry

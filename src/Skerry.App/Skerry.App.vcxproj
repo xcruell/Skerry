@@ -44,10 +44,10 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(GeneratedFilesDir)Controls;$(GeneratedFilesDir)Views;$(RepoRoot)src\Skerry.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(GeneratedFilesDir)Controls;$(GeneratedFilesDir)ViewModels;$(GeneratedFilesDir)Views;$(RepoRoot)src\Skerry.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>comctl32.lib;CoreMessaging.lib;dwmapi.lib;gdi32.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>comctl32.lib;CoreMessaging.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -61,13 +61,16 @@
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
     <Page Include="Controls\WindowTitleBar.xaml" />
-    <Page Include="Themes\CaptionButton.xaml" />
+    <Page Include="Themes\IconButton.xaml" />
     <Page Include="Themes\Colors.xaml" />
     <Page Include="Themes\Metrics.xaml" />
+    <Page Include="Views\FolderView.xaml" />
     <Page Include="Views\MainWindow.xaml" />
   </ItemGroup>
   <ItemGroup>
     <Midl Include="Controls\WindowTitleBar.idl" />
+    <Midl Include="ViewModels\FileItemViewModel.idl" />
+    <Midl Include="Views\FolderView.idl" />
     <Midl Include="Views\MainWindow.idl" />
   </ItemGroup>
   <ItemGroup>
@@ -76,6 +79,10 @@
     <ClInclude Include="Composition\AppServices.h" />
     <ClInclude Include="Composition\ErrorReporter.h" />
     <ClInclude Include="Controls\WindowTitleBar.xaml.h"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="ViewModels\CommandRegistry.h" />
+    <ClInclude Include="ViewModels\FileItemViewModel.h" />
+    <ClInclude Include="ViewModels\FolderViewModel.h" />
+    <ClInclude Include="Views\FolderView.xaml.h"><DependentUpon>Views\FolderView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\MainWindow.xaml.h"><DependentUpon>Views\MainWindow.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\TransparentBackdrop.h" />
     <ClInclude Include="Views\WindowFrame.h" />
@@ -86,6 +93,10 @@
     <ClCompile Include="Composition\AppServices.cpp" />
     <ClCompile Include="Composition\ErrorReporter.cpp" />
     <ClCompile Include="Controls\WindowTitleBar.xaml.cpp"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="ViewModels\CommandRegistry.cpp" />
+    <ClCompile Include="ViewModels\FileItemViewModel.cpp" />
+    <ClCompile Include="ViewModels\FolderViewModel.cpp" />
+    <ClCompile Include="Views\FolderView.xaml.cpp"><DependentUpon>Views\FolderView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\MainWindow.xaml.cpp"><DependentUpon>Views\MainWindow.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\TransparentBackdrop.cpp" />
     <ClCompile Include="Views\WindowFrame.cpp" />

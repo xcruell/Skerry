@@ -14,6 +14,7 @@
         <skerry:WindowTitleBar x:Name="TitleBarView" Title="Skerry" />
 
         <Border
+            x:Name="ContentHost"
             Grid.Row="1"
             Margin="{StaticResource ContentMargin}"
             Background="{ThemeResource Surface}"

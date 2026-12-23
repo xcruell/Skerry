@@ -1,0 +1,16 @@
+namespace Skerry
+{
+    // One entry of the folder view.
+    [default_interface]
+    runtimeclass FileItemViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        String Name { get; };
+        String Details { get; };
+
+        // Null until it is loaded, and again after the entry left the screen.
+        Microsoft.UI.Xaml.Media.ImageSource Thumbnail { get; };
+        // In device-independent pixels, chosen so that every pixel of the thumbnail is one pixel of the screen.
+        Double ThumbnailWidth { get; };
+        Double ThumbnailHeight { get; };
+    }
+}

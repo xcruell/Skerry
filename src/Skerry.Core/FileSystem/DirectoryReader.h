@@ -1,0 +1,23 @@
+#pragma once
+
+#include <optional>
+#include <stop_token>
+#include <vector>
+
+#include "Domain/FileItem.h"
+#include "Domain/FolderPath.h"
+
+namespace skerry
+{
+
+// Reads the entries of a folder, unsorted and including hidden ones.
+class DirectoryReader
+{
+public:
+    // Blocks, for unreachable network drives even for many seconds. Never call it on the UI thread.
+    // Returns nothing if the caller requested to stop.
+    [[nodiscard]] std::optional<Result<std::vector<FileItem>>> Read(const FolderPath& folder,
+                                                                    std::stop_token stop) const;
+};
+
+} // namespace skerry
