@@ -109,20 +109,41 @@
     <Style x:Key="HubMoverStyle" TargetType="Thumb">
         <Setter Property="IsTabStop" Value="True" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="{StaticResource HubFrameBorder}" />
         <Setter Property="CornerRadius" Value="{StaticResource HubTileRadius}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
                     <Grid Background="Transparent">
+                        <!-- Only visible while the tile is selected. -->
+                        <Border
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Opacity="{StaticResource HubSelectionOpacity}" />
                         <Border
                             BorderBrush="{ThemeResource Accent}"
-                            BorderThickness="{StaticResource HubFrameBorder}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             Opacity="{StaticResource HubFrameOpacity}" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="HubSelectedMoverStyle" BasedOn="{StaticResource HubMoverStyle}" TargetType="Thumb">
+        <Setter Property="Background" Value="{ThemeResource Accent}" />
+        <Setter Property="BorderThickness" Value="{StaticResource HubSelectedFrameBorder}" />
+    </Style>
+
+    <!-- Where a tile goes when the user lets go of it. -->
+    <Style x:Key="HubOutlineStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource Selection}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Accent}" />
+        <Setter Property="BorderThickness" Value="{StaticResource SelectionBorder}" />
+        <Setter Property="CornerRadius" Value="{StaticResource HubTileRadius}" />
+        <Setter Property="Opacity" Value="{StaticResource HubFrameOpacity}" />
     </Style>
 
     <!-- In the lower right corner of the frame, for the size. -->

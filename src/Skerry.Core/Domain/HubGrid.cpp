@@ -153,7 +153,7 @@ HubSpan PermittedSpan(HubItemKind kind, HubSpan wanted) noexcept
             std::clamp(wanted.rows, 1, LargestHubSpan)};
 }
 
-std::vector<HubPlace> PlaceFreely(std::span<const HubItem> items, int columns, std::optional<size_t> first)
+std::vector<HubPlace> PlaceFreely(std::span<const HubItem> items, int columns, std::span<const size_t> first)
 {
     std::vector<HubPlace> places(items.size());
     Cells cells{columns};
@@ -165,22 +165,57 @@ std::vector<HubPlace> PlaceFreely(std::span<const HubItem> items, int columns, s
                                        span)
                    : cells.TakeFirst(span);
     };
-    if (first)
-    {
-        place(*first);
-    }
+    std::ranges::for_each(first, place);
     // Tiles without a place fill the gaps that the others leave.
     for (const bool hasPlace : {true, false})
     {
         for (size_t index = 0; index < items.size(); ++index)
         {
-            if (index != first && items[index].place.has_value() == hasPlace)
+            if (std::ranges::find(first, index) == first.end() && items[index].place.has_value() == hasPlace)
             {
                 place(index);
             }
         }
     }
     return places;
+}
+
+HubOffset PermittedOffset(std::span<const HubItem> group, int columns, HubOffset wanted)
+{
+    if (group.empty())
+    {
+        return {};
+    }
+    int left = columns;
+    int right = 0;
+    int top = LastHubRow;
+    int bottom = 0;
+    for (const HubItem& item : group)
+    {
+        const HubPlace place = item.place.value();
+        left = std::min(left, place.column);
+        right = std::max(right, place.column + FittingSpan(item, columns).columns);
+        top = std::min(top, place.row);
+        bottom = std::max(bottom, place.row);
+    }
+    return {std::clamp(wanted.columns, -left, std::max(-left, columns - right)),
+            std::clamp(wanted.rows, -top, std::max(-top, LastHubRow - bottom))};
+}
+
+std::vector<size_t> HubGrid::TilesIn(const EntryGrid::Rectangle& rectangle) const
+{
+    const auto [left, right] = std::minmax(rectangle.left, rectangle.right);
+    const auto [top, bottom] = std::minmax(rectangle.top, rectangle.bottom);
+    std::vector<size_t> tiles;
+    for (size_t index = 0; index < places.size(); ++index)
+    {
+        const EntryGrid::Rectangle& place = places[index];
+        if (place.left < right && place.right > left && place.top < bottom && place.bottom > top)
+        {
+            tiles.push_back(index);
+        }
+    }
+    return tiles;
 }
 
 HubGrid HubGrid::Arrange(std::span<const HubItem> items, double availableWidth, const HubMeasures& measures,

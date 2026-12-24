@@ -46,6 +46,7 @@
     <ClCompile Include="$(RepoRoot)src\Skerry.Core\Domain\FileError.cpp" />
     <ClCompile Include="$(RepoRoot)src\Skerry.Core\Domain\FolderPath.cpp" />
     <ClCompile Include="$(RepoRoot)src\Skerry.Core\Language\*.cpp" />
+    <ClCompile Include="$(RepoRoot)src\Skerry.Core\Platform\EmbeddedProgram.cpp" />
     <ClCompile Include="$(RepoRoot)src\Skerry.Core\Platform\KnownFolders.cpp" />
     <ClCompile Include="$(RepoRoot)src\Skerry.Core\Platform\ProgramStart.cpp" />
   </ItemGroup>

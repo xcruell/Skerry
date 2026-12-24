@@ -142,17 +142,25 @@ public:
             {.kind = HubItemKind::Website,
              .span = {3, 1},
              .place = HubPlace{4, 0},
+             .page = 2,
              .name = L"Wiki",
              .target = L"https://example.org/",
              .icon = L"a.png"},
             {.kind = HubItemKind::Note, .span = {2, 5}, .name = L"erste Zeile\r\nzweite \"Zeile\""}};
-        Assert::IsFalse(store.Save({.hub = items}).has_value());
+        Assert::IsFalse(store.Save({.hub = items, .hubPages = 4}).has_value());
         Assert::IsTrue(store.Load().Value().hub == items);
+        Assert::AreEqual(size_t{4}, store.Load().Value().hubPages);
 
         // From an older version, which only knew three sizes.
         WriteAll(path, R"({"hub":[{"kind":"note","size":"wide"},{"kind":"drives","size":"large"}]})");
         const auto old = store.Load().Value().hub.value();
         Assert::IsTrue(old[0].span == HubSpan{2, 1} && old[1].span == HubSpan{2, 2});
+
+        // Damaged numbers must not create millions of pages.
+        WriteAll(path, R"({"hubPages":1e9,"hub":[{"kind":"clock","page":-3},{"kind":"clock","page":1e9}]})");
+        Assert::AreEqual(size_t{1}, store.Load().Value().hubPages);
+        Assert::IsTrue(store.Load().Value().hub ==
+                       std::vector{HubItem{HubItemKind::Clock}, HubItem{HubItemKind::Clock}});
 
         // A kind from a newer version.
         WriteAll(path, R"({"hub":[{"kind":"weather"},{"kind":"clock"}]})");
@@ -209,16 +217,21 @@ public:
         const Settings standard = store.Load().Value();
         Assert::IsFalse(standard.rowScale || standard.rowSpacing || standard.sidebarScale);
         Assert::IsFalse(standard.usesRandomColorStyle);
+        Assert::IsTrue(standard.searchesSubfolders);
 
         Assert::IsFalse(store
-                            .Save({.usesRandomColorStyle = true,
+                            .Save({.theme = L"glass",
+                                   .usesRandomColorStyle = true,
+                                   .searchesSubfolders = false,
                                    .rowScale = 1.25,
                                    .rowSpacing = 4,
                                    .sidebarScale = 0.8,
                                    .expandedSections = {L"sizes"}})
                             .has_value());
         const Settings loaded = store.Load().Value();
+        Assert::AreEqual(L"glass", loaded.theme.c_str());
         Assert::IsTrue(loaded.usesRandomColorStyle);
+        Assert::IsFalse(loaded.searchesSubfolders);
         Assert::AreEqual(1.25, loaded.rowScale.value());
         Assert::AreEqual(4.0, loaded.rowSpacing.value());
         Assert::AreEqual(0.8, loaded.sidebarScale.value());
@@ -321,6 +334,29 @@ public:
         const auto loaded = store.Load();
         Assert::IsTrue(loaded.HasValue());
         Assert::IsTrue(loaded.Value().hiddenMenuEntries.empty());
+    }
+
+    TEST_METHOD(TwoWindowsKeepEachOthersChanges)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const SettingsStore store{folder.Path() / L"settings.json"};
+        Settings start{.colorStyle = L"moss", .pinnedFolders = std::vector<PinnedFolder>{{L"A", L"C:\\A"}}};
+        start.scrollSpeed = 2.0;
+        Assert::IsFalse(store.Save(start).has_value());
+
+        Settings first = start;
+        first.pinnedFolders->push_back({L"B", L"C:\\B"});
+        first.scrollSpeed.reset();
+        Assert::IsFalse(store.Save(first, &start).has_value());
+        Settings second = start;
+        second.colorStyle = L"ember";
+        Assert::IsFalse(store.Save(second, &start).has_value());
+
+        const Settings loaded = store.Load().Value();
+        Assert::AreEqual<size_t>(2, loaded.pinnedFolders.value().size());
+        Assert::IsFalse(loaded.scrollSpeed.has_value());
+        Assert::AreEqual(std::wstring{L"ember"}, loaded.colorStyle);
     }
 
     TEST_METHOD(AFileInUseIsAnError)

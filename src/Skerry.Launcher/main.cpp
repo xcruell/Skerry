@@ -1,4 +1,5 @@
 #include <exception>
+#include <filesystem>
 #include <format>
 #include <string>
 
@@ -6,6 +7,7 @@
 #include <wil/result.h>
 
 #include "Language/Language.h"
+#include "Platform/EmbeddedProgram.h"
 #include "Platform/KnownFolders.h"
 #include "Platform/ProgramLayout.h"
 #include "Platform/ProgramStart.h"
@@ -19,7 +21,16 @@ std::wstring StartSkerry(const std::wstring& arguments)
     using namespace skerry;
 
     UseLanguage(ChooseLanguage({}, WindowsLanguages()));
-    const auto program = ProgramDirectory() / AppFolderName / ProgramName;
+    std::filesystem::path folder = ProgramDirectory();
+    if (const auto embedded = FindEmbeddedProgram())
+    {
+        folder = UnpackedProgramDirectory() / embedded->id;
+        if (const auto error = Unpack(*embedded, folder))
+        {
+            return error->Message();
+        }
+    }
+    const auto program = folder / AppFolderName / ProgramName;
     const auto error = StartProgram(program, arguments);
     if (!error)
     {
@@ -39,7 +50,8 @@ int ShowError(const std::wstring& message)
 
 } // namespace
 
-// Lies next to the folder app and starts the real Skerry in there.
+// Lies next to the folder app and starts the real Skerry in there. As a single program, it contains that
+// folder and unpacks it before the first start.
 int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR arguments, _In_ int)
 {
     try

@@ -6,6 +6,7 @@
 
 #include "Composition/UiThread.h"
 #include "Controls/ChoiceButton.h"
+#include "Controls/InstantToolTip.h"
 #include "Controls/SettingsCard.h"
 #include "Controls/SwitchButton.h"
 #include "Controls/ValueSlider.h"
@@ -57,10 +58,11 @@ UIElement CreateSwatch(const skerry::ColorStyle& style, hstring const& styleName
 } // namespace
 
 AppearanceView::AppearanceView(skerry::ThemeService& themes, com_ptr<skerry::BackgroundImage> background,
-                               const skerry::FileChooser& chooser, skerry::CollapsibleSections& sections,
+                               const skerry::FileChooser& chooser, skerry::FileLauncher& launcher,
+                               skerry::CollapsibleSections& sections, skerry::IconProvider& icons,
                                skerry::ErrorReporter& errors)
-    : m_themes{themes}, m_background{std::move(background)}, m_chooser{chooser}, m_sections{sections},
-      m_errors{errors}
+    : m_themes{themes}, m_background{std::move(background)}, m_chooser{chooser}, m_launcher{launcher},
+      m_sections{sections}, m_icons{icons}, m_errors{errors}
 {
 }
 
@@ -73,6 +75,7 @@ void AppearanceView::InitializeComponent()
 {
     AppearanceViewT::InitializeComponent();
     const skerry::Texts& texts = skerry::CurrentTexts();
+    ConnectThemes();
     m_sections.Connect(StyleHeading(), texts.colorStyle(), L"settings.colorStyle", StyleContent());
     m_sections.Connect(ModeHeading(), texts.mode(), L"settings.mode", AppearanceChoices());
     RandomStyleHost().Child(
@@ -93,6 +96,54 @@ void AppearanceView::InitializeComponent()
             [&themes = m_themes, appearance] { themes.Choose(appearance); }));
     }
     ConnectImage();
+}
+
+void AppearanceView::ConnectThemes()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    m_sections.Connect(ThemeHeading(), texts.theme(), L"settings.theme", ThemeContent());
+    for (const skerry::WindowTheme& theme : skerry::WindowThemes())
+    {
+        const hstring name{(texts.*theme.name)()};
+        ThemeChoices().Children().Append(skerry::CreateChoiceButton(
+            name, box_value(name), &theme == &m_themes.Theme(), m_errors, [weakSelf = get_weak(), &theme] {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_themes.Choose(theme);
+                    self->ShowCustomColors();
+                    self->ShowGlassHint();
+                }
+            }));
+    }
+    ConnectGlassHint();
+}
+
+void AppearanceView::ConnectGlassHint()
+{
+    const hstring hint{skerry::CurrentTexts().glassHint()};
+    GlassHintIcon().Source(m_icons.Get(skerry::Icon::Warning));
+    Automation::AutomationProperties::SetName(GlassHintButton(), hint);
+    TextBlock text;
+    text.Text(hint);
+    text.TextWrapping(TextWrapping::Wrap);
+    ToolTip toolTip;
+    toolTip.Content(text);
+    ToolTipService::SetToolTip(GlassHintButton(), toolTip);
+    skerry::ShowInstantly(toolTip, GlassHintButton(), m_errors);
+    GlassHintButton().Click(Guarded([](AppearanceView& self, auto&&, auto&&) {
+        self.m_launcher.Open(L"ms-settings:colors", [dispatcher = self.DispatcherQueue(),
+                                                     &errors = self.m_errors](skerry::FileError error) {
+            skerry::PostToUiThread(dispatcher, [&errors, error = std::move(error)] {
+                errors.Report(L"Windows", error.Message());
+            });
+        });
+    }));
+    ShowGlassHint();
+}
+
+void AppearanceView::ShowGlassHint()
+{
+    GlassHintButton().Visibility(m_themes.Theme().isClear ? Visibility::Visible : Visibility::Collapsed);
 }
 
 void AppearanceView::AddStyle(const skerry::ColorStyle& style, hstring const& name)
@@ -163,11 +214,12 @@ void AppearanceView::ShowCustomColors()
     {
         button.Show(read(colors));
     }
-    const skerry::ColorPalette palette = skerry::CreatePalette(colors);
+    const skerry::WindowTheme& theme = m_themes.Theme();
+    const auto themed = skerry::ApplyTheme(theme, skerry::CreatePalette(colors), IsDark());
     const bool isReadable =
-        std::ranges::all_of(skerry::TextBackgrounds(palette), [&](skerry::ColorValue background) {
-            return skerry::Contrast(palette.textPrimary, background) >= skerry::TextContrast &&
-                   skerry::Contrast(palette.textSecondary, background) >= skerry::TextContrast;
+        std::ranges::all_of(skerry::TextBackgrounds(theme, themed), [&](skerry::ColorValue background) {
+            return skerry::Contrast(themed.colors.textPrimary, background) >= skerry::TextContrast &&
+                   skerry::Contrast(themed.colors.textSecondary, background) >= skerry::TextContrast;
         });
     ContrastWarning().Visibility(isReadable ? Visibility::Collapsed : Visibility::Visible);
 }

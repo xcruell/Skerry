@@ -83,6 +83,7 @@ struct Texts
     Phrase<> open;
     Phrase<> openInNewTab;
     Phrase<> openBeside;
+    Phrase<> showInFolder;
     Phrase<> openWith;
     Phrase<> pin;
     Phrase<> unpin;
@@ -118,6 +119,10 @@ struct Texts
     Phrase<> loading;
     Phrase<> emptyFolder;
     Phrase<> nothingFound;
+    Phrase<> searchSubfolders;
+    Phrase<> searchingSubfolders;
+    Phrase<1> searchLimit;
+    Phrase<1> skippedFolders;
     Phrase<> oneItem;
     Phrase<1> items;
     Phrase<2> itemsShown;
@@ -193,6 +198,12 @@ struct Texts
     Phrase<> largeTile;
     Phrase<> save;
     Phrase<> editHub;
+    Phrase<> addPage;
+    Phrase<> removePage;
+    Phrase<> previousPage;
+    Phrase<> nextPage;
+    Phrase<> moveToPage;
+    Phrase<1> pageNumber;
     Phrase<> saveChanges;
     Phrase<> discardChanges;
     Phrase<> hubPlacement;
@@ -235,6 +246,10 @@ struct Texts
     Phrase<> viewButton;
     Phrase<> doubleClickResets;
     Phrase<> colorStyle;
+    Phrase<> theme;
+    Phrase<> solidTheme;
+    Phrase<> glassTheme;
+    Phrase<> glassHint;
     Phrase<> mode;
     Phrase<> light;
     Phrase<> dark;
@@ -281,6 +296,9 @@ struct Texts
     Phrase<> ask;
     Phrase<> outsideDropHint;
     Phrase<> shortcuts;
+    Phrase<> openWithWinE;
+    Phrase<> winEHint;
+    Phrase<1> winETaken;
     Phrase<> anyLetter;
     Phrase<> typeToFind;
 

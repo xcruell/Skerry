@@ -122,10 +122,43 @@ public:
     {
         std::vector<HubItem> items{{.place = HubPlace{0, 0}}, {.place = HubPlace{1, 0}}};
         items[1].place = HubPlace{0, 0};
-        const auto places = PlaceFreely(items, 4, 1);
+        const auto places = PlaceFreely(items, 4, std::vector<size_t>{1});
         Assert::IsTrue(places[1] == HubPlace{0, 0});
         const bool isBeside = places[0] == HubPlace{1, 0} || places[0] == HubPlace{0, 1};
         Assert::IsTrue(isBeside);
+    }
+
+    TEST_METHOD(TilesThatMoveTogetherKeepTheirArrangement)
+    {
+        std::vector<HubItem> items{{.place = HubPlace{1, 0}},
+                                   {.span = {2, 1}, .place = HubPlace{2, 1}},
+                                   {.place = HubPlace{0, 0}},
+                                   {.place = HubPlace{3, 0}}};
+        const std::span group{items.data(), 2};
+        // Not further than the edge allows for all of them.
+        Assert::IsTrue(PermittedOffset(group, 6, {9, 2}) == HubOffset{2, 2});
+        Assert::IsTrue(PermittedOffset(group, 6, {-5, -1}) == HubOffset{-1, 0});
+        Assert::IsTrue(PermittedOffset({}, 6, {1, 1}) == HubOffset{});
+
+        for (HubItem& item : group)
+        {
+            item.place = HubPlace{item.place->column - 1, item.place->row};
+        }
+        const auto places = PlaceFreely(items, 6, std::vector<size_t>{0, 1});
+        Assert::IsTrue(places[0] == HubPlace{0, 0} && places[1] == HubPlace{1, 1});
+        Assert::IsFalse(places[2] == HubPlace{0, 0});
+        Assert::IsTrue(places[3] == HubPlace{3, 0});
+    }
+
+    TEST_METHOD(ARectangleFindsTheTilesThatItTouches)
+    {
+        const std::vector<HubItem> items{
+            {.place = HubPlace{0, 0}}, {.place = HubPlace{1, 0}}, {.place = HubPlace{0, 3}}};
+        const auto grid = HubGrid::Arrange(items, 500, Measures, HubPlacement::Free);
+        Assert::IsTrue(grid.TilesIn({150, 50, 50, 20}) == std::vector<size_t>{0, 1});
+        Assert::IsTrue(grid.TilesIn({0, 0, 50, 1000}) == std::vector<size_t>{0, 2});
+        // The gap between two tiles.
+        Assert::IsTrue(grid.TilesIn({102, 0, 108, 90}).empty());
     }
 
     TEST_METHOD(DamagedPlacesAreCorrected)

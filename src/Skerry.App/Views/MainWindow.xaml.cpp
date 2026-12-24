@@ -74,9 +74,9 @@ void MainWindow::InitializeComponent()
             }
         };
     };
-    const auto search =
-        make_self<SearchView>(m_tabs, m_services.errors, withActiveView(&FolderView::FocusItems),
-                              withActiveView(&FolderView::FocusFirstItem));
+    const auto search = make_self<SearchView>(m_tabs, m_services.settings, m_services.icons,
+                                              m_services.errors, withActiveView(&FolderView::FocusItems),
+                                              withActiveView(&FolderView::FocusFirstItem));
     SearchHost().Child(*search);
     HeaderContent().SizeChanged(m_services.errors.Handler(
         search->get_weak(), L"Search",
@@ -90,7 +90,9 @@ void MainWindow::InitializeComponent()
 
     m_panes.emplace(std::vector{SurfaceHost(), ContentHost()}, m_services.settings, m_services.errors);
 
-    m_services.themes.Connect(WindowSurface());
+    m_glass = make_self<skerry::DesktopGlass>(AppWindow(), m_frame->Backdrop(), DesktopLayer(),
+                                              m_services.wallpaper, m_services.errors);
+    m_services.themes.Connect(WindowSurface(), {ImageLayer(), CornerLight()}, m_glass);
     m_services.background->Connect(ImageLayer());
     TitleBarView().Logo(m_services.icons.Get(skerry::Icon::Skerry));
     ConnectParts();
@@ -112,12 +114,14 @@ void MainWindow::InitializeComponent()
         if (self && args.WindowActivationState() != Microsoft::UI::Xaml::WindowActivationState::Deactivated)
         {
             self->m_services.errors.Guard(L"Sidebar", [&] { self->m_sidebar->Refresh(); });
+            self->m_services.errors.Guard(L"Glass", [&] { self->m_glass->Refresh(); });
         }
     });
 
     Closed([weakWindow = get_weak()](auto&&, auto&&) {
         if (const auto self = weakWindow.get())
         {
+            self->m_services.errors.Guard(L"Glass", [&] { self->m_glass->Disconnect(); });
             // A folder that is still being read must not change the title of a closed window.
             self->m_tabs->Changed(self->m_tabsChanged);
             // Work that the user has not finished must not get lost.
@@ -251,10 +255,11 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateSettings()
     };
     return make<SettingsView>(
         SettingsView::Services{m_services.settings, m_services.themes, m_services.background,
-                               m_services.fileChooser, m_sidebar, m_hub, m_services.scrolling,
-                               m_services.sections, m_services.viewOptions, m_services.parts,
-                               m_services.arrangements, m_services.menuOptions, m_services.updates,
-                               *m_tabs->Active()->commands, m_services.icons, m_services.errors},
+                               m_services.fileChooser, m_services.explorerShortcut, m_services.fileLauncher,
+                               m_sidebar, m_hub, m_services.scrolling, m_services.sections,
+                               m_services.viewOptions, m_services.parts, m_services.arrangements,
+                               m_services.menuOptions, m_services.updates, *m_tabs->Active()->commands,
+                               m_services.icons, m_services.errors},
         SettingsView::WindowActions{.closePage = withWindow([](MainWindow& self) { self.ClosePage(); }),
                                     .openFolder = withWindow([](MainWindow& self, std::wstring path) {
                                         self.m_tabs->Active()->folder->GoTo(path);

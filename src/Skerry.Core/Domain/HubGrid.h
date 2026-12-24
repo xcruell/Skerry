@@ -22,6 +22,7 @@ struct HubMeasures
 // Large enough for every screen, and small enough for damaged settings.
 constexpr int LargestHubSpan = 12;
 constexpr int LastHubRow = 500;
+constexpr size_t MostHubPages = 50;
 
 // Adjusts a size that the user or the settings file wants. A list needs more space than an icon.
 [[nodiscard]] HubSpan PermittedSpan(HubItemKind kind, HubSpan wanted) noexcept;
@@ -37,11 +38,16 @@ struct HubGrid
 
     [[nodiscard]] static HubGrid Arrange(std::span<const HubItem> items, double availableWidth,
                                          const HubMeasures& measures, HubPlacement placement);
+    // The indexes of all tiles that rectangle touches.
+    [[nodiscard]] std::vector<size_t> TilesIn(const EntryGrid::Rectangle& rectangle) const;
 };
 
 // Finds places for HubPlacement::Free, so that nothing overlaps and nothing lies outside of the columns.
-// Tiles go to the nearest free place if theirs is taken. first gets its place before all others.
+// Tiles go to the nearest free place if theirs is taken. Those in first get their places before all others.
 [[nodiscard]] std::vector<HubPlace> PlaceFreely(std::span<const HubItem> items, int columns,
-                                                std::optional<size_t> first = std::nullopt);
+                                                std::span<const size_t> first = {});
+
+// The part of wanted that tiles can move together without leaving the columns. All of them need a place.
+[[nodiscard]] HubOffset PermittedOffset(std::span<const HubItem> group, int columns, HubOffset wanted);
 
 } // namespace skerry

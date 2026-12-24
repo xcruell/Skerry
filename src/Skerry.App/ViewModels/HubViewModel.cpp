@@ -51,10 +51,12 @@ HubViewModel::HubViewModel(UserSettings& settings, const WebsiteDetails& website
     : m_settings{settings}, m_websites{websites}, m_shellThread{shellThread}, m_errors{errors},
       m_dispatcher{DispatcherQueue::GetForCurrentThread()}
 {
-    if (const auto& items = m_settings.Current().hub)
+    m_pages.resize(m_settings.Current().hubPages);
+    for (HubItem item : m_settings.Current().hub.value_or(std::vector<HubItem>{}))
     {
-        std::ranges::transform(*items, std::back_inserter(m_tiles),
-                               [](const HubItem& item) { return std::make_shared<HubItem>(item); });
+        const auto page = static_cast<size_t>(std::exchange(item.page, 0));
+        m_pages.resize(std::max(m_pages.size(), page + 1));
+        m_pages[page].push_back(std::make_shared<HubItem>(std::move(item)));
     }
 }
 
@@ -70,18 +72,77 @@ const std::vector<HubViewModel::Tile>& HubViewModel::Tiles()
     {
         for (HubItem& item : FirstTiles())
         {
-            m_tiles.push_back(std::make_shared<HubItem>(std::move(item)));
+            m_pages[m_page].push_back(std::make_shared<HubItem>(std::move(item)));
         }
         Save();
     }
-    return m_tiles;
+    return m_pages[m_page];
+}
+
+size_t HubViewModel::PageCount() const noexcept
+{
+    return m_pages.size();
+}
+
+size_t HubViewModel::Page() const noexcept
+{
+    return m_page;
+}
+
+void HubViewModel::ShowPage(size_t page)
+{
+    if (page < m_pages.size() && page != m_page)
+    {
+        m_page = page;
+        m_changed();
+    }
+}
+
+void HubViewModel::AddPage()
+{
+    if (m_pages.size() < MostHubPages)
+    {
+        m_pages.emplace_back();
+        m_page = m_pages.size() - 1;
+        SaveAndReport();
+    }
+}
+
+void HubViewModel::RemovePage()
+{
+    if (m_pages.size() > 1)
+    {
+        m_pages.erase(m_pages.begin() + static_cast<ptrdiff_t>(m_page));
+        m_page = std::min(m_page, m_pages.size() - 1);
+        SaveAndReport();
+    }
+}
+
+void HubViewModel::MoveToPage(std::span<const Tile> group, size_t page, const HubGrid& grid)
+{
+    if (page >= m_pages.size() || page == m_page)
+    {
+        return;
+    }
+    if (Placement() == HubPlacement::Free)
+    {
+        KeepPlaces(group, {}, grid);
+    }
+    for (const Tile& tile : group)
+    {
+        if (std::erase(m_pages[m_page], tile) > 0)
+        {
+            m_pages[page].push_back(tile);
+        }
+    }
+    SaveAndReport();
 }
 
 void HubViewModel::Add(HubItem item)
 {
     // The first tiles must not be missing just because this one came earlier.
     static_cast<void>(Tiles());
-    const auto tile = m_tiles.emplace_back(std::make_shared<HubItem>(std::move(item)));
+    const auto tile = m_pages[m_page].emplace_back(std::make_shared<HubItem>(std::move(item)));
     SaveAndReport();
     if (tile->kind == HubItemKind::Website && m_settings.Current().loadsWebsiteIcons)
     {
@@ -146,7 +207,7 @@ void HubViewModel::AddMissing(std::vector<HubItem> items)
     {
         if (!Contains(item.target))
         {
-            m_tiles.push_back(std::make_shared<HubItem>(std::move(item)));
+            m_pages[m_page].push_back(std::make_shared<HubItem>(std::move(item)));
         }
     }
     SaveAndReport();
@@ -154,8 +215,10 @@ void HubViewModel::AddMissing(std::vector<HubItem> items)
 
 bool HubViewModel::Contains(const std::wstring& path) const
 {
-    return std::ranges::any_of(
-        m_tiles, [&](const Tile& tile) { return HasPath(*tile) && IsSamePath(tile->target, path); });
+    return std::ranges::any_of(m_pages, [&](const std::vector<Tile>& page) {
+        return std::ranges::any_of(
+            page, [&](const Tile& tile) { return HasPath(*tile) && IsSamePath(tile->target, path); });
+    });
 }
 
 void HubViewModel::Edit(const Tile& tile, const HubItem& changed)
@@ -212,19 +275,19 @@ void HubViewModel::LoadIcon(const Tile& tile)
                         });
 }
 
-void HubViewModel::Remove(const Tile& tile)
+void HubViewModel::Remove(std::span<const Tile> group)
 {
-    // A copy, because tile may lie in the list itself.
-    const Tile removed = tile;
-    std::erase(m_tiles, removed);
+    std::erase_if(m_pages[m_page],
+                  [&](const Tile& tile) { return std::ranges::find(group, tile) != group.end(); });
     SaveAndReport();
 }
 
 void HubViewModel::Move(size_t from, size_t to)
 {
-    const Tile tile = m_tiles.at(from);
-    m_tiles.erase(m_tiles.begin() + static_cast<ptrdiff_t>(from));
-    m_tiles.insert(m_tiles.begin() + static_cast<ptrdiff_t>(std::min(to, m_tiles.size())), tile);
+    auto& tiles = m_pages[m_page];
+    const Tile tile = tiles.at(from);
+    tiles.erase(tiles.begin() + static_cast<ptrdiff_t>(from));
+    tiles.insert(tiles.begin() + static_cast<ptrdiff_t>(std::min(to, tiles.size())), tile);
     Save();
 }
 
@@ -242,9 +305,9 @@ void HubViewModel::Placement(HubPlacement placement)
     }
 }
 
-void HubViewModel::Place(const Tile& tile, HubPlace place, const HubGrid& grid)
+void HubViewModel::MoveBy(std::span<const Tile> group, HubOffset offset, const HubGrid& grid)
 {
-    KeepPlaces(tile, place, grid);
+    KeepPlaces(group, offset, grid);
     SaveAndReport();
 }
 
@@ -258,33 +321,34 @@ void HubViewModel::Resize(const Tile& tile, HubSpan span, const HubGrid& grid)
     tile->span = permitted;
     if (Placement() == HubPlacement::Free)
     {
-        const auto index = static_cast<size_t>(std::ranges::find(m_tiles, tile) - m_tiles.begin());
-        KeepPlaces(tile, index < grid.cells.size() ? grid.cells[index] : HubPlace{}, grid);
+        KeepPlaces({&tile, 1}, {}, grid);
     }
     SaveAndReport();
 }
 
-void HubViewModel::KeepPlaces(const Tile& tile, HubPlace place, const HubGrid& grid)
+void HubViewModel::KeepPlaces(std::span<const Tile> group, HubOffset offset, const HubGrid& grid)
 {
+    const auto& tiles = m_pages[m_page];
     std::vector<HubItem> items;
-    size_t moved = 0;
-    for (size_t index = 0; index < m_tiles.size(); ++index)
+    std::vector<size_t> moved;
+    for (size_t index = 0; index < tiles.size(); ++index)
     {
-        items.push_back(*m_tiles[index]);
-        if (m_tiles[index] == tile)
+        HubItem& item = items.emplace_back(*tiles[index]);
+        // A new tile may be missing there.
+        if (index < grid.cells.size())
         {
-            moved = index;
-            items.back().place = place;
+            item.place = grid.cells[index];
         }
-        else if (index < grid.cells.size())
+        if (item.place && std::ranges::find(group, tiles[index]) != group.end())
         {
-            items.back().place = grid.cells[index];
+            item.place = {item.place->column + offset.columns, item.place->row + offset.rows};
+            moved.push_back(index);
         }
     }
     const auto places = PlaceFreely(items, grid.columns, moved);
-    for (size_t index = 0; index < m_tiles.size(); ++index)
+    for (size_t index = 0; index < tiles.size(); ++index)
     {
-        m_tiles[index]->place = places[index];
+        tiles[index]->place = places[index];
     }
 }
 
@@ -295,10 +359,13 @@ bool HubViewModel::IsEditing() const noexcept
 
 void HubViewModel::BeginEditing()
 {
+    static_cast<void>(Tiles());
     Original original{.placement = Placement()};
-    for (const Tile& tile : Tiles())
+    for (const auto& page : m_pages)
     {
-        original.tiles.emplace_back(tile, *tile);
+        auto& states = original.pages.emplace_back();
+        std::ranges::transform(page, std::back_inserter(states),
+                               [](const Tile& tile) { return std::pair{tile, *tile}; });
     }
     m_original = std::move(original);
     m_changed();
@@ -317,12 +384,17 @@ void HubViewModel::DiscardEditing()
 {
     if (const auto original = std::exchange(m_original, std::nullopt))
     {
-        m_tiles.clear();
-        for (const auto& [tile, state] : original->tiles)
+        m_pages.clear();
+        for (const auto& states : original->pages)
         {
-            *tile = state;
-            m_tiles.push_back(tile);
+            auto& page = m_pages.emplace_back();
+            for (const auto& [tile, state] : states)
+            {
+                *tile = state;
+                page.push_back(tile);
+            }
         }
+        m_page = std::min(m_page, m_pages.size() - 1);
         m_settings.Change([&](Settings& settings) { settings.hubPlacement = original->placement; });
         SaveAndReport();
     }
@@ -334,11 +406,14 @@ void HubViewModel::KeepInOriginal(const Tile& tile)
     {
         return;
     }
-    for (auto& [known, state] : m_original->tiles)
+    for (auto& page : m_original->pages)
     {
-        if (known == tile && state.target == tile->target)
+        for (auto& [known, state] : page)
         {
-            state.icon = tile->icon;
+            if (known == tile && state.target == tile->target)
+            {
+                state.icon = tile->icon;
+            }
         }
     }
 }
@@ -395,8 +470,17 @@ void HubViewModel::Save()
         return;
     }
     std::vector<HubItem> items;
-    std::ranges::transform(m_tiles, std::back_inserter(items), [](const Tile& tile) { return *tile; });
-    m_settings.Change([&](Settings& settings) { settings.hub = std::move(items); });
+    for (size_t page = 0; page < m_pages.size(); ++page)
+    {
+        for (const Tile& tile : m_pages[page])
+        {
+            items.emplace_back(*tile).page = static_cast<int>(page);
+        }
+    }
+    m_settings.Change([&](Settings& settings) {
+        settings.hub = std::move(items);
+        settings.hubPages = m_pages.size();
+    });
 }
 
 void HubViewModel::SaveAndReport()

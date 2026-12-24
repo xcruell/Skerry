@@ -177,8 +177,8 @@ void SettingsView::ShowAppearance()
 {
     const skerry::Texts& texts = skerry::CurrentTexts();
     Page().Children().Append(make<AppearanceView>(m_services.themes, m_services.background,
-                                                  m_services.chooser, m_services.sections,
-                                                  m_services.errors));
+                                                  m_services.chooser, m_services.launcher,
+                                                  m_services.sections, m_services.icons, m_services.errors));
     const auto parts =
         skerry::AddCard(Page(), m_services.sections, texts.visibleInHeader(), L"settings.headerParts");
     AddParts(parts, false);
@@ -281,6 +281,30 @@ void SettingsView::ShowInput()
 
     const auto shortcuts = skerry::AddCard(Page(), sections, texts.shortcuts(), L"settings.keys");
     skerry::ShowShortcuts(shortcuts, m_services.commands);
+    ShowExplorerShortcut();
+}
+
+void SettingsView::ShowExplorerShortcut()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const auto card = skerry::AddCard(Page(), m_services.sections, L"Win+E", L"settings.explorerShortcut");
+    const auto& shortcut = m_services.explorerShortcut;
+    const auto button = skerry::CreateSwitchButton(
+        texts.openWithWinE(), shortcut.IsOn(), m_services.errors,
+        [weakSelf = get_weak(), &shortcut](bool isOn) {
+            const auto error = isOn ? shortcut.TurnOn() : shortcut.TurnOff();
+            const auto self = weakSelf.get();
+            if (error && self)
+            {
+                self->Update();
+                self->m_services.errors.Report(L"Win+E", error->kind == skerry::FileErrorKind::AlreadyExists
+                                                             ? skerry::CurrentTexts().winETaken(error->path)
+                                                             : error->Message());
+            }
+        });
+    card.Children().Append(button);
+    KeepUpdated([button, &shortcut] { button.IsChecked(shortcut.IsOn()); });
+    skerry::AddHint(card, texts.winEHint());
 }
 
 void SettingsView::ShowMenu()

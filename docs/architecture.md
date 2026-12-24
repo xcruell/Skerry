@@ -17,6 +17,7 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Platform/Json` | JSON lesen, für Einstellungen und Antworten von GitHub. |
 | `Platform/HttpsRequest` | Einzige Stelle mit Internetzugriff. Nur HTTPS, nur für Updates und die Symbole von Webseiten im Hub. |
 | `Platform/ProgramStart` | Programme starten und auf ihr Ende warten. |
+| `Platform/EmbeddedProgram` | Der Programmordner, der in der einzelnen `.exe` steckt: finden und auspacken. |
 | `Platform/ProgramLayout` | Aufbau des fertigen Programmordners: `Skerry.exe` und daneben der Ordner `app`. |
 | `Language/Texts` | Alle Texte der Oberfläche als eine Struktur, dazu eine Datei pro Sprache (`German.cpp`, `English.cpp` …). |
 | `Language/Phrase` | Ein Text mit Platzhaltern. Fehlt in einer Übersetzung ein Text oder Platzhalter, bricht das Bauen ab. |
@@ -42,6 +43,7 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `FileSystem/DirectoryReader` | Liest einen Ordner. Blockiert, daher nie im UI-Thread aufrufen. |
 | `FileSystem/DirectoryWatcher` | Meldet, dass sich in einem Ordner etwas geändert hat, egal durch welches Programm. |
 | `FileSystem/TextStart` | Liest den Anfang einer Textdatei für die Vorschau. |
+| `FileSystem/FolderSearch` | Sucht einen Namen in einem Ordner mit allen Unterordnern. Meldet Treffer in Portionen und zählt, was sich nicht lesen ließ. |
 | `Domain/DropAction` | Entscheidet beim Ablegen zwischen Kopieren und Verschieben. |
 | `Domain/EntryGrid` | Berechnet, wo die Einträge eines Ordners liegen, auch die außerhalb des Bildschirms. |
 | `Domain/FileName` | Regeln für Dateinamen, dazu der Vergleich für die Suche. |
@@ -53,17 +55,19 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Shell/FileClipboard` | Dateien ausschneiden, kopieren und einfügen, auch im Austausch mit dem Explorer. |
 | `Shell/ThumbnailLoader` | Lädt und skaliert ein Vorschaubild oder Symbol. Kleine Bilder mit harten Kanten. Bilder liest Skerry selbst, den Rest liefert Windows. |
 | `Shell/ThumbnailService` | Hintergrund-Threads, Reihenfolge (neueste Anfrage zuerst) und Cache für Vorschaubilder. Langsame Vorschauen haben eigene Threads. |
+| `Shell/DesktopWallpaper` | Hintergrundbild des Desktops je Monitor, verkleinert und weichgezeichnet. |
 | `Shell/FileLauncher` | Öffnet Dateien im Standardprogramm, dazu die Windows-Dialoge „Öffnen mit“ und „Eigenschaften“. |
 | `Shell/ShellContextMenu` | Klassisches Windows-Menü mit den Einträgen anderer Programme. |
 | `Shell/ShellItems` | Übersetzt Pfade in die Objekte der Windows-Shell. |
 | `Shell/QuickAccessService` | Liest die angehefteten Ordner aus dem Schnellzugriff von Windows, zum Importieren. Ändert dort nichts. |
 | `Shell/HubSources` | Quellen für den Hub: Desktop, zuletzt verwendete Dateien und das Ziel eines Pfads. |
 | `Shell/IconStore` | Kopien eigener Symbole unter `%LOCALAPPDATA%\Skerry\icons`, verkleinert und als PNG. |
+| `Shell/ExplorerShortcut` | Win+E auf Skerry umleiten und zurück, nur für den aktuellen Benutzer. Einträge anderer Programme bleiben unberührt. |
 | `Shell/FileChooser` | Windows-Dialoge zum Auswählen von Dateien und Ordnern. |
 | `Websites/WebAddress` | Prüft die Adresse einer Webseite. Etwas anderes, etwa ein Programm, lässt sich damit nicht öffnen. |
 | `Websites/PageHead` | Findet in einer Webseite die Adressen ihrer Symbole und ihren Namen. |
 | `Websites/WebsiteDetails` | Lädt Symbol und Namen einer Webseite, nur beim Anlegen oder Ändern der Kachel und nur von dieser Webseite. |
-| `Settings/SettingsStore` | Liest und schreibt `settings.json`. Unbekannte Einträge bleiben erhalten. |
+| `Settings/SettingsStore` | Liest und schreibt `settings.json`. Unbekannte Einträge bleiben erhalten. Beim Speichern wird nur geschrieben, was sich geändert hat, damit sich mehrere Fenster nicht gegenseitig überschreiben. |
 
 ## Skerry.App (`src/Skerry.App`)
 
@@ -79,7 +83,7 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `ViewModels/ViewOptions` | Alle Größen, die der Benutzer ändern kann (`SizeKind`: Kacheln, Zeilen, Seitenleiste, Hub und weitere). |
 | `ViewModels/FolderArrangements` | Ansicht und Sortierung je Ordner, oder für alle gemeinsam, wenn das Merken abgeschaltet ist. |
 | `ViewModels/FolderLooks` | Farbe und Symbol je Ordner. Liefert das passende Icon. |
-| `ViewModels/HubViewModel` | Die Kacheln des Hubs: anlegen, ändern, sortieren, platzieren, aus dem Desktop übernehmen. Der Bearbeitungsmodus merkt sich den alten Stand zum Verwerfen. |
+| `ViewModels/HubViewModel` | Die Kacheln des Hubs: anlegen, ändern, sortieren, platzieren, auf Seiten verteilen, aus dem Desktop übernehmen. Der Bearbeitungsmodus merkt sich den alten Stand zum Verwerfen. |
 | `ViewModels/ThumbnailBitmap` | Macht aus einem Vorschaubild ein Bild für XAML. |
 | `ViewModels/MenuOptions` | Welche Einträge des Rechtsklickmenüs der Benutzer sehen will. |
 | `ViewModels/WindowParts` | Welche Teile des Fensters der Benutzer sehen will. |
@@ -109,17 +113,17 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Views/SettingsView` | Seite mit den Einstellungen, nach Themen geordnet, und „Über Skerry“. Baut immer nur das gewählte Thema. Liegt an der Stelle des aktiven Tabs, der solange pausiert. |
 | `Views/HubView` | Der Hub, die eigene Startseite. Liegt wie die Einstellungen an der Stelle des aktiven Tabs. |
 | `Views/HubTiles` | Baut das Aussehen der einzelnen Kacheln und Widgets. |
-| `Views/HubEditing` | Kacheln im Bearbeitungsmodus verschieben und in der Größe ändern, mit Maus oder Tastatur. |
+| `Views/HubEditing` | Kacheln im Bearbeitungsmodus auswählen, einzeln oder gemeinsam verschieben und in der Größe ändern, mit Maus oder Tastatur. |
+| `Views/HubRectangle` | Im Bearbeitungsmodus mehrere Kacheln mit einem Rahmen auswählen. |
 | `Views/HubItemDialog` | Fragt nach Name und Adresse einer Kachel. |
 | `Views/FolderLookDialog` | Auswahl von Farbe, Symbol oder Bild für einen Ordner. |
 | `Views/PreviewDialog` | Große Vorschau mit der Leertaste. Pfeiltasten wechseln zum nächsten Eintrag. |
 | `Views/BatchRenameDialog` | Fragt nach neuen Namen für mehrere Einträge und zeigt vorher das Ergebnis. |
 | `Views/ShortcutOverview` | Liste aller Tastenkürzel in den Einstellungen. |
-| `Views/AppearanceView` | Auswahl von Farbstil, eigenen Farben und Hell/Dunkel, Teil der Einstellungen. |
+| `Views/AppearanceView` | Auswahl von Theme, Farbstil, eigenen Farben und Hell/Dunkel, Teil der Einstellungen. |
 | `Views/QuickAccessView` | Form des Schnellzugriffs und die Listen zum Aufräumen und Importieren, Teil der Einstellungen. |
 | `Views/WindowShadow` | Eigener Fensterschatten unter Windows 10, aus vier schmalen Fenstern. Nur `WindowFrame` benutzt ihn. |
 | `Views/WindowFrame` | Ersetzt Titelleiste und Rahmen von Windows. Einzige Stelle der App mit Fenster-Handles. |
-| `Views/TransparentBackdrop` | Durchsichtiger Fensterhintergrund, nötig für runde Fensterecken unter Windows 10. |
 | `Controls/WindowTitleBar` | Aussehen der Leiste oben mit Titel und Fensterknöpfen. `WindowFrame` verbindet sie mit dem Fenster. |
 | `Controls/WheelScrolling` | Schnelles Scrollen mit dem Mausrad, für alle scrollbaren Bereiche, mit einstellbarer Geschwindigkeit. |
 | `Controls/TileReordering` | Kacheln per Maus oder Strg+Umschalt+Pfeil umsortieren. |
@@ -151,14 +155,20 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Controls/ChoiceButton` | Auswahlfeld, das wie eine Kachel aussieht. |
 | `Themes/ThemeResource` | Zugriff auf Größen und Stile aus `Themes`, wenn der Code sie braucht. |
 | `Themes/ColorStyles` | Farbwerte aller Farbstile. Reine Daten: Ein neuer Stil ist nur ein neuer Eintrag, die Tests prüfen ihn automatisch. `CreatePalette` leitet aus vier selbst gewählten Farben alle übrigen ab. |
+| `Themes/WindowThemes` | Die Themes: woraus die Flächen bestehen (deckend oder Glas). Reine Daten, mit jedem Farbstil kombinierbar. `ApplyTheme` rechnet beides zusammen, `TextBackgrounds` nennt alle Flächen, auf denen Text liegen kann. |
+| `Themes/GlassMaterial` | Was Glas mit den Farben dahinter macht: Tönung, Helligkeitsgrenzen, Sättigung, Unschärfe. Reine Rechnung, damit die Tests den Kontrast auf Glas prüfen können. |
+| `Themes/GlassEffect` | Dieselbe Rechnung als Effekt für die Grafikkarte, zusammen mit dem Weichzeichner. |
+| `Themes/GlassBrush` | Pinsel für Flächen aus Glas, die zeigen, was im Fenster hinter ihnen liegt. |
+| `Themes/WindowBackdrop` | Hintergrund des Fensters: durchsichtig, nötig für runde Ecken unter Windows 10, oder Glas mit dem Bildschirm dahinter. |
+| `Themes/DesktopGlass` | Entscheidet, was hinter dem Glas des Fensters zu sehen ist, siehe [Glas](#glas). |
 | `Themes/FolderChoices.h` | Farben und Symbole, die für Ordner zur Wahl stehen. |
 | `Themes/DriveTemplates.xaml` | Aussehen eines Laufwerks, in Seitenleiste und Hub. |
-| `Themes/ThemeService` | Einzige Stelle, die Farben umschaltet. Füllt die Pinsel aus `Colors.xaml` und merkt sich die Wahl in `UserSettings`. |
+| `Themes/ThemeService` | Einzige Stelle, die Farben und Theme umschaltet. Füllt die Pinsel aus `Colors.xaml` und merkt sich die Wahl in `UserSettings`. |
 | `Themes/BackgroundImage` | Das Hintergrundbild, das der Benutzer gewählt hat. |
 | `Themes/Colors.xaml` | Pinsel nach Bedeutung, ohne Farbwerte. Nur der Kontrastmodus ist hier festgelegt, er kommt von Windows. |
 | `Themes/Metrics.xaml` | Größen, Abstände, Radien, Schriften. |
 | `Themes/IconButton.xaml` | Aussehen aller Knöpfe, die nur ein Symbol zeigen (Fenster, Werkzeugleiste). |
-| `Themes/Tile.xaml`, `Themes/Section.xaml`, `Themes/Sidebar.xaml`, `Themes/Choice.xaml`, `Themes/ColumnHeader.xaml`, `Themes/Dialog.xaml`, `Themes/Menu.xaml`, `Themes/Settings.xaml`, `Themes/Hub.xaml`, `Themes/Pane.xaml` | Aussehen und Zustände der Kacheln, der einklappbaren Überschriften, der Seitenleiste, der Auswahlfelder, der Spaltenköpfe, der Dialoge, der Menüs, der Einstellungen, des Hubs und der geteilten Ansicht. |
+| `Themes/Tile.xaml`, `Themes/Section.xaml`, `Themes/Sidebar.xaml`, `Themes/Choice.xaml`, `Themes/ColumnHeader.xaml`, `Themes/Dialog.xaml`, `Themes/Menu.xaml`, `Themes/Settings.xaml`, `Themes/Hub.xaml`, `Themes/Pane.xaml`, `Themes/SelectionFrame.xaml` | Aussehen und Zustände der Kacheln, der einklappbaren Überschriften, der Seitenleiste, der Auswahlfelder, der Spaltenköpfe, der Dialoge, der Menüs, der Einstellungen, des Hubs und der geteilten Ansicht. |
 | `ProgramVersion.h` | Einzige Stelle für die Versionsnummer. |
 | `Skerry.rc` | Programmsymbol und Versionsangaben der `.exe`. Quelle des Symbols ist `assets/icons/app/skerry.svg`, die `.ico` daneben ist daraus erzeugt (16 bis 256 Pixel). `docs/design/skerry-logo.svg` ist das Logo als einzelne Datei zum Weitergeben. |
 | `Themes/IconProvider` | Einzige Stelle, die Icon-Dateien kennt. Ordnet auch Dateitypen ihre Icons zu. Neue Icons zusätzlich in `Skerry.App.vcxproj` eintragen. |
@@ -232,7 +242,7 @@ Kacheln zeigen das echte Symbol eines Programms. Liegt eine Datei nur in der Clo
 
 ### Suche
 
-`FolderViewModel::Search` filtert die Namen im offenen Ordner, ohne Unterordner. Ein Ordnerwechsel leert die Suche, in Skerry angelegte oder eingefügte Dateien ebenfalls, damit sie sichtbar sind.
+`FolderViewModel::Search` filtert die Namen im offenen Ordner. Ist es eingeschaltet, sucht `FolderSearch` im Hintergrund zusätzlich in den Unterordnern. Versteckte Ordner, Verknüpfungen auf Ordner und reine Cloud-Ordner werden ausgelassen, nach 2000 Treffern ist Schluss. Treffer aus Unterordnern werden nicht überwacht. Ein Ordnerwechsel leert die Suche, in Skerry angelegte oder eingefügte Dateien ebenfalls, damit sie sichtbar sind.
 
 Tastenkürzel für Dateien (`Command::isForFiles`) gelten nicht, solange der Benutzer tippt oder ein Dialog offen ist. Sonst würde Entf in der Adressleiste Dateien löschen.
 
@@ -247,7 +257,16 @@ Jeder Schritt braucht einen Klick: suchen, herunterladen, installieren. Eine lau
 
 Ausgetauscht werden nur Einträge aus `app\package-contents.txt`, der Liste von `package.ps1`, also `Skerry.exe` und der Ordner `app`. Eigene Dateien daneben bleiben. Der Ordner `app` wird als Ganzes ersetzt. Ohne diese Liste, etwa bei selbst gebauten Versionen, bietet Skerry keine Installation an.
 
-Für ein Release: Version in `ProgramVersion.h` erhöhen, `package.ps1` ausführen, auf GitHub ein Release mit dem Tag `v` + Version anlegen und das Zip unverändert anhängen.
+Für ein Release: Version in `ProgramVersion.h` erhöhen, `package.ps1` ausführen, auf GitHub ein Release mit dem Tag `v` + Version anlegen und das Zip unverändert anhängen, dazu die einzelne `.exe`. Die Updates benutzen nur das Zip.
+
+### Glas
+
+Windows zeichnet nur weich, was hinter einem Fenster liegt, solange die Transparenzeffekte eingeschaltet sind. `DesktopGlass` wählt deshalb selbst und wechselt sofort, wenn sich die Einstellung ändert:
+
+- **An:** `WindowBackdrop` zeigt den echten Bildschirm hinter Skerry. Unter Windows 11 gibt es dafür eine offizielle Einstellung (`DWMWA_USE_HOSTBACKDROPBRUSH`), unter Windows 10 nur die nicht dokumentierte Funktion `SetWindowCompositionAttribute` (`WindowFrame::RequestDesktopPicture`).
+- **Aus:** Skerry malt das weichgezeichnete Hintergrundbild des Desktops an die Stelle, an der es hinter dem Fenster läge. Andere Fenster sind dann nicht zu sehen. Hat das Bild nur eine Farbe, kommen weiche Lichter in den Farben des Farbstils dazu.
+
+Beide Wege rechnen mit demselben `GlassMaterial`. Es drückt jede Farbe dahinter in einen festen Helligkeitsbereich, deshalb bleibt Text immer lesbar. Der Kontrastmodus von Windows schaltet das Glas ab.
 
 ### Klassisches Windows-Menü
 
@@ -258,6 +277,8 @@ Die Shell liefert Farben ohne eingerechnete Deckkraft (gemessen unter Windows 10
 ## Skerry.Launcher (`src/Skerry.Launcher`)
 
 Die kleine `Skerry.exe`, die im fertigen Programmordner neben `app` liegt. Sie startet `app\Skerry.exe` und beendet sich. Fehlt der Ordner, erklärt sie, dass das Zip vollständig entpackt werden muss. Sie übersetzt die wenigen nötigen Dateien aus Core selbst, weil sie ohne C++-Laufzeit auskommen muss. Beim Entwickeln wird sie nicht gebraucht, `run.ps1` startet Skerry direkt.
+
+Dasselbe Programm ist auch die einzelne `.exe`: `package.ps1` legt den ganzen Programmordner komprimiert als Ressource hinein. Beim ersten Start packt sie ihn nach `%LOCALAPPDATA%\Skerry\program` aus, jede Version in einen eigenen Ordner, und startet ihn von dort. Als letzte Datei entsteht `unpacked.txt`. Fehlt sie, wurde das Auspacken unterbrochen und beginnt von vorn. Updates ersetzen den ausgepackten Ordner, die einzelne `.exe` selbst bleibt, wie sie ist, und startet danach die neue Version. Ordner älterer einzelner `.exe` räumt Skerry nicht weg.
 
 ## Tests (`tests/Skerry.Core.Tests`)
 
@@ -272,7 +293,8 @@ CppUnitTest aus Visual Studio, gebaut mit AddressSanitizer.
 | Datei | Aufgabe |
 |---|---|
 | `build.ps1`, `test.ps1`, `run.ps1` | Bauen, testen, starten. |
-| `package.ps1` | Baut von Grund auf und legt den fertigen Programmordner samt Zip unter `build/Package` ab. Dazu gehören die Visual-C++-Laufzeit und alle Lizenztexte. Von den Sprachordnern von WinUI bleiben nur die der Sprachen von Skerry. |
+| `package.ps1` | Baut von Grund auf und legt den fertigen Programmordner samt Zip und einzelner `.exe` unter `build/Package` ab. Dazu gehören die Visual-C++-Laufzeit und alle Lizenztexte. Von den Sprachordnern von WinUI bleiben nur die der Sprachen von Skerry. |
+| `scripts/SingleProgram.ps1` | Packt den Programmordner in die einzelne `.exe`. |
 | `scripts/VisualStudio.ps1` | Findet Visual Studio und ruft MSBuild auf. |
 | `Directory.Build.props` | Ausgabeordner, Pakete und Windows-SDK für alle Projekte. |
 | `Cpp.Common.props` | Compiler- und Linkerregeln für alle Projekte. |

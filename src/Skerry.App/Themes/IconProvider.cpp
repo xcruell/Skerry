@@ -99,6 +99,10 @@ const wchar_t* PathOf(Icon icon)
         return L"fluent-color/home";
     case Icon::Heading:
         return L"fluent-color/text-edit-style";
+    case Icon::Warning:
+        return L"fluent-color/warning";
+    case Icon::AddPage:
+        return L"fluent-color/document-add";
     case Icon::Note:
         return L"fluent-color/clipboard-text-edit";
     case Icon::Clock:

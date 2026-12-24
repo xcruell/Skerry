@@ -8,6 +8,7 @@
 #include <wil/win32_helpers.h>
 
 #include "Domain/FolderPath.h"
+#include "Platform/ProgramLayout.h"
 
 namespace skerry
 {
@@ -41,6 +42,11 @@ std::filesystem::path UpdateDirectory()
     return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"updates";
 }
 
+std::filesystem::path UnpackedProgramDirectory()
+{
+    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"program";
+}
+
 std::filesystem::path IconDirectory()
 {
     return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"icons";
@@ -59,6 +65,14 @@ std::filesystem::path UserDirectory()
 std::filesystem::path ProgramDirectory()
 {
     return std::filesystem::path{wil::GetModuleFileNameW<std::wstring>()}.parent_path();
+}
+
+std::filesystem::path StartedProgram()
+{
+    const std::filesystem::path folder = ProgramDirectory();
+    const std::filesystem::path launcher = folder.parent_path() / ProgramName;
+    return folder.filename() == AppFolderName && std::filesystem::exists(launcher) ? launcher
+                                                                                   : folder / ProgramName;
 }
 
 std::filesystem::path NetworkLocationsDirectory()

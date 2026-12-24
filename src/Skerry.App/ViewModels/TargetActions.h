@@ -15,7 +15,6 @@ class FolderTabs;
 // What a command refers to: selected entries, a tile of the sidebar, or the open folder.
 struct ActionTarget
 {
-    // All in the same folder.
     std::vector<std::wstring> paths;
     // There is exactly one path, and it is a folder.
     bool isFolder{};
@@ -34,6 +33,7 @@ public:
                   FileLauncher& launcher, ShellContextMenu& classicMenu);
 
     [[nodiscard]] bool CanOpen(const ActionTarget& target) const;
+    [[nodiscard]] bool CanShowInFolder(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenInNewTab(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenWith(const ActionTarget& target) const;
     [[nodiscard]] bool CanPin(const ActionTarget& target) const;
@@ -41,9 +41,12 @@ public:
     [[nodiscard]] bool CanAddToHub(const ActionTarget& target) const;
     [[nodiscard]] bool CanChangeLook(const ActionTarget& target) const;
     [[nodiscard]] bool CanShowClassicMenu(const ActionTarget& target) const;
+    // Windows can show properties and its own menu only for entries of one folder.
+    [[nodiscard]] bool HasOneFolder(const ActionTarget& target) const;
     [[nodiscard]] bool HasPaths(const ActionTarget& target) const;
 
     void Open(const ActionTarget& target) const;
+    void ShowInFolder(const ActionTarget& target) const;
     void OpenInNewTab(const ActionTarget& target) const;
     void OpenBeside(const ActionTarget& target) const;
     void OpenWith(const ActionTarget& target) const;

@@ -22,6 +22,7 @@ UserSettings::UserSettings(SettingsStore store, ErrorReporter& errors)
     if (settings.HasValue())
     {
         m_settings = settings.Value();
+        m_saved = m_settings;
     }
     else
     {
@@ -64,11 +65,13 @@ void UserSettings::SaveNow()
     {
         return;
     }
-    if (const std::optional<FileError> error = m_store.Save(m_settings))
+    if (const std::optional<FileError> error = m_store.Save(m_settings, &m_saved))
     {
         m_errors.Report(ErrorContext,
                         std::format(L"{}\n{}", CurrentTexts().settingsNotSaved(), error->Message()));
+        return;
     }
+    m_saved = m_settings;
 }
 
 } // namespace skerry

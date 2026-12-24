@@ -21,6 +21,7 @@
     <Thickness x:Key="ContentMargin">0,0,8,8</Thickness>
     <CornerRadius x:Key="WindowRadius">14</CornerRadius>
     <CornerRadius x:Key="SurfaceRadius">14</CornerRadius>
+    <Thickness x:Key="PaneEdgeThickness">1</Thickness>
 
     <Thickness x:Key="TitleBarCenterMargin">8,0,4,0</Thickness>
     <!-- A margin and the three navigation buttons. They end where the sidebar ends, so that the address lies
@@ -188,7 +189,11 @@
     <Thickness x:Key="HubGripMargin">0,0,3,3</Thickness>
     <Thickness x:Key="HubRemovePadding">4</Thickness>
     <Thickness x:Key="HubFrameBorder">1.5</Thickness>
+    <Thickness x:Key="HubSelectedFrameBorder">3</Thickness>
     <x:Double x:Key="HubFrameOpacity">0.6</x:Double>
+    <x:Double x:Key="HubSelectionOpacity">0.25</x:Double>
+    <Thickness x:Key="HubPageNumberMargin">4,0,4,0</Thickness>
+    <Thickness x:Key="HubPagesMargin">12,0,0,0</Thickness>
     <x:Double x:Key="HubLineSpacing">6</x:Double>
     <x:Double x:Key="HubTimeFontSize">34</x:Double>
     <CornerRadius x:Key="HubTileRadius">14</CornerRadius>

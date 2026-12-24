@@ -12,6 +12,7 @@
 #include "Controls/WheelSizing.h"
 #include "Language/Language.h"
 #include "Views/HubItemDialog.h"
+#include "Views/HubRectangle.h"
 #include "Websites/WebAddress.h"
 
 namespace winrt::Skerry::implementation
@@ -89,6 +90,7 @@ void HubView::InitializeComponent()
     ConnectButtons();
     m_services.tiles.scrolling.Enable(PageScroller());
     ConnectTiles();
+    ConnectSelection();
 
     const auto guarded = [this](void (HubView::*action)()) {
         return [weakSelf = get_weak(), action] {
@@ -111,23 +113,30 @@ void HubView::ConnectButtons()
     auto& icons = m_services.tiles.icons;
     AddIcon().Source(icons.Get(Icon::Add));
     PlacementIcon().Source(icons.Get(Icon::Tiles));
+    PreviousPageIcon().Source(icons.Get(Icon::Back));
+    NextPageIcon().Source(icons.Get(Icon::Forward));
+    AddPageIcon().Source(icons.Get(Icon::AddPage));
+    RemovePageIcon().Source(icons.Get(Icon::Delete));
     DiscardIcon().Source(icons.Get(Icon::Discard));
     const auto connect = [this](Controls::Button const& button, const wchar_t* name,
-                                void (HubView::*action)()) {
+                                std::function<void(HubView&)> action) {
         Automation::AutomationProperties::SetName(button, name);
         Controls::ToolTipService::SetToolTip(button, box_value(hstring{name}));
         button.Click(m_errors.Handler(get_weak(), ErrorContext,
-                                      [action](HubView& self, auto&&, auto&&) { (self.*action)(); }));
+                                      [action](HubView& self, auto&&, auto&&) { action(self); }));
     };
     connect(AddButton(), texts.add(), &HubView::ShowAddMenu);
     connect(PlacementButton(), texts.hubPlacement(), &HubView::ShowPlacementMenu);
+    connect(DiscardButton(), texts.discardChanges(), [](HubView& self) { self.m_hub->DiscardEditing(); });
+    connect(PreviousPageButton(), texts.previousPage(),
+            [](HubView& self) { self.m_hub->ShowPage(self.m_hub->Page() - 1); });
+    connect(NextPageButton(), texts.nextPage(),
+            [](HubView& self) { self.m_hub->ShowPage(self.m_hub->Page() + 1); });
+    connect(AddPageButton(), texts.addPage(), [](HubView& self) { self.m_hub->AddPage(); });
+    connect(RemovePageButton(), texts.removePage(), [](HubView& self) { self.m_hub->RemovePage(); });
     EditButton().Click(m_errors.Handler(get_weak(), ErrorContext, [](HubView& self, auto&&, auto&&) {
         self.m_hub->IsEditing() ? self.m_hub->SaveEditing() : self.m_hub->BeginEditing();
     }));
-    Automation::AutomationProperties::SetName(DiscardButton(), texts.discardChanges());
-    Controls::ToolTipService::SetToolTip(DiscardButton(), box_value(hstring{texts.discardChanges()}));
-    DiscardButton().Click(m_errors.Handler(
-        get_weak(), ErrorContext, [](HubView& self, auto&&, auto&&) { self.m_hub->DiscardEditing(); }));
     ShowEditing();
 }
 
@@ -139,11 +148,34 @@ void HubView::ShowEditing()
     EditIcon().Source(m_services.tiles.icons.Get(isEditing ? Icon::Save : Icon::Edit));
     Automation::AutomationProperties::SetName(EditButton(), name);
     Controls::ToolTipService::SetToolTip(EditButton(), box_value(hstring{name}));
-    for (const UIElement& button :
-         {UIElement{AddButton()}, UIElement{PlacementButton()}, UIElement{DiscardButton()}})
+    for (const UIElement& button : {UIElement{AddButton()}, UIElement{PlacementButton()},
+                                    UIElement{DiscardButton()}, UIElement{AddPageButton()}})
     {
         button.Visibility(isEditing ? Visibility::Visible : Visibility::Collapsed);
     }
+}
+
+void HubView::ShowPages()
+{
+    const size_t count = m_hub->PageCount();
+    const size_t page = m_hub->Page();
+    Pages().Visibility(count > 1 ? Visibility::Visible : Visibility::Collapsed);
+    PageNumber().Text(std::format(L"{} / {}", page + 1, count));
+    PreviousPageButton().IsEnabled(page > 0);
+    NextPageButton().IsEnabled(page + 1 < count);
+    AddPageButton().IsEnabled(count < skerry::MostHubPages);
+    RemovePageButton().Visibility(m_hub->IsEditing() && count > 1 ? Visibility::Visible
+                                                                  : Visibility::Collapsed);
+}
+
+void HubView::ConnectSelection()
+{
+    skerry::EnableHubRectangle(
+        Root(), PageScroller(), Tiles(), SelectionFrame(), m_errors,
+        {.isWanted = [hub = m_hub] { return hub->IsEditing() && hub->Placement() == HubPlacement::Free; },
+         .begin = [editing = m_editing](bool keepsSelection) { editing->BeginSelection(keepsSelection); },
+         .select = [editing = m_editing](
+                       const skerry::EntryGrid::Rectangle& rectangle) { editing->SelectIn(rectangle); }});
 }
 
 void HubView::FollowSize()
@@ -216,7 +248,7 @@ void HubView::ConnectTiles()
         return content;
     });
     m_editing =
-        std::make_shared<skerry::HubEditing>(m_hub, m_layout, m_services.tiles.icons, Outline(), m_errors);
+        std::make_shared<skerry::HubEditing>(m_hub, m_layout, m_services.tiles.icons, Outlines(), m_errors);
     Tiles().Layout(*m_layout);
     Tiles().ItemsSource(m_elements);
     skerry::EnableTileReordering(
@@ -290,13 +322,16 @@ void HubView::Update()
     m_cellScale = m_services.options.Size(skerry::SizeKind::Hub);
     m_tiles.Measure(m_scale, m_layout->Step());
     // The frames for moving depend on both.
-    if (m_isEditing != m_hub->IsEditing() || m_placement != m_hub->Placement())
+    if (m_isEditing != m_hub->IsEditing() || m_placement != m_hub->Placement() || m_page != m_hub->Page())
     {
+        m_page = m_hub->Page();
+        m_editing->BeginSelection(false);
         m_isEditing = m_hub->IsEditing();
         m_placement = m_hub->Placement();
         m_shown.clear();
         ShowEditing();
     }
+    ShowPages();
     std::vector<ShownTile> shown;
     for (const Tile& tile : m_hub->Tiles())
     {
@@ -370,10 +405,10 @@ void HubView::ShowNotice(std::wstring_view text)
     NoticeBar().Visibility(Visibility::Visible);
 }
 
-Command HubView::Action(const wchar_t* name, Icon icon, std::function<void(HubView&)> run)
+Command HubView::Action(std::wstring name, Icon icon, std::function<void(HubView&)> run)
 {
     return {.id = std::nullopt,
-            .name = name,
+            .name = std::move(name),
             .shortcut = std::nullopt,
             .canExecute = [] { return true; },
             .execute =
@@ -465,9 +500,24 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
         menu.Add(Action(texts.reloadIcon(), Icon::Refresh,
                         [tile](HubView& self) { self.m_hub->ReloadIcon(tile); }));
     }
+    if (m_hub->IsEditing() && m_hub->PageCount() > 1)
+    {
+        std::vector<Command> pages;
+        for (size_t page = 0; page < m_hub->PageCount(); ++page)
+        {
+            Command command = Action(texts.pageNumber(page + 1), Icon::Note, [tile, page](HubView& self) {
+                self.m_hub->MoveToPage(self.m_editing->GroupOf(tile), page, self.m_layout->Grid());
+            });
+            command.isChecked = [isCurrent = page == m_hub->Page()] { return isCurrent; };
+            pages.push_back(std::move(command));
+        }
+        menu.AddOptions(texts.moveToPage(), Icon::Note, {pages});
+    }
     menu.AddSeparator();
     // Only the tile, never what it opens.
-    menu.Add(Action(texts.remove(), Icon::Unpin, [tile](HubView& self) { self.m_hub->Remove(tile); }));
+    menu.Add(Action(texts.remove(), Icon::Unpin, [tile](HubView& self) {
+        self.m_hub->Remove(self.m_hub->IsEditing() ? self.m_editing->GroupOf(tile) : std::vector{tile});
+    }));
     menu.Show(owner, position);
 }
 

@@ -13,13 +13,14 @@ A modern file manager for Windows 10 and 11 with its own design, written in C++ 
 - Copy, move, rename, delete to the recycle bin and undo, with a clipboard shared with the Windows Explorer
 - Rename many files at once, with numbers or by replacing text, and see the new names before anything happens
 - Press the space bar to see an image or the beginning of a text file in large
-- A hub as your own start page: programs, files, folders, websites, notes, a clock, drives and recent files as tiles of any size, in order or freely on a grid
+- A hub as your own start page: programs, files, folders, websites, notes, a clock, drives and recent files as tiles of any size, in order or freely on a grid, on as many pages as you need
 - An own color and symbol for every folder
 - A split view, tabs that come back at the next start, and folders that remember their view
 - Tabs, and folders that stay up to date when other programs change them
-- Drag and drop within Skerry and to and from other programs, a selection rectangle, and search in the open folder
+- Drag and drop within Skerry and to and from other programs, a selection rectangle, and search in the open folder with or without its subfolders
 - A sidebar with your own quick access as tiles, list or icons, which can import the folders pinned in Windows, the folders of this PC, and drives with their free space. Sizes, spacing and the height of each section are up to you
-- Six color styles, each in light and dark, and one with colors of your choice. A background image if you like
+- Six color styles, each in light and dark, and one with colors of your choice. All of them also as frosted glass that shows a blurred view of what is behind the window
+- Win+E can open Skerry instead of the Explorer. Off by default, in the settings under **Mouse and keyboard**
 - Settings for almost everything, including which parts of the window and which entries of the context menu are visible
 - English, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean
 - No telemetry, see [What Skerry sends](#what-skerry-sends)
@@ -51,7 +52,10 @@ Requires Windows 10 22H2 or later and Visual Studio 2026 with the workload **Win
 powershell -ExecutionPolicy Bypass -File run.ps1
 ```
 
-To create a program folder and a zip file that run on other computers, use `package.ps1`. Both end up in `build\Package`. Start `Skerry.exe`; everything else is in the folder `app` next to it.
+To create versions that run on other computers, use `package.ps1`. They end up in `build\Package`:
+
+- `Skerry-<version>-x64.exe` is a single file. At its first start, it unpacks itself to `%LOCALAPPDATA%\Skerry\program`.
+- `Skerry-<version>-x64.zip` contains a program folder. Start `Skerry.exe`; everything else is in the folder `app` next to it.
 
 ## Credits
 

@@ -48,6 +48,7 @@ enum class CommandId
     SplitView,
     SwitchPane,
     Open,
+    ShowInFolder,
     OpenInNewTab,
     OpenBeside,
     OpenWith,

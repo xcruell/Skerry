@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <map>
 
 #include <Windows.h>
 #include <roapi.h>
@@ -30,6 +31,7 @@ using Microsoft::WRL::Wrappers::HStringReference;
 
 constexpr const wchar_t* LanguageName = L"language";
 constexpr const wchar_t* ColorStyleName = L"colorStyle";
+constexpr const wchar_t* ThemeName = L"theme";
 constexpr const wchar_t* AppearanceName = L"appearance";
 constexpr const wchar_t* ViewModeName = L"viewMode";
 constexpr const wchar_t* HiddenMenuEntriesName = L"hiddenMenuEntries";
@@ -57,6 +59,8 @@ constexpr const wchar_t* RowsName = L"rows";
 constexpr const wchar_t* ColumnName = L"column";
 constexpr const wchar_t* RowName = L"row";
 constexpr const wchar_t* HubPlacementName = L"hubPlacement";
+constexpr const wchar_t* HubPagesName = L"hubPages";
+constexpr const wchar_t* PageName = L"page";
 constexpr const wchar_t* TargetName = L"target";
 constexpr const wchar_t* IconName = L"icon";
 constexpr const wchar_t* QuickAccessLayoutName = L"quickAccessLayout";
@@ -75,6 +79,7 @@ constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
     {&Settings::startsWithHub, L"startWithHub"},
     {&Settings::loadsWebsiteIcons, L"loadWebsiteIcons"},
     {&Settings::suggestsWebsiteNames, L"suggestWebsiteNames"},
+    {&Settings::searchesSubfolders, L"searchSubfolders"},
 };
 constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNames[]{
     {&Settings::tileSize, L"tileSize"},
@@ -510,6 +515,7 @@ std::optional<std::vector<HubItem>> ReadHub(IJsonObject* object)
         {
             item.place = HubPlace{static_cast<int>(*column), static_cast<int>(*row)};
         }
+        item.page = static_cast<int>(ReadIndex(entry.get(), PageName, MostHubPages).value_or(0));
         items.push_back(std::move(item));
     }
     return items;
@@ -526,78 +532,20 @@ void WriteHub(IJsonObject* object, const std::vector<HubItem>& items)
             WriteNumber(entry, ColumnName, item.place->column);
             WriteNumber(entry, RowName, item.place->row);
         }
+        WriteNumber(entry, PageName, item.page);
         WriteText(entry, FolderNameName, item.name);
         WriteText(entry, TargetName, item.target);
         WriteText(entry, IconName, item.icon);
     });
 }
 
-} // namespace
-
-SettingsStore::SettingsStore(std::filesystem::path file) : m_file{std::move(file)} {}
-
-Result<Settings> SettingsStore::Load() const
+// Every setting that has a value.
+JsonObject CreateEntries(const Settings& settings)
 {
-    const Result<wil::com_ptr<IJsonObject>> object = ReadObject(m_file);
-    if (!object.HasValue())
-    {
-        return object.Error();
-    }
-    Settings settings;
-    if (object.Value())
-    {
-        IJsonObject* const values = object.Value().get();
-        settings.language = ReadText(values, LanguageName);
-        settings.colorStyle = ReadText(values, ColorStyleName);
-        ReadChoice(values, AppearanceName, AppearanceNames, settings.appearance);
-        settings.arrangement = ReadArrangement(values);
-        settings.folderArrangements = ReadArrangements(values);
-        settings.folderLooks = ReadLooks(values);
-        settings.openTabs = ReadOpenTabs(values);
-        ReadChoice(values, OutsideDropName, OutsideDropNames, settings.outsideDrop);
-        settings.hub = ReadHub(values);
-        ReadChoice(values, HubPlacementName, HubPlacementNames, settings.hubPlacement);
-        for (const auto& [flag, name] : FlagNames)
-        {
-            settings.*flag = ReadFlag(values, name).value_or(settings.*flag);
-        }
-        for (const auto& [number, name] : NumberNames)
-        {
-            settings.*number = ReadNumber(values, name);
-        }
-        settings.hiddenMenuEntries = ReadTexts(values, HiddenMenuEntriesName);
-        settings.hiddenParts = ReadTexts(values, HiddenPartsName);
-        settings.pinnedFolders = ReadFolders(values);
-        ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
-        settings.collapsedSections = ReadTexts(values, CollapsedSectionsName);
-        settings.expandedSections = ReadTexts(values, ExpandedSectionsName);
-        settings.customDarkColors = ReadColors(values, CustomDarkColorsName);
-        settings.customLightColors = ReadColors(values, CustomLightColorsName);
-        settings.backgroundImage = ReadText(values, BackgroundImageName);
-        ReadChoice(values, BackgroundAreaName, ImageAreaNames, settings.backgroundArea);
-    }
-    return settings;
-}
-
-std::optional<FileError> SettingsStore::Save(const Settings& settings) const
-{
-    const Result<wil::com_ptr<IJsonObject>> existing = ReadObject(m_file);
-    if (!existing.HasValue() && existing.Error().code != ERROR_FILE_CORRUPT)
-    {
-        return existing.Error();
-    }
-    wil::com_ptr<IJsonObject> object;
-    if (existing.HasValue())
-    {
-        object = existing.Value();
-    }
-    // Nothing can be kept from a damaged file. Load has already reported it.
-    if (!object)
-    {
-        object = CreateObject();
-    }
+    const JsonObject object = CreateObject();
     Write(object.get(), LanguageName, CreateText(settings.language.c_str()).get());
     Write(object.get(), ColorStyleName, CreateText(settings.colorStyle.c_str()).get());
+    Write(object.get(), ThemeName, CreateText(settings.theme.c_str()).get());
     WriteChoice(object.get(), AppearanceName, AppearanceNames, settings.appearance);
     WriteArrangement(object.get(), settings.arrangement);
     WriteObjects(object.get(), FolderArrangementsName, settings.folderArrangements,
@@ -612,15 +560,12 @@ std::optional<FileError> SettingsStore::Save(const Settings& settings) const
     {
         WriteHub(object.get(), *settings.hub);
     }
+    WriteNumber(object.get(), HubPagesName, static_cast<double>(settings.hubPages));
     for (const auto& [number, name] : NumberNames)
     {
         if (settings.*number)
         {
             WriteNumber(object.get(), name, *(settings.*number));
-        }
-        else
-        {
-            RemoveEntry(object.get(), name);
         }
     }
     for (const auto& [flag, name] : FlagNames)
@@ -647,9 +592,153 @@ std::optional<FileError> SettingsStore::Save(const Settings& settings) const
     }
     WriteText(object.get(), BackgroundImageName, settings.backgroundImage);
     WriteChoice(object.get(), BackgroundAreaName, ImageAreaNames, settings.backgroundArea);
+    return object;
+}
+
+std::wstring ToText(IJsonValue* value)
+{
     wil::unique_hstring text;
-    THROW_IF_FAILED(object.query<IJsonValue>()->Stringify(&text));
-    const std::string bytes = ToUtf8(WindowsGetStringRawBuffer(text.get(), nullptr));
+    THROW_IF_FAILED(value->Stringify(&text));
+    return WindowsGetStringRawBuffer(text.get(), nullptr);
+}
+
+std::map<std::wstring, wil::com_ptr<IJsonValue>> ListEntries(IJsonObject* object)
+{
+    using ABI::Windows::Foundation::Collections::IIterable;
+    using ABI::Windows::Foundation::Collections::IIterator;
+    using ABI::Windows::Foundation::Collections::IKeyValuePair;
+
+    wil::com_ptr<IIterable<IKeyValuePair<HSTRING, IJsonValue*>*>> entries;
+    THROW_IF_FAILED(object->QueryInterface(IID_PPV_ARGS(&entries)));
+    wil::com_ptr<IIterator<IKeyValuePair<HSTRING, IJsonValue*>*>> position;
+    THROW_IF_FAILED(entries->First(&position));
+    std::map<std::wstring, wil::com_ptr<IJsonValue>> result;
+    boolean hasMore = false;
+    THROW_IF_FAILED(position->get_HasCurrent(&hasMore));
+    while (hasMore)
+    {
+        wil::com_ptr<IKeyValuePair<HSTRING, IJsonValue*>> entry;
+        THROW_IF_FAILED(position->get_Current(&entry));
+        wil::unique_hstring name;
+        THROW_IF_FAILED(entry->get_Key(&name));
+        THROW_IF_FAILED(entry->get_Value(&result[WindowsGetStringRawBuffer(name.get(), nullptr)]));
+        THROW_IF_FAILED(position->MoveNext(&hasMore));
+    }
+    return result;
+}
+
+// Brings what has changed from before to after into object. Without before, everything counts as changed.
+void ApplyChanges(IJsonObject* object, IJsonObject* before, IJsonObject* after)
+{
+    const auto oldEntries = before ? ListEntries(before) : std::map<std::wstring, wil::com_ptr<IJsonValue>>{};
+    const auto newEntries = ListEntries(after);
+    for (const auto& [name, value] : newEntries)
+    {
+        const auto old = oldEntries.find(name);
+        if (old == oldEntries.end() || ToText(old->second.get()) != ToText(value.get()))
+        {
+            Write(object, name.c_str(), value.get());
+        }
+    }
+    for (const auto& [name, value] : oldEntries)
+    {
+        if (!newEntries.contains(name))
+        {
+            RemoveEntry(object, name.c_str());
+        }
+    }
+    // Numbers have no value while they are at their standard.
+    for (const auto& [number, name] : NumberNames)
+    {
+        if (!before && !newEntries.contains(name))
+        {
+            RemoveEntry(object, name);
+        }
+    }
+}
+
+// Several windows of Skerry share the file. Without this, one could read it while another one writes.
+wil::mutex_release_scope_exit LockFile(wil::unique_mutex& mutex)
+{
+    mutex.create(L"Local\\Skerry.Settings");
+    return mutex.acquire();
+}
+
+} // namespace
+
+SettingsStore::SettingsStore(std::filesystem::path file) : m_file{std::move(file)} {}
+
+Result<Settings> SettingsStore::Load() const
+{
+    wil::unique_mutex mutex;
+    const auto lock = LockFile(mutex);
+    const Result<wil::com_ptr<IJsonObject>> object = ReadObject(m_file);
+    if (!object.HasValue())
+    {
+        return object.Error();
+    }
+    Settings settings;
+    if (object.Value())
+    {
+        IJsonObject* const values = object.Value().get();
+        settings.language = ReadText(values, LanguageName);
+        settings.colorStyle = ReadText(values, ColorStyleName);
+        settings.theme = ReadText(values, ThemeName);
+        ReadChoice(values, AppearanceName, AppearanceNames, settings.appearance);
+        settings.arrangement = ReadArrangement(values);
+        settings.folderArrangements = ReadArrangements(values);
+        settings.folderLooks = ReadLooks(values);
+        settings.openTabs = ReadOpenTabs(values);
+        ReadChoice(values, OutsideDropName, OutsideDropNames, settings.outsideDrop);
+        settings.hub = ReadHub(values);
+        settings.hubPages =
+            std::max<size_t>(1, ReadIndex(values, HubPagesName, MostHubPages + 1).value_or(1));
+        ReadChoice(values, HubPlacementName, HubPlacementNames, settings.hubPlacement);
+        for (const auto& [flag, name] : FlagNames)
+        {
+            settings.*flag = ReadFlag(values, name).value_or(settings.*flag);
+        }
+        for (const auto& [number, name] : NumberNames)
+        {
+            settings.*number = ReadNumber(values, name);
+        }
+        settings.hiddenMenuEntries = ReadTexts(values, HiddenMenuEntriesName);
+        settings.hiddenParts = ReadTexts(values, HiddenPartsName);
+        settings.pinnedFolders = ReadFolders(values);
+        ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
+        settings.collapsedSections = ReadTexts(values, CollapsedSectionsName);
+        settings.expandedSections = ReadTexts(values, ExpandedSectionsName);
+        settings.customDarkColors = ReadColors(values, CustomDarkColorsName);
+        settings.customLightColors = ReadColors(values, CustomLightColorsName);
+        settings.backgroundImage = ReadText(values, BackgroundImageName);
+        ReadChoice(values, BackgroundAreaName, ImageAreaNames, settings.backgroundArea);
+    }
+    return settings;
+}
+
+std::optional<FileError> SettingsStore::Save(const Settings& settings, const Settings* previous) const
+{
+    wil::unique_mutex mutex;
+    const auto lock = LockFile(mutex);
+    const Result<wil::com_ptr<IJsonObject>> existing = ReadObject(m_file);
+    if (!existing.HasValue() && existing.Error().code != ERROR_FILE_CORRUPT)
+    {
+        return existing.Error();
+    }
+    wil::com_ptr<IJsonObject> object;
+    if (existing.HasValue())
+    {
+        object = existing.Value();
+    }
+    // Nothing can be kept from a damaged file. Load has already reported it.
+    if (!object)
+    {
+        object = CreateObject();
+    }
+    // In a damaged file, nothing of the previous settings is left.
+    const JsonObject before = previous && existing.HasValue() ? CreateEntries(*previous) : nullptr;
+    ApplyChanges(object.get(), before.get(), CreateEntries(settings).get());
+    const std::string bytes = ToUtf8(ToText(object.query<IJsonValue>().get()));
 
     if (const HRESULT result = wil::CreateDirectoryDeepNoThrow(m_file.parent_path().c_str()); FAILED(result))
     {

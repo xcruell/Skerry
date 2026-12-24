@@ -1,0 +1,17 @@
+#pragma once
+
+#include <winrt/Windows.Graphics.Effects.h>
+
+#include "Themes/GlassMaterial.h"
+
+namespace skerry
+{
+
+// Describes glass for a compositor: source is blurred, its brightness limited, and the tint laid over it.
+// Works with the compositor of Windows as well as with the one of WinUI. Unlike the acrylic of WinUI, it does
+// not turn itself off together with the transparency effects of Windows: glass is only shown if the user has
+// chosen it in Skerry.
+[[nodiscard]] winrt::Windows::Graphics::Effects::IGraphicsEffect CreateGlassEffect(
+    const GlassMaterial& glass, winrt::Windows::Graphics::Effects::IGraphicsEffectSource const& source);
+
+} // namespace skerry

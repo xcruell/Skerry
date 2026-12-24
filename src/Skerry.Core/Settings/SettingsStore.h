@@ -83,6 +83,8 @@ struct Settings
     std::wstring language;
     // Empty: the standard style.
     std::wstring colorStyle;
+    // Empty: the standard theme.
+    std::wstring theme;
     // Every start takes another style, which then replaces colorStyle.
     bool usesRandomColorStyle{};
     Appearance appearance{Appearance::System};
@@ -99,9 +101,13 @@ struct Settings
     // Whether Skerry may ask a website for them when the user adds it to the hub.
     bool loadsWebsiteIcons{true};
     bool suggestsWebsiteNames{true};
+    // Whether the search also finds what lies in subfolders.
+    bool searchesSubfolders{true};
     OutsideDrop outsideDrop{OutsideDrop::Copy};
     // Empty until the hub was opened for the first time.
     std::optional<std::vector<HubItem>> hub;
+    // Pages can be empty, so the tiles alone do not tell how many there are.
+    size_t hubPages{1};
     HubPlacement hubPlacement{HubPlacement::InOrder};
     // Size of the cells, 1 is normal. Empty: the standard size.
     std::optional<double> hubScale;
@@ -155,8 +161,10 @@ public:
 
     // A missing file is not an error, it gives the standard settings.
     [[nodiscard]] Result<Settings> Load() const;
-    // Returns the error that prevented saving, if any.
-    [[nodiscard]] std::optional<FileError> Save(const Settings& settings) const;
+    // Returns the error that prevented saving, if any. With previous, only what differs from it is written,
+    // so that several windows do not undo each other's changes.
+    [[nodiscard]] std::optional<FileError> Save(const Settings& settings,
+                                                const Settings* previous = nullptr) const;
 
 private:
     std::filesystem::path m_file;

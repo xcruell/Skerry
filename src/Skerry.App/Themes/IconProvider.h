@@ -52,6 +52,8 @@ enum class Icon
     Clock,
     Recent,
     Add,
+    AddPage,
+    Warning,
     Tiles,
     Look,
     Split,

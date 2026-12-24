@@ -11,9 +11,49 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid Padding="{StaticResource PageHeaderPadding}">
-            <TextBlock x:Name="PageHeading" Style="{StaticResource PageHeadingStyle}" />
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="PageHeading" Style="{StaticResource PageHeadingStyle}" />
+                <!-- Only visible if there are several pages. -->
+                <StackPanel
+                    x:Name="Pages"
+                    Margin="{StaticResource HubPagesMargin}"
+                    Orientation="Horizontal">
+                    <Button x:Name="PreviousPageButton" Style="{StaticResource ToolbarButtonStyle}">
+                        <Image
+                            x:Name="PreviousPageIcon"
+                            Width="{StaticResource ToolbarIconSize}"
+                            Height="{StaticResource ToolbarIconSize}" />
+                    </Button>
+                    <TextBlock
+                        x:Name="PageNumber"
+                        Margin="{StaticResource HubPageNumberMargin}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.LiveSetting="Polite"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource BodyFontSize}"
+                        Foreground="{ThemeResource TextSecondary}" />
+                    <Button x:Name="NextPageButton" Style="{StaticResource ToolbarButtonStyle}">
+                        <Image
+                            x:Name="NextPageIcon"
+                            Width="{StaticResource ToolbarIconSize}"
+                            Height="{StaticResource ToolbarIconSize}" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                <!-- The first two and the last one are only visible while the user is editing. -->
+                <!-- Only visible while the user is editing, except for the one that starts it. -->
+                <Button x:Name="RemovePageButton" Style="{StaticResource ToolbarButtonStyle}">
+                    <Image
+                        x:Name="RemovePageIcon"
+                        Width="{StaticResource ToolbarIconSize}"
+                        Height="{StaticResource ToolbarIconSize}" />
+                </Button>
+                <Button x:Name="AddPageButton" Style="{StaticResource ToolbarButtonStyle}">
+                    <Image
+                        x:Name="AddPageIcon"
+                        Width="{StaticResource ToolbarIconSize}"
+                        Height="{StaticResource ToolbarIconSize}" />
+                </Button>
                 <Button x:Name="PlacementButton" Style="{StaticResource ToolbarButtonStyle}">
                     <Image
                         x:Name="PlacementIcon"
@@ -67,15 +107,8 @@
             <Grid Margin="{StaticResource HubMargin}">
                 <ItemsRepeater x:Name="Tiles" />
                 <Canvas IsHitTestVisible="False">
-                    <!-- Where a tile goes when the user lets go of it. -->
-                    <Border
-                        x:Name="Outline"
-                        Background="{ThemeResource Selection}"
-                        BorderBrush="{ThemeResource Accent}"
-                        BorderThickness="{StaticResource SelectionBorder}"
-                        CornerRadius="{StaticResource HubTileRadius}"
-                        Opacity="{StaticResource HubFrameOpacity}"
-                        Visibility="Collapsed" />
+                    <Canvas x:Name="Outlines" />
+                    <ContentControl x:Name="SelectionFrame" Style="{StaticResource SelectionFrameStyle}" />
                 </Canvas>
             </Grid>
         </ScrollView>

@@ -254,14 +254,6 @@ constexpr ColorValue WithAlpha(ColorValue color, uint8_t alpha)
     return color;
 }
 
-ColorValue Blend(ColorValue top, ColorValue bottom)
-{
-    const auto mix = [&](uint8_t above, uint8_t below) {
-        return static_cast<uint8_t>(std::lround((above * top.alpha + below * (255 - top.alpha)) / 255.0));
-    };
-    return {255, mix(top.red, bottom.red), mix(top.green, bottom.green), mix(top.blue, bottom.blue)};
-}
-
 double Luminance(ColorValue color)
 {
     const auto linear = [](uint8_t channel) {
@@ -315,11 +307,12 @@ CustomColors StandardCustomColors(bool isDark) noexcept
             .subtext = ToRgb(palette.textSecondary)};
 }
 
-std::array<ColorValue, 6> TextBackgrounds(const ColorPalette& palette) noexcept
+ColorValue Blend(ColorValue top, ColorValue bottom) noexcept
 {
-    return {palette.windowBackground, Blend(palette.windowGlow, palette.windowBackground),
-            palette.surface,          Blend(palette.cornerGlow, palette.surface),
-            palette.surfaceHover,     palette.selection};
+    const auto mix = [&](uint8_t above, uint8_t below) {
+        return static_cast<uint8_t>(std::lround((above * top.alpha + below * (255 - top.alpha)) / 255.0));
+    };
+    return {255, mix(top.red, bottom.red), mix(top.green, bottom.green), mix(top.blue, bottom.blue)};
 }
 
 double Contrast(ColorValue first, ColorValue second) noexcept

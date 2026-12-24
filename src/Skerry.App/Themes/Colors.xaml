@@ -1,14 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Colors by meaning. Views use only these names, never color values.
-    ThemeService fills the brushes of "Default" (dark) and "Light" with the chosen style from ColorStyles.cpp.
+    ThemeService fills the brushes of "Default" (dark) and "Light" with the chosen style from ColorStyles.cpp,
+    changed by the theme from WindowThemes.cpp.
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:skerry="using:Skerry">
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="WindowBackground" />
+            <!-- Behind everything. Transparent if the desktop shines through the window. -->
+            <SolidColorBrush x:Key="Window" />
+            <!-- These blur what lies behind them if the theme is clear. Otherwise they are ordinary colors. -->
+            <skerry:GlassBrush x:Key="Pane" />
+            <skerry:GlassBrush x:Key="DialogBackground" />
+            <!-- The light on the edge of a pane, brightest at the top left. -->
+            <LinearGradientBrush x:Key="PaneEdge" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Offset="0" />
+                <GradientStop Offset="0.4" />
+                <GradientStop Offset="1" />
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="Card" />
+            <SolidColorBrush x:Key="Popup" />
             <SolidColorBrush x:Key="Surface" />
             <SolidColorBrush x:Key="SurfaceHover" />
             <SolidColorBrush x:Key="TextPrimary" />
@@ -46,6 +61,19 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="WindowBackground" />
+            <!-- Behind everything. Transparent if the desktop shines through the window. -->
+            <SolidColorBrush x:Key="Window" />
+            <!-- These blur what lies behind them if the theme is clear. Otherwise they are ordinary colors. -->
+            <skerry:GlassBrush x:Key="Pane" />
+            <skerry:GlassBrush x:Key="DialogBackground" />
+            <!-- The light on the edge of a pane, brightest at the top left. -->
+            <LinearGradientBrush x:Key="PaneEdge" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Offset="0" />
+                <GradientStop Offset="0.4" />
+                <GradientStop Offset="1" />
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="Card" />
+            <SolidColorBrush x:Key="Popup" />
             <SolidColorBrush x:Key="Surface" />
             <SolidColorBrush x:Key="SurfaceHover" />
             <SolidColorBrush x:Key="TextPrimary" />
@@ -83,6 +111,12 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="WindowBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="Pane" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="Window" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="DialogBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="PaneEdge" Color="Transparent" />
+            <SolidColorBrush x:Key="Card" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="Popup" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="Surface" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="SurfaceHover" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="TextPrimary" Color="{ThemeResource SystemColorWindowTextColor}" />

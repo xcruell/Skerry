@@ -122,6 +122,15 @@ void SidebarView::ConnectSizes()
     }
     skerry::EnableWheelSizing(Root(), m_options, skerry::SizeKind::Sidebar, m_errors);
     Loaded(m_errors.Handler(get_weak(), L"Sidebar", [](SidebarView& self, auto&&, auto&&) {
+        for (const ScrollView& scroller :
+             {self.FolderScroller(), self.ComputerScroller(), self.DriveScroller()})
+        {
+            // WinUI makes the inner area up to two pixels too small, depending on the height, and centers it.
+            // The entries would tremble while the user changes the height of a section.
+            // A hidden section has no inner area yet.
+            scroller.ApplyTemplate();
+            scroller.ScrollPresenter().VerticalAlignment(VerticalAlignment::Top);
+        }
         self.m_xamlRootChanged = self.XamlRoot().Changed(
             auto_revoke,
             self.m_errors.Handler(self.get_weak(), L"Sidebar",

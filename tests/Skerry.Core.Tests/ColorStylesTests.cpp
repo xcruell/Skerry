@@ -5,7 +5,7 @@
 #include <Windows.h>
 #include <CppUnitTest.h>
 
-#include "Themes/ColorStyles.h"
+#include "Themes/WindowThemes.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -27,6 +27,24 @@ template <typename Check> void ForEachPalette(Check&& check)
     }
     check(CreatePalette(StandardCustomColors(true)), L"Custom dark");
     check(CreatePalette(StandardCustomColors(false)), L"Custom light");
+}
+
+template <typename Check> void ForEachThemedPalette(Check&& check)
+{
+    const auto checkBoth = [&](const WindowTheme& theme, const ColorPalette& dark, const ColorPalette& light,
+                               std::wstring_view name) {
+        check(theme, ApplyTheme(theme, dark, true), std::format(L"{} {} dark", name, theme.id));
+        check(theme, ApplyTheme(theme, light, false), std::format(L"{} {} light", name, theme.id));
+    };
+    for (const WindowTheme& theme : WindowThemes())
+    {
+        for (const ColorStyle& style : ColorStyles())
+        {
+            checkBoth(theme, style.dark, style.light, style.name);
+        }
+        checkBoth(theme, CreatePalette(StandardCustomColors(true)),
+                  CreatePalette(StandardCustomColors(false)), L"Custom");
+    }
 }
 
 void AssertContrast(ColorValue first, ColorValue second, double minimum, const std::wstring& description)
@@ -68,8 +86,10 @@ public:
 
     TEST_METHOD(TextIsReadableOnEveryBackground)
     {
-        ForEachPalette([](const ColorPalette& palette, const std::wstring& name) {
-            for (const ColorValue background : TextBackgrounds(palette))
+        ForEachThemedPalette([](const WindowTheme& theme, const ThemedPalette& themed,
+                                const std::wstring& name) {
+            const ColorPalette& palette = themed.colors;
+            for (const ColorValue background : TextBackgrounds(theme, themed))
             {
                 const std::wstring place =
                     std::format(L" on {:02X}{:02X}{:02X}", background.red, background.green, background.blue);
@@ -79,6 +99,25 @@ public:
             }
             AssertContrast(palette.onDanger, palette.danger, TextContrast, name + L", text on danger");
         });
+    }
+
+    TEST_METHOD(TheStandardThemeHidesWhatIsBehindSurfaces)
+    {
+        const WindowTheme& standard = WindowThemes().front();
+        for (const ColorStyle& style : ColorStyles())
+        {
+            const ThemedPalette palette = ApplyTheme(standard, style.dark, true);
+            Assert::IsTrue(palette.pane.tint.alpha == 255 && !palette.desktop && palette.card.alpha == 255 &&
+                           palette.colors.surface.alpha == 255 && palette.brightEdge.alpha == 0);
+        }
+        std::set<std::wstring_view> ids;
+        for (const WindowTheme& theme : WindowThemes())
+        {
+            Assert::IsTrue(!theme.id.empty() && ids.insert(theme.id).second);
+            // Something that can be anywhere needs a background of its own.
+            Assert::AreEqual(255,
+                             static_cast<int>(ApplyTheme(theme, ColorStyles()[0].dark, true).popup.alpha));
+        }
     }
 
     TEST_METHOD(CustomColorsAreUsedAsPicked)

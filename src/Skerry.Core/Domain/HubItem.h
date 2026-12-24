@@ -47,6 +47,14 @@ struct HubPlace
     [[nodiscard]] bool operator==(const HubPlace&) const = default;
 };
 
+struct HubOffset
+{
+    int columns{};
+    int rows{};
+
+    [[nodiscard]] bool operator==(const HubOffset&) const = default;
+};
+
 // A tile on the hub.
 struct HubItem
 {
@@ -54,6 +62,8 @@ struct HubItem
     HubSpan span;
     // Only for HubPlacement::Free. Empty until the user has moved something there.
     std::optional<HubPlace> place;
+    // Only in the settings, counted from 0. While Skerry runs, HubViewModel knows the page.
+    int page{};
     // What the user sees. For a note, this is its text.
     std::wstring name;
     // A path or an address, for tiles that open something.

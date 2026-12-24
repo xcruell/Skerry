@@ -110,6 +110,15 @@ public:
         Assert::IsTrue(SortedNames(items, {SortKey::Modified, true}) == Names{L"a.txt", L"b.png", L"c.txt"});
         Assert::IsTrue(SortedNames(items, {SortKey::Type}) == Names{L"b.png", L"a.txt", L"c.txt"});
     }
+
+    TEST_METHOD(SameNamesInDifferentFoldersHaveAnOrder)
+    {
+        const FileItem here{.name = L"a"};
+        const FileItem below{.name = L"a", .location = L"x\\y"};
+        Assert::IsTrue(ComesBefore(here, below, {}) && !ComesBefore(below, here, {}));
+        Assert::AreEqual(L"x\\y\\a", below.RelativePath().c_str());
+        Assert::AreEqual(L"a", here.RelativePath().c_str());
+    }
 };
 
 TEST_CLASS(NavigationHistoryTests)

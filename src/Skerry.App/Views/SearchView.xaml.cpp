@@ -24,10 +24,11 @@ constexpr double LargestShareInUse = 0.6;
 
 } // namespace
 
-SearchView::SearchView(com_ptr<skerry::FolderTabs> tabs, skerry::ErrorReporter& errors,
+SearchView::SearchView(com_ptr<skerry::FolderTabs> tabs, skerry::UserSettings& settings,
+                       skerry::IconProvider& icons, skerry::ErrorReporter& errors,
                        std::function<void()> leave, std::function<void()> showResult)
-    : m_tabs{std::move(tabs)}, m_errors{errors}, m_leave{std::move(leave)},
-      m_showResult{std::move(showResult)}
+    : m_tabs{std::move(tabs)}, m_settings{settings}, m_icons{icons}, m_errors{errors},
+      m_leave{std::move(leave)}, m_showResult{std::move(showResult)}
 {
 }
 
@@ -48,10 +49,12 @@ void SearchView::InitializeComponent()
     SearchBox().GotFocus(Guarded([](SearchView& self, auto&&, auto&&) {
         self.m_isInUse = true;
         self.UpdateWidth(true);
+        self.UpdateButton();
     }));
     SearchBox().LostFocus(Guarded([](SearchView& self, auto&&, auto&&) {
         self.m_isInUse = false;
         self.UpdateWidth(true);
+        self.UpdateButton();
     }));
     using namespace Microsoft::UI::Xaml::Media::Animation;
     Storyboard::SetTarget(m_widthAnimation, *this);
@@ -63,8 +66,20 @@ void SearchView::InitializeComponent()
     m_widthAnimation.FillBehavior(FillBehavior::Stop);
     m_resizing.Children().Append(m_widthAnimation);
 
+    const wchar_t* const subfolders = skerry::CurrentTexts().searchSubfolders();
+    Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(SubfoldersButton(), subfolders);
+    Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(SubfoldersButton(),
+                                                              box_value(hstring{subfolders}));
+    SubfoldersIcon().Source(m_icons.Get(skerry::Icon::Folder));
+    SubfoldersButton().IsChecked(m_settings.Current().searchesSubfolders);
+    SubfoldersButton().Click(Guarded([](SearchView& self, auto&&, auto&&) {
+        const bool isWanted = self.SubfoldersButton().IsChecked().Value();
+        self.m_settings.Change([&](skerry::Settings& settings) { settings.searchesSubfolders = isWanted; });
+        self.Search();
+    }));
     SearchBox().TextChanged(Guarded([](SearchView& self, auto&&, auto&&) {
-        self.m_tabs->Active()->folder->Search(std::wstring{self.SearchBox().Text()});
+        self.UpdateButton();
+        self.Search();
     }));
     SearchBox().KeyDown(Guarded([](SearchView& self, auto&&, KeyRoutedEventArgs const& args) {
         if (args.Key() == VirtualKey::Escape)
@@ -104,6 +119,19 @@ void SearchView::InitializeComponent()
             });
         }
     });
+}
+
+void SearchView::Search()
+{
+    m_tabs->Active()->folder->Search(std::wstring{SearchBox().Text()},
+                                     m_settings.Current().searchesSubfolders);
+}
+
+void SearchView::UpdateButton()
+{
+    using Microsoft::UI::Xaml::Visibility;
+    SubfoldersButton().Visibility(m_isInUse || !SearchBox().Text().empty() ? Visibility::Visible
+                                                                           : Visibility::Collapsed);
 }
 
 void SearchView::AvailableWidth(double width)

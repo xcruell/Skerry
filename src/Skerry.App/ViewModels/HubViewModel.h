@@ -21,8 +21,19 @@ public:
                  ErrorReporter& errors);
     ~HubViewModel();
 
-    // Creates the first tiles if the hub is used for the first time.
+    // Those of the current page. Creates the first tiles if the hub is used for the first time.
     [[nodiscard]] const std::vector<Tile>& Tiles();
+
+    [[nodiscard]] size_t PageCount() const noexcept;
+    // Counted from 0.
+    [[nodiscard]] size_t Page() const noexcept;
+    void ShowPage(size_t page);
+    // Both change to the page where the user can go on.
+    void AddPage();
+    // With everything on it.
+    void RemovePage();
+    // The tiles keep their arrangement there, as far as nothing is in the way.
+    void MoveToPage(std::span<const Tile> group, size_t page, const HubGrid& grid);
 
     void Add(HubItem item);
     // Programs, files and folders.
@@ -34,7 +45,7 @@ public:
     // Loads the icon of a website again if the address is new and the user wants icons.
     void Edit(const Tile& tile, const HubItem& changed);
     void ReloadIcon(const Tile& tile);
-    void Remove(const Tile& tile);
+    void Remove(std::span<const Tile> group);
     // Without an event, because the view moves its tile itself.
     void Move(size_t from, size_t to);
 
@@ -42,7 +53,7 @@ public:
     void Placement(HubPlacement placement);
     // Both only while the user is editing. grid is what the user sees: in HubPlacement::Free, all other tiles
     // stay where they are, as far as possible.
-    void Place(const Tile& tile, HubPlace place, const HubGrid& grid);
+    void MoveBy(std::span<const Tile> group, HubOffset offset, const HubGrid& grid);
     void Resize(const Tile& tile, HubSpan span, const HubGrid& grid);
 
     // Until the end of editing, changes are not saved.
@@ -68,7 +79,7 @@ private:
     void LoadIcon(const Tile& tile);
     // An icon that arrives while the user is editing must not get lost.
     void KeepInOriginal(const Tile& tile);
-    void KeepPlaces(const Tile& tile, HubPlace place, const HubGrid& grid);
+    void KeepPlaces(std::span<const Tile> group, HubOffset offset, const HubGrid& grid);
     void Save();
     void SaveAndReport();
     static winrt::fire_and_forget ReadInBackground(
@@ -80,11 +91,13 @@ private:
     ShellThread& m_shellThread;
     ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
-    std::vector<Tile> m_tiles;
+    // At least one.
+    std::vector<std::vector<Tile>> m_pages;
+    size_t m_page{};
     // What the user goes back to when discarding the changes.
     struct Original
     {
-        std::vector<std::pair<Tile, HubItem>> tiles;
+        std::vector<std::vector<std::pair<Tile, HubItem>>> pages;
         HubPlacement placement{};
     };
     std::optional<Original> m_original;

@@ -18,6 +18,9 @@ public:
     // Windows rounds the corners of windows itself (Windows 11 and later).
     [[nodiscard]] bool RoundsWindowCorners() const noexcept;
 
+    // A documented way to show the desktop behind a window in it (Windows 11 and later).
+    [[nodiscard]] bool OffersDesktopPicture() const noexcept;
+
     [[nodiscard]] unsigned long WindowsBuild() const noexcept;
 
 private:

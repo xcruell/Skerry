@@ -58,8 +58,7 @@ DataPackageOperation OperationsFor(OutsideDrop drop)
 
 // Other programs receive the files as objects of Windows, which takes a moment. WinUI waits for it.
 winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<DraggedEntry> entries,
-                                    OutsideDrop drop, winrt::com_ptr<FolderViewModel> folder,
-                                    ErrorReporter& errors)
+                                    winrt::com_ptr<FolderViewModel> folder, ErrorReporter& errors)
 {
     const auto deferral = args.GetDeferral();
     const auto complete = wil::scope_exit([&] { deferral.Complete(); });
@@ -90,7 +89,6 @@ winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<Drag
         }
         args.Data().SetStorageItems(items, false);
         MarkAsOwn(args.Data());
-        args.AllowedOperations(OperationsFor(drop));
     }
     catch (const winrt::hresult_error& error)
     {
@@ -151,10 +149,11 @@ void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& a
         for (const auto& selected : m_list.SelectedItems())
         {
             const auto file = selected.as<winrt::Skerry::FileItemViewModel>();
-            entries.push_back(
-                {m_tab->folder->Folder().PathOf(std::wstring_view{file.Name()}), file.IsFolder()});
+            entries.push_back({m_tab->folder->PathOf(file), file.IsFolder()});
         }
-        ProvideFiles(args, std::move(entries), m_settings.Current().outsideDrop, m_tab->folder, m_errors);
+        // Before waiting for the files: WinUI reads this as soon as this function returns.
+        args.AllowedOperations(OperationsFor(m_settings.Current().outsideDrop));
+        ProvideFiles(args, std::move(entries), m_tab->folder, m_errors);
     });
 }
 

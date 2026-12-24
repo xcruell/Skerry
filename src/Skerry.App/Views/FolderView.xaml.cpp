@@ -274,6 +274,7 @@ void FolderView::UpdatePlaceholder()
         break;
     case FolderState::Ready:
         PlaceholderText().Text(m_folder->Items().Size() > 0 ? L""
+                               : m_folder->IsSearching()    ? skerry::CurrentTexts().searchingSubfolders()
                                : m_folder->Search().empty() ? skerry::CurrentTexts().emptyFolder()
                                                             : skerry::CurrentTexts().nothingFound());
         break;

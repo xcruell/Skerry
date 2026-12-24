@@ -47,7 +47,7 @@
       <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(GeneratedFilesDir)Controls;$(GeneratedFilesDir)Themes;$(GeneratedFilesDir)ViewModels;$(GeneratedFilesDir)Views;$(RepoRoot)src\Skerry.Core;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>comctl32.lib;CoreMessaging.lib;dwmapi.lib;gdi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>comctl32.lib;CoreMessaging.lib;dwmapi.lib;dxguid.lib;gdi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -64,6 +64,7 @@
     <Page Include="Controls\WindowTitleBar.xaml" />
     <Page Include="Themes\Choice.xaml" />
     <Page Include="Themes\ColumnHeader.xaml" />
+    <Page Include="Themes\SelectionFrame.xaml" />
     <Page Include="Themes\Dialog.xaml" />
     <Page Include="Themes\DriveTemplates.xaml" />
     <Page Include="Themes\Hub.xaml" />
@@ -95,6 +96,7 @@
     <Midl Include="ViewModels\DriveViewModel.idl" />
     <Midl Include="ViewModels\FileItemViewModel.idl" />
     <Midl Include="Themes\DriveTemplates.idl" />
+    <Midl Include="Themes\GlassBrush.idl" />
     <Midl Include="ViewModels\PinnedFolderViewModel.idl" />
     <Midl Include="Views\AppearanceView.idl" />
     <Midl Include="Views\QuickAccessView.idl" />
@@ -149,6 +151,11 @@
     <ClInclude Include="Controls\WheelScrolling.h" />
     <ClInclude Include="Controls\WindowTitleBar.xaml.h"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Themes\ColorStyles.h" />
+    <ClInclude Include="Themes\WindowThemes.h" />
+    <ClInclude Include="Themes\GlassMaterial.h" />
+    <ClInclude Include="Themes\DesktopGlass.h" />
+    <ClInclude Include="Themes\GlassEffect.h" />
+    <ClInclude Include="Themes\GlassBrush.h"><DependentUpon>Themes\GlassBrush.idl</DependentUpon></ClInclude>
     <ClInclude Include="Themes\BackgroundImage.h" />
     <ClInclude Include="Themes\FolderChoices.h" />
     <ClInclude Include="Themes\IconProvider.h" />
@@ -190,6 +197,7 @@
     <ClInclude Include="ViewModels\FilePreview.h" />
     <ClInclude Include="Views\BatchRenameDialog.h" />
     <ClInclude Include="Views\HubEditing.h" />
+    <ClInclude Include="Views\HubRectangle.h" />
     <ClInclude Include="Views\PreviewDialog.h" />
     <ClInclude Include="Views\HubTiles.h" />
     <ClInclude Include="Views\ShortcutOverview.h" />
@@ -197,7 +205,7 @@
     <ClInclude Include="Views\SidebarView.xaml.h"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\FolderLookDialog.h" />
     <ClInclude Include="Views\PaneState.h" />
-    <ClInclude Include="Views\TransparentBackdrop.h" />
+    <ClInclude Include="Themes\WindowBackdrop.h" />
     <ClInclude Include="Views\ViewOptionsView.xaml.h"><DependentUpon>Views\ViewOptionsView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\WindowFrame.h" />
     <ClInclude Include="Views\WindowShadow.h" />
@@ -240,6 +248,11 @@
     <ClCompile Include="Controls\WheelScrolling.cpp" />
     <ClCompile Include="Controls\WindowTitleBar.xaml.cpp"><DependentUpon>Controls\WindowTitleBar.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Themes\ColorStyles.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClCompile Include="Themes\WindowThemes.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClCompile Include="Themes\GlassEffect.cpp" />
+    <ClCompile Include="Themes\DesktopGlass.cpp" />
+    <ClCompile Include="Themes\GlassMaterial.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClCompile Include="Themes\GlassBrush.cpp"><DependentUpon>Themes\GlassBrush.idl</DependentUpon></ClCompile>
     <ClCompile Include="Themes\BackgroundImage.cpp" />
     <ClCompile Include="Themes\IconProvider.cpp" />
     <ClCompile Include="Themes\ThemeService.cpp" />
@@ -279,13 +292,14 @@
     <ClCompile Include="ViewModels\FilePreview.cpp" />
     <ClCompile Include="Views\BatchRenameDialog.cpp" />
     <ClCompile Include="Views\HubEditing.cpp" />
+    <ClCompile Include="Views\HubRectangle.cpp" />
     <ClCompile Include="Views\PreviewDialog.cpp" />
     <ClCompile Include="Views\HubTiles.cpp" />
     <ClCompile Include="Views\ShortcutOverview.cpp" />
     <ClCompile Include="Views\SettingsView.xaml.cpp"><DependentUpon>Views\SettingsView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\SidebarView.xaml.cpp"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\FolderLookDialog.cpp" />
-    <ClCompile Include="Views\TransparentBackdrop.cpp" />
+    <ClCompile Include="Themes\WindowBackdrop.cpp" />
     <ClCompile Include="Views\ViewOptionsView.xaml.cpp"><DependentUpon>Views\ViewOptionsView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\WindowFrame.cpp" />
     <ClCompile Include="Views\WindowShadow.cpp" />
@@ -370,6 +384,8 @@
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\network-drive.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\home.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\laptop.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\document-add.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\warning.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\document-text.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\image.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\settings.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>

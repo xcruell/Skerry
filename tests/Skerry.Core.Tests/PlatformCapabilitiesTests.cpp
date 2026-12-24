@@ -28,6 +28,12 @@ public:
         Assert::IsFalse(PlatformCapabilities{19045}.RoundsWindowCorners());
         Assert::IsTrue(PlatformCapabilities{22000}.RoundsWindowCorners());
     }
+
+    TEST_METHOD(TheDesktopPictureIsOfferedFromWindows11On)
+    {
+        Assert::IsFalse(PlatformCapabilities{19045}.OffersDesktopPicture());
+        Assert::IsTrue(PlatformCapabilities{22000}.OffersDesktopPicture());
+    }
 };
 
 } // namespace skerry::tests

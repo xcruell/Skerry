@@ -35,9 +35,23 @@ bool FileItemViewModel::IsFolder() const noexcept
     return m_item.isFolder;
 }
 
+hstring FileItemViewModel::RelativePath() const
+{
+    return hstring{m_item.RelativePath()};
+}
+
+hstring FileItemViewModel::LocationSuffix() const
+{
+    return m_item.location.empty() ? hstring{} : hstring{L"   " + m_item.location};
+}
+
 hstring FileItemViewModel::Details() const
 {
-    const std::wstring description = skerry::DescribeItem(m_item, m_imageSize);
+    std::wstring description = skerry::DescribeItem(m_item, m_imageSize);
+    if (!m_item.location.empty())
+    {
+        description = std::format(L"{} · {}", m_item.location, description);
+    }
     return hstring{m_hasThumbnailFailed
                        ? std::format(L"{} · {}", description, skerry::CurrentTexts().noPreview())
                        : description};

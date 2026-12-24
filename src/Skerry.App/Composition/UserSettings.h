@@ -31,6 +31,8 @@ private:
     SettingsStore m_store;
     ErrorReporter& m_errors;
     Settings m_settings;
+    // What the file contained when this window last read or wrote it.
+    Settings m_saved;
     bool m_hasUnsavedChanges{};
     // False if the file could not be read, for example because it was in use. The default values must not
     // replace what the user has chosen.

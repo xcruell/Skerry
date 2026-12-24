@@ -6,6 +6,10 @@ namespace Skerry
     {
         String Name { get; };
         Boolean IsFolder { get; };
+        // Name and folder, relative to the one that is shown.
+        String RelativePath { get; };
+        // Follows the name in rows. Empty for entries of the folder that is shown.
+        String LocationSuffix { get; };
         // The line below the name of a tile.
         String Details { get; };
         // The columns of the details view.

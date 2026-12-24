@@ -6,6 +6,26 @@
     <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
         <Border Style="{StaticResource SettingsCardStyle}">
             <StackPanel>
+                <ToggleButton x:Name="ThemeHeading" Style="{StaticResource SettingsSectionStyle}" />
+                <StackPanel
+                    x:Name="ThemeContent"
+                    Margin="{StaticResource SettingsContentMargin}"
+                    Orientation="Horizontal">
+                    <StackPanel x:Name="ThemeChoices" Orientation="Horizontal" />
+                    <Button
+                        x:Name="GlassHintButton"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource ToolbarButtonStyle}">
+                        <Image
+                            x:Name="GlassHintIcon"
+                            Width="{StaticResource ToolbarIconSize}"
+                            Height="{StaticResource ToolbarIconSize}" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCardStyle}">
+            <StackPanel>
                 <ToggleButton x:Name="StyleHeading" Style="{StaticResource SettingsSectionStyle}" />
                 <StackPanel x:Name="StyleContent" Margin="{StaticResource SettingsContentMargin}">
                     <VariableSizedWrapGrid

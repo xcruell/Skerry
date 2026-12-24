@@ -4,6 +4,7 @@
 
 #include "Composition/ErrorReporter.h"
 #include "Platform/PlatformCapabilities.h"
+#include "Themes/WindowBackdrop.h"
 #include "Views/WindowShadow.h"
 
 namespace skerry
@@ -26,6 +27,9 @@ public:
     WindowFrame(const WindowFrame&) = delete;
     WindowFrame& operator=(const WindowFrame&) = delete;
 
+    // What is visible behind transparent parts of the content.
+    [[nodiscard]] const winrt::com_ptr<WindowBackdrop>& Backdrop() const noexcept;
+
 private:
     static LRESULT CALLBACK SubclassProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
                                               UINT_PTR subclassId, DWORD_PTR self) noexcept;
@@ -37,6 +41,7 @@ private:
     void Reveal();
     void RemoveSystemFrame();
     void MakeBackgroundTransparent();
+    void RequestDesktopPicture();
     void ConnectCorners();
     static LRESULT CALLBACK EdgeInputProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
                                                UINT_PTR subclassId, DWORD_PTR self) noexcept;
@@ -68,6 +73,7 @@ private:
     const PlatformCapabilities& m_platform;
     ErrorReporter& m_errors;
     HWND m_hwnd{};
+    winrt::com_ptr<WindowBackdrop> m_backdrop{winrt::make_self<WindowBackdrop>()};
     // For the taskbar and Alt+Tab.
     wil::unique_hicon m_largeIcon;
     wil::unique_hicon m_smallIcon;

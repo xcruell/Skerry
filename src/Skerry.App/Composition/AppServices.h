@@ -10,6 +10,8 @@
 #include "Platform/Logger.h"
 #include "Platform/PlatformCapabilities.h"
 #include "Platform/ShellThread.h"
+#include "Shell/DesktopWallpaper.h"
+#include "Shell/ExplorerShortcut.h"
 #include "Shell/FileChooser.h"
 #include "Shell/FileClipboard.h"
 #include "Shell/FileLauncher.h"
@@ -46,6 +48,7 @@ struct AppServices
     ShellThread shellThread;
     FileLauncher fileLauncher;
     QuickAccessService quickAccess;
+    DesktopWallpaper wallpaper;
     FileClipboard clipboard;
     // A separate thread, because copying may take long. Closing Skerry waits for it.
     ShellThread operationThread;
@@ -56,6 +59,7 @@ struct AppServices
     IconStore iconStore;
     IconProvider icons;
     FileChooser fileChooser;
+    ExplorerShortcut explorerShortcut;
     DialogQueue dialogs;
     // Blocked during a download.
     ShellThread internetThread;

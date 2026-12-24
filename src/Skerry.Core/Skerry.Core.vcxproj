@@ -49,6 +49,7 @@
     <ClInclude Include="Domain\SortOrder.h" />
     <ClInclude Include="FileSystem\DirectoryReader.h" />
     <ClInclude Include="FileSystem\DirectoryWatcher.h" />
+    <ClInclude Include="FileSystem\FolderSearch.h" />
     <ClInclude Include="FileSystem\TextStart.h" />
     <ClInclude Include="FileSystem\DriveReader.h" />
     <ClInclude Include="Language\Language.h" />
@@ -56,6 +57,7 @@
     <ClInclude Include="Language\Texts.h" />
     <ClInclude Include="Operations\FileOperationService.h" />
     <ClInclude Include="Operations\OperationRecorder.h" />
+    <ClInclude Include="Platform\EmbeddedProgram.h" />
     <ClInclude Include="Platform\KnownFolders.h" />
     <ClInclude Include="Platform\Logger.h" />
     <ClInclude Include="Platform\MouseSettings.h" />
@@ -77,6 +79,8 @@
     <ClInclude Include="Platform\HttpsRequest.h" />
     <ClInclude Include="Platform\ProgramLayout.h" />
     <ClInclude Include="Platform\ProgramStart.h" />
+    <ClInclude Include="Shell\ExplorerShortcut.h" />
+    <ClInclude Include="Shell\DesktopWallpaper.h" />
     <ClInclude Include="Domain\VersionNumber.h" />
     <ClInclude Include="Updates\CheckedFile.h" />
     <ClInclude Include="Updates\Release.h" />
@@ -104,6 +108,7 @@
     <ClCompile Include="Domain\SortOrder.cpp" />
     <ClCompile Include="FileSystem\DirectoryReader.cpp" />
     <ClCompile Include="FileSystem\DirectoryWatcher.cpp" />
+    <ClCompile Include="FileSystem\FolderSearch.cpp" />
     <ClCompile Include="FileSystem\TextStart.cpp" />
     <ClCompile Include="FileSystem\DriveReader.cpp" />
     <ClCompile Include="Language\Chinese.cpp" />
@@ -119,6 +124,7 @@
     <ClCompile Include="Language\Spanish.cpp" />
     <ClCompile Include="Operations\FileOperationService.cpp" />
     <ClCompile Include="Operations\OperationRecorder.cpp" />
+    <ClCompile Include="Platform\EmbeddedProgram.cpp" />
     <ClCompile Include="Platform\KnownFolders.cpp" />
     <ClCompile Include="Platform\Logger.cpp" />
     <ClCompile Include="Platform\MouseSettings.cpp" />
@@ -139,6 +145,8 @@
     <ClCompile Include="Platform\Json.cpp" />
     <ClCompile Include="Platform\HttpsRequest.cpp" />
     <ClCompile Include="Platform\ProgramStart.cpp" />
+    <ClCompile Include="Shell\ExplorerShortcut.cpp" />
+    <ClCompile Include="Shell\DesktopWallpaper.cpp" />
     <ClCompile Include="Domain\VersionNumber.cpp" />
     <ClCompile Include="Updates\CheckedFile.cpp" />
     <ClCompile Include="Updates\Release.cpp" />

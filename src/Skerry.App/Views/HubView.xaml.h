@@ -44,6 +44,8 @@ private:
     void ConnectTiles();
     void ConnectButtons();
     void ShowEditing();
+    void ShowPages();
+    void ConnectSelection();
     void FollowSize();
     void ShowPlacementMenu();
     void KeepTime();
@@ -60,7 +62,7 @@ private:
     void Choose(skerry::ChoiceKind kind);
     void Edit(const skerry::HubViewModel::Tile& tile);
     void AddWithDialog(skerry::HubItemKind kind);
-    [[nodiscard]] skerry::Command Action(const wchar_t* name, skerry::Icon icon,
+    [[nodiscard]] skerry::Command Action(std::wstring name, skerry::Icon icon,
                                          std::function<void(HubView&)> run);
 
     Services m_services;
@@ -74,6 +76,7 @@ private:
     // Of the tiles that are shown.
     bool m_isEditing{};
     skerry::HubPlacement m_placement{};
+    size_t m_page{};
     std::vector<ShownTile> m_shown;
     Windows::Foundation::Collections::IObservableVector<IInspectable> m_elements{
         single_threaded_observable_vector<IInspectable>()};

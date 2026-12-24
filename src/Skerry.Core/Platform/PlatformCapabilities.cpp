@@ -42,6 +42,11 @@ bool PlatformCapabilities::RoundsWindowCorners() const noexcept
     return m_windowsBuild >= FirstWindows11Build;
 }
 
+bool PlatformCapabilities::OffersDesktopPicture() const noexcept
+{
+    return m_windowsBuild >= FirstWindows11Build;
+}
+
 unsigned long PlatformCapabilities::WindowsBuild() const noexcept
 {
     return m_windowsBuild;

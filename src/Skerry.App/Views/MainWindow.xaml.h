@@ -76,6 +76,7 @@ private:
     };
     std::optional<OpenPage> m_page;
     std::unique_ptr<skerry::WindowFrame> m_frame;
+    com_ptr<skerry::DesktopGlass> m_glass;
 };
 
 } // namespace winrt::Skerry::implementation

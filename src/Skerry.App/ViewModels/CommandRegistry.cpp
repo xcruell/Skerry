@@ -59,6 +59,8 @@ std::optional<Icon> IconOf(CommandId id)
         return Icon::CloseTab;
     case CommandId::Open:
         return Icon::Open;
+    case CommandId::ShowInFolder:
+        return Icon::Folder;
     case CommandId::OpenWith:
         return Icon::OpenWith;
     case CommandId::Pin:
@@ -293,6 +295,8 @@ void CommandRegistry::AddTargetActions()
         {CommandId::Open, texts.open(),
          Shortcut{VirtualKey::None, VirtualKeyModifiers::None, CurrentTexts().enterKey()}, &Actions::CanOpen,
          &Actions::Open},
+        {CommandId::ShowInFolder, texts.showInFolder(), std::nullopt, &Actions::CanShowInFolder,
+         &Actions::ShowInFolder},
         {CommandId::OpenInNewTab, texts.openInNewTab(),
          Shortcut{VirtualKey::None, VirtualKeyModifiers::None, CurrentTexts().middleClick()},
          &Actions::CanOpenInNewTab, &Actions::OpenInNewTab},
@@ -307,7 +311,7 @@ void CommandRegistry::AddTargetActions()
         {CommandId::CopyPath, texts.copyPath(), Shortcut{VirtualKey::C, Control | Shift}, &Actions::HasPaths,
          &Actions::CopyPath},
         {CommandId::Properties, texts.properties(), Shortcut{VirtualKey::Enter, VirtualKeyModifiers::Menu},
-         &Actions::HasPaths, &Actions::ShowProperties},
+         &Actions::HasOneFolder, &Actions::ShowProperties},
         {CommandId::ClassicMenu, texts.classicMenu(), std::nullopt, &Actions::CanShowClassicMenu,
          &Actions::ShowClassicMenu},
     };

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <compare>
 #include <string_view>
+#include <tuple>
 
 #include <Windows.h>
 #include <Shlwapi.h>
@@ -38,23 +39,28 @@ int CompareByKey(const FileItem& left, const FileItem& right, SortKey key)
 
 } // namespace
 
+bool ComesBefore(const FileItem& left, const FileItem& right, SortOrder order)
+{
+    if (left.isFolder != right.isFolder)
+    {
+        return left.isFolder;
+    }
+    if (const int result = CompareByKey(left, right, order.key); result != 0)
+    {
+        return order.isDescending ? result > 0 : result < 0;
+    }
+    if (const int result = StrCmpLogicalW(left.name.c_str(), right.name.c_str()); result != 0)
+    {
+        return result < 0;
+    }
+    // Names that differ only in case can exist side by side.
+    return std::tie(left.name, left.location) < std::tie(right.name, right.location);
+}
+
 void Sort(std::vector<FileItem>& items, SortOrder order)
 {
     std::ranges::sort(items, [order](const FileItem& left, const FileItem& right) {
-        if (left.isFolder != right.isFolder)
-        {
-            return left.isFolder;
-        }
-        if (const int result = CompareByKey(left, right, order.key); result != 0)
-        {
-            return order.isDescending ? result > 0 : result < 0;
-        }
-        if (const int result = StrCmpLogicalW(left.name.c_str(), right.name.c_str()); result != 0)
-        {
-            return result < 0;
-        }
-        // Names that differ only in case can exist side by side.
-        return left.name < right.name;
+        return ComesBefore(left, right, order);
     });
 }
 

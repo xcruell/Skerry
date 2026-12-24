@@ -75,6 +75,74 @@
         <Setter Property="Padding" Value="{StaticResource ToolbarButtonInset}" />
     </Style>
 
+    <!-- An option that is on or off. -->
+    <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="{StaticResource ToolbarButtonSize}" />
+        <Setter Property="Height" Value="{StaticResource ToolbarButtonSize}" />
+        <Setter Property="Padding" Value="{StaticResource ToolbarButtonInset}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="HoverPlate.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="HoverPlate.Opacity" Value="0.8" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckedPlate.Opacity" Value="1" />
+                                        <Setter Target="Glyph.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckedPlate.Opacity" Value="0.8" />
+                                        <Setter Target="Glyph.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckedPlate.Opacity" Value="0.6" />
+                                        <Setter Target="Glyph.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            x:Name="HoverPlate"
+                            Margin="{TemplateBinding Padding}"
+                            Background="{ThemeResource SurfaceHover}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Opacity="0" />
+                        <Border
+                            x:Name="CheckedPlate"
+                            Margin="{TemplateBinding Padding}"
+                            Background="{ThemeResource Selection}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Opacity="0" />
+                        <ContentPresenter
+                            x:Name="Glyph"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Content="{TemplateBinding Content}"
+                            Opacity="{StaticResource DisabledOpacity}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="AddressButtonStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
         <Setter Property="Width" Value="{StaticResource AddressButtonWidth}" />
         <Setter Property="Height" Value="{StaticResource AddressButtonHeight}" />

@@ -31,6 +31,9 @@ FileItem ToFileItem(const WIN32_FIND_DATAW& data)
         .isFolder = isFolder,
         .isHidden = WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_HIDDEN),
         .isContentLocal = HasLocalContent(data.dwFileAttributes),
+        // Windows reports the kind of a reparse point in this field.
+        .isLink = WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_REPARSE_POINT) &&
+                  IsReparseTagNameSurrogate(data.dwReserved0),
         .size = isFolder ? 0 : Combine(data.nFileSizeHigh, data.nFileSizeLow),
         .modified = Combine(data.ftLastWriteTime.dwHighDateTime, data.ftLastWriteTime.dwLowDateTime),
     };

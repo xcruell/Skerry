@@ -5,7 +5,9 @@
 #include "Controls/CollapsibleSections.h"
 #include "Controls/SizeSlider.h"
 #include "Controls/WheelScrolling.h"
+#include "Shell/ExplorerShortcut.h"
 #include "Shell/FileChooser.h"
+#include "Shell/FileLauncher.h"
 #include "Themes/BackgroundImage.h"
 #include "Themes/ThemeService.h"
 #include "ViewModels/CommandRegistry.h"
@@ -35,6 +37,8 @@ struct SettingsView : SettingsViewT<SettingsView>
         skerry::ThemeService& themes;
         com_ptr<skerry::BackgroundImage> background;
         const skerry::FileChooser& chooser;
+        const skerry::ExplorerShortcut& explorerShortcut;
+        skerry::FileLauncher& launcher;
         com_ptr<skerry::SidebarViewModel> sidebar;
         com_ptr<skerry::HubViewModel> hub;
         skerry::WheelScrolling& scrolling;
@@ -65,6 +69,7 @@ private:
     void ShowFolders();
     void ShowHub();
     void ShowInput();
+    void ShowExplorerShortcut();
     void ShowMenu();
     void ShowLanguage();
     void ShowAbout();

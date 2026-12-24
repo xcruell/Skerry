@@ -1,0 +1,37 @@
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+
+#include "Domain/FileError.h"
+
+namespace skerry
+{
+
+// Lets Win+E open Skerry instead of the Explorer, for the current user only. Windows looks up what to open in
+// the registry. An entry of the user has priority over the one of Windows, which stays as it is, so that
+// removing our entry brings back the Explorer.
+class ExplorerShortcut
+{
+public:
+    // Tests use classes of their own, below HKEY_CURRENT_USER.
+    explicit ExplorerShortcut(std::filesystem::path program,
+                              const std::wstring& classes = L"Software\\Classes");
+
+    // Whether Win+E opens this program. Another copy of Skerry does not count.
+    [[nodiscard]] bool IsOn() const;
+    // AlreadyExists if a different program has taken Win+E. Its entry is not touched.
+    [[nodiscard]] std::optional<FileError> TurnOn() const;
+    // Does nothing if Win+E does not open Skerry.
+    [[nodiscard]] std::optional<FileError> TurnOff() const;
+
+private:
+    [[nodiscard]] std::wstring Command() const;
+    [[nodiscard]] std::optional<FileError> Remove() const;
+
+    std::filesystem::path m_program;
+    std::filesystem::path m_root;
+};
+
+} // namespace skerry

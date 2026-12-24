@@ -91,6 +91,8 @@ private:
         std::wstring targetFolder;
         bool renamesAfterwards{};
         std::function<void(const FileOperationOutcome&)> finished;
+        // Where there should be nothing afterwards.
+        std::vector<std::wstring> oldPaths;
     };
 
     [[nodiscard]] std::vector<std::wstring> SelectedPaths() const;

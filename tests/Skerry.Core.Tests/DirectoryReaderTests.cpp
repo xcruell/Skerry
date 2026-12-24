@@ -1,17 +1,21 @@
 #include <algorithm>
 #include <fstream>
+#include <iterator>
+#include <set>
 
 #include <Windows.h>
 #include <CppUnitTest.h>
 #include <ShObjIdl_core.h>
 #include <sddl.h>
+#include <winioctl.h>
 #include <wil/com.h>
 #include <wil/resource.h>
 #include <wil/result.h>
 
 #include "FileSystem/DirectoryReader.h"
-#include "FileSystem/TextStart.h"
 #include "FileSystem/DriveReader.h"
+#include "FileSystem/FolderSearch.h"
+#include "FileSystem/TextStart.h"
 #include "TestFolder.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -128,6 +132,96 @@ public:
         Assert::IsFalse(DirectoryReader{}
                             .Read(FolderPath::Parse(folder.Path().wstring()).Value(), stop.get_token())
                             .has_value());
+    }
+};
+
+TEST_CLASS(FolderSearchTests)
+{
+public:
+    TEST_METHOD(FindsEntriesInAllSubfoldersButNotInTheFolderItself)
+    {
+        const TestFolder folder;
+        std::filesystem::create_directories(folder.Path() / L"a" / L"Plan old");
+        std::ofstream{folder.Path() / L"plan.txt"} << "";
+        std::ofstream{folder.Path() / L"a" / L"PLAN.txt"} << "";
+        std::ofstream{folder.Path() / L"a" / L"other.txt"} << "";
+        std::ofstream{folder.Path() / L"a" / L"Plan old" / L"plan 2.txt"} << "123";
+
+        const auto [paths, summary] = Search(folder.Path(), L"plan");
+        Assert::IsTrue(paths ==
+                       std::set<std::wstring>{L"a\\PLAN.txt", L"a\\Plan old", L"a\\Plan old\\plan 2.txt"});
+        Assert::IsTrue(summary.skippedFolders == 0 && !summary.isLimitReached);
+    }
+
+    TEST_METHOD(LeavesOutHiddenFoldersAndCountsUnreadableOnes)
+    {
+        const TestFolder folder;
+        std::filesystem::create_directories(folder.Path() / L"hidden");
+        std::ofstream{folder.Path() / L"hidden" / L"x"} << "";
+        THROW_IF_WIN32_BOOL_FALSE(
+            SetFileAttributesW((folder.Path() / L"hidden").c_str(), FILE_ATTRIBUTE_HIDDEN));
+        const UnreadableFolder locked{folder.Path() / L"locked"};
+
+        const auto [paths, summary] = Search(folder.Path(), L"x");
+        Assert::IsTrue(paths.empty());
+        Assert::AreEqual(size_t{1}, summary.skippedFolders);
+    }
+
+    TEST_METHOD(DoesNotFollowLinksThatLeadInACircle)
+    {
+        const TestFolder folder;
+        std::filesystem::create_directory(folder.Path() / L"sub");
+        CreateJunction(folder.Path() / L"sub" / L"back", folder.Path());
+
+        const auto [paths, summary] = Search(folder.Path(), L"back");
+        Assert::IsTrue(paths == std::set<std::wstring>{L"sub\\back"});
+        Assert::AreEqual(size_t{0}, summary.skippedFolders);
+    }
+
+    TEST_METHOD(StopsOnRequest)
+    {
+        const TestFolder folder;
+        std::stop_source stop;
+        stop.request_stop();
+        Assert::IsFalse(FolderSearch{DirectoryReader{}}
+                            .Run(FolderPath::Parse(folder.Path().wstring()).Value(), L"x", stop.get_token(),
+                                 [](auto&&) { Assert::Fail(); })
+                            .has_value());
+    }
+
+private:
+    static std::pair<std::set<std::wstring>, FolderSearch::Summary> Search(const std::filesystem::path& path,
+                                                                           const std::wstring& query)
+    {
+        std::set<std::wstring> paths;
+        const auto summary = FolderSearch{DirectoryReader{}}.Run(
+            FolderPath::Parse(path.wstring()).Value(), query, {}, [&](const std::vector<FileItem>& items) {
+                std::ranges::transform(items, std::inserter(paths, paths.end()), &FileItem::RelativePath);
+            });
+        return {paths, summary.value()};
+    }
+
+    // Unlike symbolic links, junctions need no special rights.
+    static void CreateJunction(const std::filesystem::path& link, const std::filesystem::path& target)
+    {
+        std::filesystem::create_directory(link);
+        const wil::unique_hfile handle{CreateFileW(link.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                                   FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+                                                   nullptr)};
+        THROW_LAST_ERROR_IF(!handle);
+        const std::wstring place = L"\\??\\" + target.wstring();
+        const auto bytes = static_cast<USHORT>(place.size() * sizeof(wchar_t));
+        // The layout of REPARSE_DATA_BUFFER, which only the driver kit declares: tag, length, reserved, then
+        // offset and length of both names, and the names themselves with their final zeros.
+        std::vector<USHORT> data{0, 0,     static_cast<USHORT>(8 + bytes + 2 * sizeof(wchar_t)), 0,
+                                 0, bytes, static_cast<USHORT>(bytes + sizeof(wchar_t)),         0};
+        *reinterpret_cast<ULONG*>(data.data()) = IO_REPARSE_TAG_MOUNT_POINT;
+        data.insert(data.end(), place.begin(), place.end());
+        data.insert(data.end(), 2, 0);
+        DWORD written{};
+        THROW_IF_WIN32_BOOL_FALSE(DeviceIoControl(handle.get(), FSCTL_SET_REPARSE_POINT, data.data(),
+                                                  static_cast<DWORD>(data.size() * sizeof(USHORT)), nullptr,
+                                                  0, &written, nullptr));
     }
 };
 

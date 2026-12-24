@@ -7,6 +7,7 @@
 #include "Domain/SortOrder.h"
 #include "FileSystem/DirectoryReader.h"
 #include "FileSystem/DirectoryWatcher.h"
+#include "FileSystem/FolderSearch.h"
 #include "Shell/FileLauncher.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
@@ -60,7 +61,17 @@ public:
 
     // Shows only entries whose names contain the words. Empty again for another folder.
     [[nodiscard]] const std::wstring& Search() const noexcept;
-    void Search(std::wstring query);
+    void Search(std::wstring query, bool includesSubfolders);
+    // Whether more entries from subfolders may follow.
+    [[nodiscard]] bool IsSearching() const noexcept;
+    // Of an entry of the list. The search also shows those of subfolders.
+    [[nodiscard]] FolderPath FolderOf(const FileItem& item) const;
+    [[nodiscard]] std::wstring PathOf(const FileItem& item) const;
+    [[nodiscard]] std::wstring PathOf(winrt::Skerry::FileItemViewModel const& item) const;
+    // Shows the folder of an entry that the search has found, and selects the entry there.
+    void ShowInItsFolder(const std::wstring& path);
+    // For entries that are probably gone, until the search has looked again.
+    void RemoveFound(const std::vector<std::wstring>& paths);
 
     // Which entries should be selected after reloading.
     struct SelectionRequest
@@ -69,7 +80,7 @@ public:
         // The user is to choose a name for the new entry at once.
         bool isRenameWanted{};
     };
-    // Reads the folder again, but keeps everything on the screen that has not changed.
+    // Reads the folder and searches again, but keeps everything on the screen that has not changed.
     void Reload(SelectionRequest selection);
     // Stops watching the folder. Windows does not let anybody rename the folders above a watched one, so tabs
     // in the background must not do that.
@@ -123,6 +134,19 @@ private:
 
     void Visit(FolderPath folder);
     void Load();
+    void ReadAgain();
+    void ClearSearch();
+    [[nodiscard]] bool LooksIntoSubfolders() const;
+    void StartSearch();
+    void StopSearch();
+    static winrt::fire_and_forget SearchInBackground(
+        winrt::weak_ref<FolderViewModel> weakSelf,
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, FolderSearch search, FolderPath folder,
+        std::wstring query, std::stop_token stop);
+    void AddFound(std::vector<FileItem> items);
+    void FinishSearch(const FolderSearch::Summary& summary);
+    void ShowFound();
+    [[nodiscard]] std::wstring DescribeContent(size_t matches) const;
     void FollowArrangement();
     void ShowContent();
     [[nodiscard]] std::vector<winrt::Windows::Foundation::IInspectable> FindMatches(
@@ -165,6 +189,16 @@ private:
     // Everything in the folder. m_items has only what the search finds.
     Content m_content;
     std::wstring m_search;
+    bool m_includesSubfolders{};
+    // From subfolders, in the order of the view. While the search runs, also what the one before has found.
+    std::vector<winrt::Windows::Foundation::IInspectable> m_found;
+    // What the running search has found.
+    std::set<std::wstring> m_confirmed;
+    bool m_isSearching{};
+    FolderSearch::Summary m_searchSummary;
+    std::stop_source m_searching;
+    // Runs while the user is still typing.
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_searchTimer{nullptr};
     ItemList m_items;
     std::wstring m_status;
     std::wstring m_notice;

@@ -1,7 +1,8 @@
-# Builds Skerry from scratch and puts everything it needs into one folder and a zip file.
+# Builds Skerry from scratch and puts everything it needs into one folder, a zip file and a single program.
 # Usage: powershell -ExecutionPolicy Bypass -File package.ps1
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\scripts\VisualStudio.ps1"
+. "$PSScriptRoot\scripts\SingleProgram.ps1"
 
 # A flavor of its own, so that no files of earlier builds end up in the package.
 $flavor = 'Package'
@@ -65,5 +66,8 @@ $zip = "$output\Skerry-$version-x64.zip"
 # Not Compress-Archive: it writes backslashes into the paths, which violates the zip format.
 & "$env:SystemRoot\System32\tar.exe" -a -cf $zip -C $output 'Skerry'
 if ($LASTEXITCODE -ne 0) { throw "Creating the zip file failed (exit code $LASTEXITCODE)." }
+$single = "$output\Skerry-$version-x64.exe"
+New-SingleProgram -Folder $root -Version $version -Program $single
 Write-Host "Program folder: $root" -ForegroundColor Green
 Write-Host "Zip file:       $zip" -ForegroundColor Green
+Write-Host "Single program: $single" -ForegroundColor Green

@@ -15,6 +15,10 @@ namespace skerry
 // %LOCALAPPDATA%\Skerry\updates of the current user, for downloaded versions. Exists only during an update.
 [[nodiscard]] std::filesystem::path UpdateDirectory();
 
+// %LOCALAPPDATA%\Skerry\program of the current user, where the program in a single file unpacks itself. Every
+// build has a folder of its own there.
+[[nodiscard]] std::filesystem::path UnpackedProgramDirectory();
+
 // %LOCALAPPDATA%\Skerry\icons of the current user, for icons that the user has added. May not exist yet.
 [[nodiscard]] std::filesystem::path IconDirectory();
 
@@ -25,6 +29,9 @@ namespace skerry
 [[nodiscard]] std::filesystem::path UserDirectory();
 
 [[nodiscard]] std::filesystem::path ProgramDirectory();
+
+// What the user starts to open Skerry: the launcher, or Skerry itself if there is none.
+[[nodiscard]] std::filesystem::path StartedProgram();
 
 // Where Windows stores the network locations of the current user. May not exist.
 [[nodiscard]] std::filesystem::path NetworkLocationsDirectory();

@@ -1,8 +1,6 @@
 #include "pch.h"
 #include "Views/WindowFrame.h"
 
-#include "Views/TransparentBackdrop.h"
-
 namespace skerry
 {
 
@@ -137,6 +135,11 @@ WindowFrame::WindowFrame(Window const& window, Controls::Grid const& surface,
     }
 }
 
+const winrt::com_ptr<WindowBackdrop>& WindowFrame::Backdrop() const noexcept
+{
+    return m_backdrop;
+}
+
 WindowFrame::~WindowFrame()
 {
     // Normally the window is destroyed first and has already disconnected this object (WM_DESTROY).
@@ -263,7 +266,46 @@ void WindowFrame::MakeBackgroundTransparent()
     transparency.hRgnBlur = emptyRegion.get();
     THROW_IF_FAILED(DwmEnableBlurBehindWindow(m_hwnd, &transparency));
 
-    m_window.get().SystemBackdrop(winrt::make<TransparentBackdrop>());
+    RequestDesktopPicture();
+    m_window.get().SystemBackdrop(*m_backdrop);
+}
+
+void WindowFrame::RequestDesktopPicture()
+{
+    // Without this, glass in the window could not see what lies behind the window.
+    if (m_platform.OffersDesktopPicture())
+    {
+        const BOOL isWanted = TRUE;
+        THROW_IF_FAILED(
+            DwmSetWindowAttribute(m_hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, &isWanted, sizeof(isWanted)));
+        return;
+    }
+    // Windows 10 can do the same, but only through a function that Microsoft has not documented. Many
+    // programs depend on it, and Windows 10 does not change any more.
+    struct AccentPolicy
+    {
+        DWORD state;
+        DWORD flags;
+        DWORD color;
+        DWORD animation;
+    };
+    struct CompositionAttribute
+    {
+        DWORD attribute;
+        void* data;
+        SIZE_T size;
+    };
+    constexpr DWORD HostBackdropState = 5;
+    constexpr DWORD AccentPolicyAttribute = 19;
+    using SetAttributeFunction = BOOL(WINAPI*)(HWND, CompositionAttribute*);
+    const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    THROW_LAST_ERROR_IF_NULL(user32);
+    const auto setAttribute = reinterpret_cast<SetAttributeFunction>(
+        reinterpret_cast<void*>(GetProcAddress(user32, "SetWindowCompositionAttribute")));
+    THROW_LAST_ERROR_IF_NULL(setAttribute);
+    AccentPolicy policy{.state = HostBackdropState};
+    CompositionAttribute attribute{AccentPolicyAttribute, &policy, sizeof(policy)};
+    THROW_IF_WIN32_BOOL_FALSE(setAttribute(m_hwnd, &attribute));
 }
 
 void WindowFrame::ConnectButtons()

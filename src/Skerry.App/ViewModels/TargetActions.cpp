@@ -1,7 +1,9 @@
 #include "pch.h"
 #include "ViewModels/TargetActions.h"
 
+#include "Domain/DropAction.h"
 #include "Domain/FolderPath.h"
+#include "Domain/PathMap.h"
 #include "Language/Language.h"
 #include "ViewModels/FolderTabs.h"
 
@@ -22,6 +24,13 @@ TargetActions::TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_
 bool TargetActions::CanOpen(const ActionTarget& target) const
 {
     return target.paths.size() == 1 && !target.isBackground;
+}
+
+bool TargetActions::CanShowInFolder(const ActionTarget& target) const
+{
+    const std::wstring& folder = m_folder->Folder().Text();
+    return target.paths.size() == 1 && !target.isBackground && IsInside(target.paths.front(), folder) &&
+           !IsSamePath(target.paths.front(), folder) && !LiesIn(target.paths.front(), folder);
 }
 
 bool TargetActions::CanOpenInNewTab(const ActionTarget& target) const
@@ -57,7 +66,19 @@ bool TargetActions::CanChangeLook(const ActionTarget& target) const
 
 bool TargetActions::CanShowClassicMenu(const ActionTarget& target) const
 {
-    return HasPaths(target) && target.menuPosition.has_value();
+    return HasOneFolder(target) && target.menuPosition.has_value();
+}
+
+bool TargetActions::HasOneFolder(const ActionTarget& target) const
+{
+    if (!HasPaths(target))
+    {
+        return false;
+    }
+    const std::wstring& first = target.paths.front();
+    const std::wstring_view folder{first.data(), first.size() - NameIn(first).size()};
+    return target.paths.size() == 1 ||
+           std::ranges::all_of(target.paths, [&](const std::wstring& path) { return LiesIn(path, folder); });
 }
 
 bool TargetActions::HasPaths(const ActionTarget& target) const
@@ -75,6 +96,11 @@ void TargetActions::Open(const ActionTarget& target) const
     {
         m_folder->OpenFile(target.paths.front());
     }
+}
+
+void TargetActions::ShowInFolder(const ActionTarget& target) const
+{
+    m_folder->ShowInItsFolder(target.paths.front());
 }
 
 void TargetActions::OpenInNewTab(const ActionTarget& target) const

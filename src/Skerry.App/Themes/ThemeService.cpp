@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Themes/ThemeService.h"
 
+#include "Themes/GlassBrush.h"
+
 namespace skerry
 {
 
@@ -57,8 +59,31 @@ void SetGlow(ResourceDictionary const& colors, const wchar_t* name, ColorValue v
     addStop(value, 1);
 }
 
-void Fill(ResourceDictionary const& colors, const ColorPalette& palette)
+void SetGlass(ResourceDictionary const& colors, const wchar_t* name, const GlassMaterial& glass)
 {
+    const auto brush = FindBrush<winrt::Skerry::GlassBrush>(colors, name);
+    winrt::get_self<winrt::Skerry::implementation::GlassBrush>(brush)->Show(glass);
+}
+
+void SetEdge(ResourceDictionary const& colors, const ThemedPalette& palette)
+{
+    const auto stops = FindBrush<LinearGradientBrush>(colors, L"PaneEdge").GradientStops();
+    stops.GetAt(0).Color(ToColor(palette.brightEdge));
+    stops.GetAt(1).Color(ToColor(palette.darkEdge));
+    stops.GetAt(2).Color(ToColor(palette.darkEdge));
+}
+
+void Fill(ResourceDictionary const& colors, const ThemedPalette& themed)
+{
+    SetGlass(colors, L"Pane", themed.pane);
+    SetGlass(colors, L"DialogBackground", themed.dialog);
+    SetEdge(colors, themed);
+    for (const auto& [brush, color] : {std::pair{L"Window", themed.window}, std::pair{L"Card", themed.card},
+                                       std::pair{L"Popup", themed.popup}})
+    {
+        FindBrush<SolidColorBrush>(colors, brush).Color(ToColor(color));
+    }
+    const ColorPalette& palette = themed.colors;
     for (const auto& [brush, value] : SolidColors)
     {
         FindBrush<SolidColorBrush>(colors, brush).Color(ToColor(palette.*value));
@@ -68,19 +93,20 @@ void Fill(ResourceDictionary const& colors, const ColorPalette& palette)
 }
 
 // Colors.xaml is merged into several dictionaries, and each of them has its own brushes.
-void FillEverywhere(ResourceDictionary const& resources, const ColorStyle& style)
+void FillEverywhere(ResourceDictionary const& resources, const ThemedPalette& darkColors,
+                    const ThemedPalette& lightColors)
 {
     const auto variants = resources.ThemeDictionaries();
     // "Default" is dark. "HighContrast" belongs to Windows and stays untouched.
     if (const auto dark = variants.TryLookup(winrt::box_value(L"Default")).try_as<ResourceDictionary>();
         dark && dark.HasKey(winrt::box_value(L"WindowGlow")))
     {
-        Fill(dark, style.dark);
-        Fill(variants.Lookup(winrt::box_value(L"Light")).as<ResourceDictionary>(), style.light);
+        Fill(dark, darkColors);
+        Fill(variants.Lookup(winrt::box_value(L"Light")).as<ResourceDictionary>(), lightColors);
     }
     for (const ResourceDictionary& merged : resources.MergedDictionaries())
     {
-        FillEverywhere(merged, style);
+        FillEverywhere(merged, darkColors, lightColors);
     }
 }
 
@@ -100,9 +126,18 @@ ElementTheme ToElementTheme(Appearance appearance)
 
 } // namespace
 
-ThemeService::ThemeService(UserSettings& settings) : m_settings{settings}, m_style{&ColorStyles().front()}
+ThemeService::ThemeService(UserSettings& settings, ErrorReporter& errors)
+    : m_settings{settings}, m_errors{errors}, m_style{&ColorStyles().front()},
+      m_theme{&WindowThemes().front()}
 {
     ComposeCustomStyle();
+    for (const WindowTheme& theme : WindowThemes())
+    {
+        if (theme.id == m_settings.Current().theme)
+        {
+            m_theme = &theme;
+        }
+    }
     for (const ColorStyle& style : ColorStyles())
     {
         if (style.id == m_settings.Current().colorStyle)
@@ -121,10 +156,60 @@ ThemeService::ThemeService(UserSettings& settings) : m_settings{settings}, m_sty
     ApplyStyle();
 }
 
-void ThemeService::Connect(FrameworkElement const& windowContent)
+void ThemeService::Connect(FrameworkElement const& windowContent, std::vector<UIElement> decorations,
+                           winrt::com_ptr<DesktopGlass> glass)
 {
     m_windowContents.push_back(windowContent);
+    std::ranges::copy(decorations, std::back_inserter(m_decorations));
+    m_glass = std::move(glass);
+    windowContent.ActualThemeChanged(
+        [this](auto&&, auto&&) { m_errors.Guard(L"Theme", [&] { ShowDesktop(); }); });
     ApplyAppearance();
+    ArrangeDecorations();
+    ShowDesktop();
+}
+
+const WindowTheme& ThemeService::Theme() const noexcept
+{
+    return *m_theme;
+}
+
+void ThemeService::Choose(const WindowTheme& theme)
+{
+    m_theme = &theme;
+    m_settings.Change([&theme](Settings& settings) { settings.theme = theme.id; });
+    ApplyStyle();
+    ArrangeDecorations();
+}
+
+void ThemeService::ShowDesktop() const
+{
+    if (!m_glass)
+    {
+        return;
+    }
+    for (const auto& content : m_windowContents)
+    {
+        if (const auto element = content.get())
+        {
+            const bool isDark = element.ActualTheme() == ElementTheme::Dark;
+            const ColorPalette& colors = isDark ? m_style->dark : m_style->light;
+            m_glass->Show(ApplyTheme(*m_theme, colors, isDark).desktop,
+                          {colors.windowGlow, colors.cornerGlow});
+        }
+    }
+}
+
+void ThemeService::ArrangeDecorations() const
+{
+    for (const auto& decoration : m_decorations)
+    {
+        if (const auto element = decoration.get())
+        {
+            // Everything else in the window has 0.
+            Controls::Canvas::SetZIndex(element, m_theme->isClear ? -1 : 0);
+        }
+    }
 }
 
 const ColorStyle& ThemeService::Style() const noexcept
@@ -207,7 +292,9 @@ void ThemeService::ComposeCustomStyle()
 
 void ThemeService::ApplyStyle() const
 {
-    FillEverywhere(Application::Current().Resources(), *m_style);
+    FillEverywhere(Application::Current().Resources(), ApplyTheme(*m_theme, m_style->dark, true),
+                   ApplyTheme(*m_theme, m_style->light, false));
+    ShowDesktop();
 }
 
 void ThemeService::ApplyAppearance() const

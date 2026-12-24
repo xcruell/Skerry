@@ -7,7 +7,7 @@
     Title="Skerry">
     <Grid
         x:Name="WindowSurface"
-        Background="{ThemeResource WindowBackground}"
+        Background="{ThemeResource Window}"
         KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -19,6 +19,14 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+
+        <!-- Belongs to DesktopGlass. -->
+        <Canvas
+            x:Name="DesktopLayer"
+            Grid.RowSpan="3"
+            Grid.ColumnSpan="2"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
 
         <Border
             Grid.RowSpan="3"
@@ -79,17 +87,27 @@
             Grid.Row="2"
             Grid.Column="1"
             Margin="{StaticResource ContentMargin}">
-            <Border Background="{ThemeResource Surface}" CornerRadius="{StaticResource SurfaceRadius}" />
+            <Border
+                Background="{ThemeResource Pane}"
+                BackgroundSizing="OuterBorderEdge"
+                BorderBrush="{ThemeResource PaneEdge}"
+                BorderThickness="{StaticResource PaneEdgeThickness}"
+                CornerRadius="{StaticResource SurfaceRadius}" />
             <!-- For the right half of the split view. -->
             <Border
                 x:Name="RightSurface"
                 Grid.Column="2"
-                Background="{ThemeResource Surface}"
+                Background="{ThemeResource Pane}"
+                BackgroundSizing="OuterBorderEdge"
+                BorderBrush="{ThemeResource PaneEdge}"
+                BorderThickness="{StaticResource PaneEdgeThickness}"
                 CornerRadius="{StaticResource SurfaceRadius}" />
         </Grid>
 
-        <!-- Lies over the surface, which covers this corner almost completely, but below the content. -->
+        <!-- Below the content, but over the pane, which covers this corner almost completely. In a clear theme,
+             ThemeService puts it behind the pane, together with the image. -->
         <Border
+            x:Name="CornerLight"
             Grid.RowSpan="3"
             Grid.ColumnSpan="2"
             Background="{ThemeResource CornerGlow}"

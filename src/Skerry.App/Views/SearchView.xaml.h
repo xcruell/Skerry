@@ -3,6 +3,8 @@
 #include "SearchView.g.h"
 
 #include "Composition/ErrorReporter.h"
+#include "Composition/UserSettings.h"
+#include "Themes/IconProvider.h"
 #include "ViewModels/FolderTabs.h"
 
 namespace winrt::Skerry::implementation
@@ -11,8 +13,8 @@ namespace winrt::Skerry::implementation
 struct SearchView : SearchViewT<SearchView>
 {
     // leave moves the focus to the entries of the folder, showResult to the first one that was found.
-    SearchView(com_ptr<skerry::FolderTabs> tabs, skerry::ErrorReporter& errors, std::function<void()> leave,
-               std::function<void()> showResult);
+    SearchView(com_ptr<skerry::FolderTabs> tabs, skerry::UserSettings& settings, skerry::IconProvider& icons,
+               skerry::ErrorReporter& errors, std::function<void()> leave, std::function<void()> showResult);
     ~SearchView();
 
     void InitializeComponent();
@@ -21,6 +23,8 @@ struct SearchView : SearchViewT<SearchView>
 
 private:
     void UpdateWidth(bool isAnimated);
+    void UpdateButton();
+    void Search();
 
     template <typename Function> auto Guarded(Function function)
     {
@@ -28,6 +32,8 @@ private:
     }
 
     com_ptr<skerry::FolderTabs> m_tabs;
+    skerry::UserSettings& m_settings;
+    skerry::IconProvider& m_icons;
     skerry::ErrorReporter& m_errors;
     std::function<void()> m_leave;
     std::function<void()> m_showResult;

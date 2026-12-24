@@ -151,7 +151,7 @@ void FolderItemsView::ConnectItems()
         if (entry)
         {
             const auto item = entry.as<FrameworkElement>().Tag().as<Skerry::FileItemViewModel>();
-            const std::wstring path = self->m_folder->Folder().PathOf(std::wstring_view{item.Name()});
+            const std::wstring path = self->m_folder->PathOf(item);
             self->m_commands.ForTarget(CommandId::OpenInNewTab, {{path}, item.IsFolder()}).Run();
         }
     });
@@ -336,8 +336,8 @@ std::optional<skerry::DropOffer> FolderItemsView::OfferDrop(DragEventArgs const&
         const auto element = m_repeater.TryGetElement(*index).try_as<FrameworkElement>();
         if (item.IsFolder() && element)
         {
-            const std::wstring name{item.Name()};
-            return skerry::OfferFolder(args, files, m_folder->Folder().PathOf(name), name, element, m_files);
+            return skerry::OfferFolder(args, files, m_folder->PathOf(item), std::wstring{item.Name()},
+                                       element, m_files);
         }
     }
     return skerry::OfferFolder(args, files, m_folder->Folder().Text(), m_folder->Folder().Name(), ItemsList(),
@@ -480,7 +480,7 @@ std::optional<skerry::PreviewedFile> FolderItemsView::FileAt(int32_t index) cons
     }
     const auto item = m_shownItems.GetAt(static_cast<uint32_t>(index)).as<Skerry::FileItemViewModel>();
     const skerry::FileItem& file = get_self<implementation::FileItemViewModel>(item)->Item();
-    return skerry::PreviewedFile{m_folder->Folder().PathOf(file.name), file};
+    return skerry::PreviewedFile{m_folder->PathOf(file), file};
 }
 
 void FolderItemsView::ShowPreview(Skerry::FileItemViewModel const& item)

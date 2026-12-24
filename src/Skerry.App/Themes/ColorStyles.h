@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -55,8 +54,8 @@ struct ColorStyle
 // What the user starts with, the colors of the standard style.
 [[nodiscard]] CustomColors StandardCustomColors(bool isDark) noexcept;
 
-// Everything that text can lie on, including the brightest points of the two lights.
-[[nodiscard]] std::array<ColorValue, 6> TextBackgrounds(const ColorPalette& palette) noexcept;
+// What is visible where top covers bottom. The alpha of bottom does not matter.
+[[nodiscard]] ColorValue Blend(ColorValue top, ColorValue bottom) noexcept;
 // From 1 to 21, as defined by WCAG 2. Text should reach 4.5.
 [[nodiscard]] double Contrast(ColorValue first, ColorValue second) noexcept;
 constexpr double TextContrast = 4.5;

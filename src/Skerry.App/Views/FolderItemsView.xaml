@@ -11,7 +11,7 @@
                 CanDrag="True"
                 DragStarting="StartDragging"
                 Style="{StaticResource TileStyle}">
-                <Grid Padding="{StaticResource TilePadding}" ToolTipService.ToolTip="{x:Bind Name}">
+                <Grid Padding="{StaticResource TilePadding}" ToolTipService.ToolTip="{x:Bind RelativePath}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -65,7 +65,7 @@
                 <Grid
                     Padding="{StaticResource RowPadding}"
                     ColumnSpacing="{StaticResource RowColumnSpacing}"
-                    ToolTipService.ToolTip="{x:Bind Name}">
+                    ToolTipService.ToolTip="{x:Bind RelativePath}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="{StaticResource RowIconWidth}" />
                         <ColumnDefinition Width="*" />
@@ -87,8 +87,9 @@
                         FontFamily="{StaticResource AppFont}"
                         FontSize="{StaticResource BodyFontSize}"
                         Foreground="{ThemeResource TextPrimary}"
-                        Text="{x:Bind Name}"
-                        TextTrimming="CharacterEllipsis" />
+                        TextTrimming="CharacterEllipsis">
+                        <Run Text="{x:Bind Name}" /><Run Foreground="{ThemeResource TextSecondary}" Text="{x:Bind LocationSuffix}" />
+                    </TextBlock>
                 </Grid>
             </ItemContainer>
         </DataTemplate>
@@ -103,7 +104,7 @@
                 <Grid
                     Padding="{StaticResource RowPadding}"
                     ColumnSpacing="{StaticResource RowColumnSpacing}"
-                    ToolTipService.ToolTip="{x:Bind Name}">
+                    ToolTipService.ToolTip="{x:Bind RelativePath}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="{StaticResource RowIconWidth}" />
                         <ColumnDefinition Width="*" />
@@ -128,8 +129,9 @@
                         FontFamily="{StaticResource AppFont}"
                         FontSize="{StaticResource BodyFontSize}"
                         Foreground="{ThemeResource TextPrimary}"
-                        Text="{x:Bind Name}"
-                        TextTrimming="CharacterEllipsis" />
+                        TextTrimming="CharacterEllipsis">
+                        <Run Text="{x:Bind Name}" /><Run Foreground="{ThemeResource TextSecondary}" Text="{x:Bind LocationSuffix}" />
+                    </TextBlock>
                     <TextBlock
                         Grid.Column="2"
                         VerticalAlignment="Center"
@@ -195,16 +197,7 @@
             SelectionMode="Extended" />
 
         <Canvas x:Name="Overlay" Grid.Row="1" IsHitTestVisible="False">
-            <Grid x:Name="SelectionFrame" Visibility="Collapsed">
-                <Border
-                    Background="{ThemeResource Accent}"
-                    CornerRadius="{StaticResource SelectionRectangleRadius}"
-                    Opacity="{StaticResource SelectionRectangleOpacity}" />
-                <Border
-                    BorderBrush="{ThemeResource Accent}"
-                    BorderThickness="{StaticResource SelectionRectangleBorder}"
-                    CornerRadius="{StaticResource SelectionRectangleRadius}" />
-            </Grid>
+            <ContentControl x:Name="SelectionFrame" Style="{StaticResource SelectionFrameStyle}" />
             <Border
                 x:Name="DropFrame"
                 BorderBrush="{ThemeResource Accent}"

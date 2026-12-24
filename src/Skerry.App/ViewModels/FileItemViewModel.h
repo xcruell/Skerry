@@ -17,6 +17,8 @@ struct FileItemViewModel : FileItemViewModelT<FileItemViewModel>
 
     hstring Name() const;
     bool IsFolder() const noexcept;
+    hstring RelativePath() const;
+    hstring LocationSuffix() const;
     hstring Details() const;
     hstring Modified() const;
     hstring Type() const;

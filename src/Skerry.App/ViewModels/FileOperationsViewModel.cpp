@@ -86,7 +86,11 @@ std::wstring FileOperationsViewModel::DescribeSelection() const
 
 bool FileOperationsViewModel::CanRename() const
 {
-    return HasSelection();
+    // Names for several entries depend on all others in the same folder. Those of subfolders are not known.
+    return HasSelection() &&
+           (m_selection.size() == 1 || std::ranges::all_of(m_selection, [](const Item& item) {
+                return winrt::get_self<ItemImplementation>(item)->Item().location.empty();
+            }));
 }
 
 bool FileOperationsViewModel::CanCreate() const
@@ -110,7 +114,7 @@ std::vector<std::wstring> FileOperationsViewModel::SelectedPaths() const
     std::vector<std::wstring> paths;
     for (const Item& item : m_selection)
     {
-        paths.push_back(m_selectionFolder->PathOf(winrt::get_self<ItemImplementation>(item)->Item().name));
+        paths.push_back(m_folder->PathOf(item));
     }
     return paths;
 }
@@ -163,22 +167,16 @@ void FileOperationsViewModel::ShowClipboard(const Result<ClipboardFiles>& files)
 
 void FileOperationsViewModel::MarkCutItems()
 {
-    std::set<std::wstring, std::less<>> names;
+    std::set<std::wstring, PathLess> cut;
     if (m_clipboardFiles.isCut)
     {
-        for (const std::wstring& path : m_clipboardFiles.paths)
-        {
-            const std::wstring name = NameIn(path);
-            if (IsSamePath(m_folder->Folder().PathOf(name), path))
-            {
-                names.insert(name);
-            }
-        }
+        cut.insert(m_clipboardFiles.paths.begin(), m_clipboardFiles.paths.end());
     }
     for (const auto& item : m_folder->Items())
     {
-        const auto implementation = winrt::get_self<ItemImplementation>(item.as<Item>());
-        implementation->IsCut(names.contains(implementation->Item().name));
+        const auto entry = item.as<Item>();
+        winrt::get_self<ItemImplementation>(entry)->IsCut(!cut.empty() &&
+                                                          cut.contains(m_folder->PathOf(entry)));
     }
 }
 
@@ -207,7 +205,7 @@ void FileOperationsViewModel::Transfer(std::vector<std::wstring> paths, std::wst
 {
     if (isMove)
     {
-        auto completed = Complete({CurrentTexts().cannotMove, folder, false, std::move(finished)});
+        auto completed = Complete({CurrentTexts().cannotMove, folder, false, std::move(finished), paths});
         m_operations.Move(std::move(paths), std::move(folder), std::move(completed));
         return;
     }
@@ -282,10 +280,10 @@ void FileOperationsViewModel::Preview()
 void FileOperationsViewModel::Rename(Item const& item, std::wstring newName)
 {
     // The question for the name takes a while, but it closes when the folder changes.
-    const std::wstring& name = winrt::get_self<ItemImplementation>(item)->Item().name;
-    if (newName != name)
+    const FileItem& file = winrt::get_self<ItemImplementation>(item)->Item();
+    if (newName != file.name)
     {
-        Rename(m_folder->Folder(), {{m_folder->Folder().PathOf(name), std::move(newName)}});
+        Rename(m_folder->FolderOf(file), {{m_folder->PathOf(file), std::move(newName)}});
     }
 }
 
@@ -300,8 +298,10 @@ void FileOperationsViewModel::Rename(const FolderPath& folder, std::vector<Renam
             m_renamed(renamings[index].path, outcome.created[index]);
         }
     };
-    m_operations.Rename(std::move(renamings),
-                        Complete({CurrentTexts().cannotRename, folder.Text(), false, follow}));
+    std::vector<std::wstring> oldPaths;
+    std::ranges::transform(renamings, std::back_inserter(oldPaths), &Renaming::path);
+    m_operations.Rename(std::move(renamings), Complete({CurrentTexts().cannotRename, folder.Text(), false,
+                                                        follow, std::move(oldPaths)}));
 }
 
 void FileOperationsViewModel::CreateFolder()
@@ -314,13 +314,16 @@ void FileOperationsViewModel::CreateFolder()
 void FileOperationsViewModel::Recycle()
 {
     const auto paths = SelectedPaths();
-    m_operations.Recycle(
-        paths, Complete({CurrentTexts().cannotDelete, {}, false, [this, paths](const auto& outcome) {
-                             if (outcome.needsPermanentDeletion)
-                             {
-                                 AskForPermanentDeletion(paths);
-                             }
-                         }}));
+    m_operations.Recycle(paths, Complete({CurrentTexts().cannotDelete,
+                                          {},
+                                          false,
+                                          [this, paths](const auto& outcome) {
+                                              if (outcome.needsPermanentDeletion)
+                                              {
+                                                  AskForPermanentDeletion(paths);
+                                              }
+                                          },
+                                          paths}));
 }
 
 void FileOperationsViewModel::DeletePermanently()
@@ -334,7 +337,8 @@ void FileOperationsViewModel::AskForPermanentDeletion(std::vector<std::wstring> 
     m_permanentDeletionRequested(std::move(description), [weakSelf = get_weak(), paths = std::move(paths)] {
         if (const auto self = weakSelf.get())
         {
-            self->m_operations.DeletePermanently(paths, self->Complete({CurrentTexts().cannotDelete, {}}));
+            self->m_operations.DeletePermanently(
+                paths, self->Complete({CurrentTexts().cannotDelete, {}, false, {}, paths}));
         }
     });
 }
@@ -388,6 +392,7 @@ void FileOperationsViewModel::Finish(const Plan& plan, const FileOperationOutcom
         std::ranges::transform(outcome.created, std::back_inserter(selection.names), NameIn);
         selection.isRenameWanted = plan.renamesAfterwards;
     }
+    m_folder->RemoveFound(plan.oldPaths);
     m_folder->Reload(std::move(selection));
     m_folder->ShowNotice(outcome.error ? std::format(L"{} {}", plan.failure(NameIn(outcome.error->path)),
                                                      outcome.error->Message())
