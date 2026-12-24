@@ -49,7 +49,13 @@ private:
     void UpdateCorners();
     void UpdateShape();
     void ClipCorners();
+    [[nodiscard]] bool HasRegions() const;
+    [[nodiscard]] int BorderThickness() const;
+    [[nodiscard]] winrt::Windows::Graphics::RectInt32 ButtonBounds(
+        winrt::Microsoft::UI::Xaml::FrameworkElement const& button) const;
     void UpdateRegions();
+    // Everything in the title bar that is not a control moves the window.
+    void UpdateControlRegions();
     void ToggleMaximized();
     void SetMaximizeButtonState(const wchar_t* state);
     [[nodiscard]] winrt::Windows::Graphics::RectInt32 PixelBounds(
@@ -68,6 +74,7 @@ private:
     bool m_isMovingOrSizing{false};
     bool m_isHidden{false};
     int m_drawnFrames{};
+    std::vector<winrt::Windows::Graphics::RectInt32> m_usableRegions;
     // Belongs to InputNonClientPointerSource. Only used together with m_shadow.
     HWND m_edgeInput{};
     // Only where Windows does not round the corners itself.
@@ -84,6 +91,7 @@ private:
     winrt::Microsoft::UI::Xaml::Controls::Primitives::ButtonBase::Click_revoker m_closeClick;
     winrt::Microsoft::UI::Xaml::FrameworkElement::Loaded_revoker m_titleBarLoaded;
     winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker m_titleBarSizeChanged;
+    winrt::Microsoft::UI::Xaml::FrameworkElement::LayoutUpdated_revoker m_layoutUpdated;
     winrt::Microsoft::UI::Xaml::XamlRoot::Changed_revoker m_xamlRootChanged;
     winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker m_rendering;
 

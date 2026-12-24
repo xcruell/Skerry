@@ -21,6 +21,8 @@ using JsonObject = wil::com_ptr<ABI::Windows::Data::Json::IJsonObject>;
 [[nodiscard]] std::wstring ReadText(ABI::Windows::Data::Json::IJsonObject* object, const wchar_t* name);
 [[nodiscard]] std::optional<double> ReadNumber(ABI::Windows::Data::Json::IJsonObject* object,
                                                const wchar_t* name);
+[[nodiscard]] std::optional<bool> ReadFlag(ABI::Windows::Data::Json::IJsonObject* object,
+                                           const wchar_t* name);
 [[nodiscard]] std::vector<std::wstring> ReadTexts(ABI::Windows::Data::Json::IJsonObject* object,
                                                   const wchar_t* name);
 // Null if it is missing.

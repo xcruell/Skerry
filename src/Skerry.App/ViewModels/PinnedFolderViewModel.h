@@ -16,6 +16,7 @@ struct PinnedFolderViewModel : PinnedFolderViewModelT<PinnedFolderViewModel>
     hstring Name() const;
     hstring Path() const;
     Microsoft::UI::Xaml::Media::ImageSource Icon() const;
+    void Icon(Microsoft::UI::Xaml::Media::ImageSource const& icon);
     bool IsCurrent() const noexcept;
     void IsCurrent(bool value);
 

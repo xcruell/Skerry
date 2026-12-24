@@ -41,6 +41,11 @@ std::filesystem::path UpdateDirectory()
     return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"updates";
 }
 
+std::filesystem::path IconDirectory()
+{
+    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"icons";
+}
+
 std::filesystem::path SettingsFile()
 {
     return KnownFolder(FOLDERID_RoamingAppData) / L"Skerry" / L"settings.json";
@@ -59,6 +64,16 @@ std::filesystem::path ProgramDirectory()
 std::filesystem::path NetworkLocationsDirectory()
 {
     return KnownFolder(FOLDERID_NetHood);
+}
+
+std::filesystem::path RecentDirectory()
+{
+    return KnownFolder(FOLDERID_Recent);
+}
+
+std::vector<std::filesystem::path> DesktopDirectories()
+{
+    return {KnownFolder(FOLDERID_Desktop), KnownFolder(FOLDERID_PublicDesktop)};
 }
 
 std::optional<SpecialFolder> IdentifySpecialFolder(std::wstring_view path)

@@ -8,24 +8,32 @@ namespace skerry
 
 using namespace winrt::Microsoft::UI::Xaml;
 
-bool DetailsColumns::FitInto(double listWidth)
+bool DetailsColumns::FitInto(double listWidth, double scale)
 {
-    const bool hasModified = listWidth >= ThemeResource<double>(L"ModifiedColumnMinListWidth");
-    const bool hasType = listWidth >= ThemeResource<double>(L"TypeColumnMinListWidth");
-    const bool hasChanged = hasModified != m_hasModified || hasType != m_hasType;
-    m_hasModified = hasModified;
-    m_hasType = hasType;
+    const auto width = [scale](const wchar_t* name) { return scale * ThemeResource<GridLength>(name).Value; };
+    const auto isWideEnough = [&](const wchar_t* minimum) {
+        return listWidth >= scale * ThemeResource<double>(minimum);
+    };
+    const Widths widths{.icon = width(L"RowIconWidth"),
+                        .modified =
+                            isWideEnough(L"ModifiedColumnMinListWidth") ? width(L"ModifiedColumnWidth") : 0,
+                        .type = isWideEnough(L"TypeColumnMinListWidth") ? width(L"TypeColumnWidth") : 0,
+                        .size = width(L"SizeColumnWidth")};
+    const bool hasChanged = widths != m_widths;
+    m_widths = widths;
     return hasChanged;
 }
 
 void DetailsColumns::ApplyTo(Controls::Grid const& row) const
 {
-    const auto set = [&](uint32_t column, bool isVisible, const wchar_t* width) {
-        row.ColumnDefinitions().GetAt(column).Width(isVisible ? ThemeResource<GridLength>(width)
-                                                              : GridLengthHelper::FromPixels(0));
+    const auto columns = row.ColumnDefinitions();
+    const auto set = [&](uint32_t column, double width) {
+        columns.GetAt(column).Width(GridLengthHelper::FromPixels(width));
     };
-    set(2, m_hasModified, L"ModifiedColumnWidth");
-    set(3, m_hasType, L"TypeColumnWidth");
+    set(0, m_widths.icon);
+    set(2, m_widths.modified);
+    set(3, m_widths.type);
+    set(4, m_widths.size);
 }
 
 } // namespace skerry

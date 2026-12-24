@@ -23,14 +23,16 @@ constexpr int32_t None = -1;
 class TileDrag
 {
 public:
-    TileDrag(std::function<void(int32_t, int32_t)> move, std::function<void()> finished)
-        : m_move{std::move(move)}, m_finished{std::move(finished)}
+    TileDrag(std::function<void(int32_t, int32_t)> move, std::function<void()> finished,
+             std::function<bool(UIElement const&)> isBlocked)
+        : m_move{std::move(move)}, m_finished{std::move(finished)}, m_isBlocked{std::move(isBlocked)}
     {
     }
 
-    void Press(ItemsRepeater const& tiles, Point position)
+    void Press(ItemsRepeater const& tiles, Point position, IInspectable const& source)
     {
-        m_index = FindIndexAt(tiles, position);
+        m_source = source.try_as<DependencyObject>();
+        m_index = NeedsMouseItself(tiles) ? None : FindIndexAt(tiles, position);
         m_start = position;
         m_isDragging = false;
     }
@@ -49,8 +51,15 @@ public:
             {
                 return false;
             }
+            const auto tile = tiles.TryGetElement(m_index);
+            if (!tile)
+            {
+                // The list has changed since the mouse button was pressed.
+                m_index = None;
+                return false;
+            }
             // Takes the mouse away from the button, which then no longer counts it as a click.
-            tiles.TryGetElement(m_index).ReleasePointerCaptures();
+            ForEachAncestor(tiles, [](UIElement const& element) { element.ReleasePointerCaptures(); });
             tiles.CapturePointer(pointer);
             m_isDragging = true;
             Highlight(tiles, true);
@@ -81,18 +90,48 @@ public:
 
     void MoveByKey(ItemsRepeater const& tiles, UIElement const& tile, int32_t distance)
     {
-        m_index = tiles.GetElementIndex(tile);
+        m_index = IsBlocked(tile) ? None : tiles.GetElementIndex(tile);
         const int32_t target = m_index + distance;
         if (m_index != None && target >= 0 && target < tiles.ItemsSourceView().Count())
         {
             MoveTo(tiles, target);
-            tiles.TryGetElement(target).Focus(FocusState::Keyboard);
+            // It may lie outside of the visible area, where elements do not exist yet.
+            tiles.GetOrCreateElement(target).Focus(FocusState::Keyboard);
             m_finished();
         }
         m_index = None;
     }
 
 private:
+    // Everything between the pressed element and the repeater.
+    template <typename Action> void ForEachAncestor(ItemsRepeater const& tiles, Action action) const
+    {
+        for (auto current = m_source.get(); current && current != tiles;
+             current = Media::VisualTreeHelper::GetParent(current))
+        {
+            if (const auto element = current.try_as<UIElement>())
+            {
+                action(element);
+            }
+        }
+    }
+
+    [[nodiscard]] bool IsBlocked(UIElement const& element) const
+    {
+        return m_isBlocked && m_isBlocked(element);
+    }
+
+    // Text can be selected with the mouse, and scroll bars can be dragged.
+    [[nodiscard]] bool NeedsMouseItself(ItemsRepeater const& tiles) const
+    {
+        bool needsMouse = false;
+        ForEachAncestor(tiles, [&](UIElement const& element) {
+            needsMouse = needsMouse || element.try_as<TextBox>() || element.try_as<Primitives::ScrollBar>() ||
+                         IsBlocked(element);
+        });
+        return needsMouse;
+    }
+
     void MoveTo(ItemsRepeater const& tiles, int32_t target)
     {
         // The repeater reuses the element for another tile.
@@ -112,7 +151,9 @@ private:
 
     std::function<void(int32_t, int32_t)> m_move;
     std::function<void()> m_finished;
-    // The tile under the pressed mouse button.
+    std::function<bool(UIElement const&)> m_isBlocked;
+    // The element under the pressed mouse button, and its tile.
+    winrt::weak_ref<DependencyObject> m_source;
     int32_t m_index{None};
     Point m_start{};
     bool m_isDragging{};
@@ -121,9 +162,10 @@ private:
 } // namespace
 
 void EnableTileReordering(ItemsRepeater const& tiles, ErrorReporter& errors,
-                          std::function<void(int32_t, int32_t)> move, std::function<void()> finished)
+                          std::function<void(int32_t, int32_t)> move, std::function<void()> finished,
+                          std::function<bool(UIElement const&)> isBlocked)
 {
-    const auto drag = std::make_shared<TileDrag>(std::move(move), std::move(finished));
+    const auto drag = std::make_shared<TileDrag>(std::move(move), std::move(finished), std::move(isBlocked));
     const auto onPointer = [&errors, drag](auto action) {
         return winrt::box_value(Input::PointerEventHandler{
             [&errors, drag, action](IInspectable const& sender, Input::PointerRoutedEventArgs const& args) {
@@ -137,7 +179,7 @@ void EnableTileReordering(ItemsRepeater const& tiles, ErrorReporter& errors,
                          const auto point = args.GetCurrentPoint(view);
                          if (point.Properties().IsLeftButtonPressed())
                          {
-                             state.Press(view, point.Position());
+                             state.Press(view, point.Position(), args.OriginalSource());
                          }
                      }),
                      HandledToo);
@@ -174,7 +216,10 @@ void EnableTileReordering(ItemsRepeater const& tiles, ErrorReporter& errors,
                 return;
             }
             const auto view = sender.as<ItemsRepeater>();
-            if (const auto tile = FindElementOf(view, args.OriginalSource()))
+            // In a text field, these keys select words.
+            if (const auto tile = args.OriginalSource().try_as<TextBox>()
+                                      ? nullptr
+                                      : FindElementOf(view, args.OriginalSource()))
             {
                 args.Handled(true);
                 drag->MoveByKey(view, tile, isBackward ? -1 : 1);

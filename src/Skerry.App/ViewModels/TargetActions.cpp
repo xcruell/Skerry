@@ -12,9 +12,10 @@ using winrt::Windows::ApplicationModel::DataTransfer::Clipboard;
 using winrt::Windows::ApplicationModel::DataTransfer::DataPackage;
 
 TargetActions::TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
-                             FolderTabs& tabs, FileLauncher& launcher, ShellContextMenu& classicMenu)
-    : m_folder{std::move(folder)}, m_sidebar{std::move(sidebar)}, m_tabs{tabs}, m_launcher{launcher},
-      m_classicMenu{classicMenu}
+                             FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
+                             FileLauncher& launcher, ShellContextMenu& classicMenu)
+    : m_folder{std::move(folder)}, m_sidebar{std::move(sidebar)}, m_tabs{tabs}, m_looks{looks},
+      m_hub{std::move(hub)}, m_launcher{launcher}, m_classicMenu{classicMenu}
 {
 }
 
@@ -41,6 +42,17 @@ bool TargetActions::CanPin(const ActionTarget& target) const
 bool TargetActions::CanUnpin(const ActionTarget& target) const
 {
     return target.isFolder && m_sidebar->IsPinned(target.paths.front());
+}
+
+bool TargetActions::CanAddToHub(const ActionTarget& target) const
+{
+    return !std::ranges::all_of(target.paths,
+                                [&](const std::wstring& path) { return m_hub->Contains(path); });
+}
+
+bool TargetActions::CanChangeLook(const ActionTarget& target) const
+{
+    return target.isFolder;
 }
 
 bool TargetActions::CanShowClassicMenu(const ActionTarget& target) const
@@ -70,6 +82,11 @@ void TargetActions::OpenInNewTab(const ActionTarget& target) const
     m_tabs.OpenInBackground(target.paths.front());
 }
 
+void TargetActions::OpenBeside(const ActionTarget& target) const
+{
+    m_tabs.OpenBeside(target.paths.front());
+}
+
 void TargetActions::OpenWith(const ActionTarget& target) const
 {
     const std::wstring& path = target.paths.front();
@@ -84,6 +101,16 @@ void TargetActions::Pin(const ActionTarget& target) const
 void TargetActions::Unpin(const ActionTarget& target) const
 {
     m_sidebar->UnpinFolder(target.paths.front());
+}
+
+void TargetActions::AddToHub(const ActionTarget& target) const
+{
+    m_hub->AddPaths(target.paths);
+}
+
+void TargetActions::ChangeLook(const ActionTarget& target) const
+{
+    m_looks.Ask(target.paths.front());
 }
 
 void TargetActions::CopyPath(const ActionTarget& target) const

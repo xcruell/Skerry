@@ -1,5 +1,6 @@
 #include "SettingsStore.h"
 
+#include <algorithm>
 #include <format>
 
 #include <Windows.h>
@@ -12,6 +13,7 @@
 #include <wil/safecast.h>
 #include <wil/winrt.h>
 
+#include "Domain/HubGrid.h"
 #include "Platform/Json.h"
 #include "Platform/Utf8.h"
 
@@ -30,20 +32,69 @@ constexpr const wchar_t* LanguageName = L"language";
 constexpr const wchar_t* ColorStyleName = L"colorStyle";
 constexpr const wchar_t* AppearanceName = L"appearance";
 constexpr const wchar_t* ViewModeName = L"viewMode";
-constexpr const wchar_t* TileSizeName = L"tileSize";
-constexpr const wchar_t* ScrollSpeedName = L"scrollSpeed";
 constexpr const wchar_t* HiddenMenuEntriesName = L"hiddenMenuEntries";
+constexpr const wchar_t* HiddenPartsName = L"hiddenParts";
 constexpr const wchar_t* PinnedFoldersName = L"pinnedFolders";
 constexpr const wchar_t* FolderNameName = L"name";
-constexpr const wchar_t* FolderPathName = L"path";
+constexpr const wchar_t* PathName = L"path";
+constexpr const wchar_t* SortKeyName = L"sortBy";
+constexpr const wchar_t* DescendingName = L"descending";
+constexpr const wchar_t* FolderArrangementsName = L"folderViews";
+constexpr const wchar_t* FolderLooksName = L"folderLooks";
+constexpr const wchar_t* ColorName = L"color";
+constexpr const wchar_t* SymbolName = L"symbol";
+constexpr const wchar_t* ImageName = L"image";
+constexpr const wchar_t* OpenTabsName = L"openTabs";
+constexpr const wchar_t* OpenFoldersName = L"folders";
+constexpr const wchar_t* ActiveTabName = L"active";
+constexpr const wchar_t* BesideTabName = L"beside";
+constexpr const wchar_t* ActiveOnRightName = L"activeOnRight";
+constexpr const wchar_t* HubName = L"hub";
+constexpr const wchar_t* OutsideDropName = L"outsideDrop";
+constexpr const wchar_t* KindName = L"kind";
+constexpr const wchar_t* ColumnsName = L"columns";
+constexpr const wchar_t* RowsName = L"rows";
+constexpr const wchar_t* ColumnName = L"column";
+constexpr const wchar_t* RowName = L"row";
+constexpr const wchar_t* HubPlacementName = L"hubPlacement";
+constexpr const wchar_t* TargetName = L"target";
+constexpr const wchar_t* IconName = L"icon";
 constexpr const wchar_t* QuickAccessLayoutName = L"quickAccessLayout";
 constexpr const wchar_t* CollapsedSectionsName = L"collapsedSections";
+constexpr const wchar_t* ExpandedSectionsName = L"expandedSections";
 constexpr const wchar_t* CustomDarkColorsName = L"customDarkColors";
 constexpr const wchar_t* CustomLightColorsName = L"customLightColors";
+constexpr const wchar_t* SecondColorName = L"second";
+constexpr const wchar_t* BackgroundImageName = L"backgroundImage";
+constexpr const wchar_t* BackgroundAreaName = L"backgroundArea";
 
+constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
+    {&Settings::usesRandomColorStyle, L"randomColorStyle"},
+    {&Settings::remembersArrangements, L"rememberFolderViews"},
+    {&Settings::restoresTabs, L"restoreTabs"},
+    {&Settings::startsWithHub, L"startWithHub"},
+    {&Settings::loadsWebsiteIcons, L"loadWebsiteIcons"},
+    {&Settings::suggestsWebsiteNames, L"suggestWebsiteNames"},
+};
+constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNames[]{
+    {&Settings::tileSize, L"tileSize"},
+    {&Settings::rowScale, L"rowScale"},
+    {&Settings::rowSpacing, L"rowSpacing"},
+    {&Settings::sidebarScale, L"sidebarScale"},
+    {&Settings::sidebarTextScale, L"sidebarTextScale"},
+    {&Settings::sidebarPadding, L"sidebarPadding"},
+    {&Settings::sidebarSpacing, L"sidebarSpacing"},
+    {&Settings::sidebarWidth, L"sidebarWidth"},
+    {&Settings::computerSectionHeight, L"thisPcHeight"},
+    {&Settings::driveSectionHeight, L"drivesHeight"},
+    {&Settings::hubScale, L"hubScale"},
+    {&Settings::scrollSpeed, L"scrollSpeed"},
+    {&Settings::splitShare, L"splitShare"},
+    {&Settings::backgroundOpacity, L"backgroundOpacity"},
+};
 constexpr std::pair<uint32_t CustomColors::*, const wchar_t*> CustomColorNames[]{
     {&CustomColors::primary, L"primary"},
-    {&CustomColors::secondary, L"secondary"},
+    {&CustomColors::background, L"secondary"},
     {&CustomColors::text, L"text"},
     {&CustomColors::subtext, L"subtext"},
 };
@@ -53,6 +104,11 @@ constexpr std::pair<QuickAccessLayout, const wchar_t*> QuickAccessLayoutNames[]{
     {QuickAccessLayout::Icons, L"icons"},
 };
 
+constexpr std::pair<OutsideDrop, const wchar_t*> OutsideDropNames[]{
+    {OutsideDrop::Copy, L"copy"},
+    {OutsideDrop::Move, L"move"},
+    {OutsideDrop::Ask, L"ask"},
+};
 constexpr std::pair<Appearance, const wchar_t*> AppearanceNames[]{
     {Appearance::System, L"system"},
     {Appearance::Light, L"light"},
@@ -62,6 +118,26 @@ constexpr std::pair<ViewMode, const wchar_t*> ViewModeNames[]{
     {ViewMode::Tiles, L"tiles"},
     {ViewMode::List, L"list"},
     {ViewMode::Details, L"details"},
+};
+
+constexpr std::pair<SortKey, const wchar_t*> SortKeyNames[]{
+    {SortKey::Name, L"name"},
+    {SortKey::Modified, L"modified"},
+    {SortKey::Type, L"type"},
+    {SortKey::Size, L"size"},
+};
+constexpr std::pair<HubItemKind, const wchar_t*> HubItemKindNames[]{
+    {HubItemKind::File, L"file"},       {HubItemKind::Folder, L"folder"}, {HubItemKind::Website, L"website"},
+    {HubItemKind::Heading, L"heading"}, {HubItemKind::Note, L"note"},     {HubItemKind::Clock, L"clock"},
+    {HubItemKind::Drives, L"drives"},   {HubItemKind::Recent, L"recent"},
+};
+constexpr std::pair<HubPlacement, const wchar_t*> HubPlacementNames[]{
+    {HubPlacement::InOrder, L"inOrder"},
+    {HubPlacement::Free, L"free"},
+};
+constexpr std::pair<ImageArea, const wchar_t*> ImageAreaNames[]{
+    {ImageArea::Window, L"window"},
+    {ImageArea::Content, L"content"},
 };
 
 // The whole content of the file. Null if the file does not exist.
@@ -138,6 +214,15 @@ void WriteNumber(IJsonObject* object, const wchar_t* name, double number)
     Write(object, name, value.get());
 }
 
+void WriteFlag(IJsonObject* object, const wchar_t* name, bool flag)
+{
+    const auto values =
+        wil::GetActivationFactory<IJsonValueStatics>(RuntimeClass_Windows_Data_Json_JsonValue);
+    wil::com_ptr<IJsonValue> value;
+    THROW_IF_FAILED(values->CreateBooleanValue(flag, &value));
+    Write(object, name, value.get());
+}
+
 void WriteTexts(IJsonObject* object, const wchar_t* name, const std::vector<std::wstring>& texts)
 {
     const auto array = wil::ActivateInstance<IJsonArray>(RuntimeClass_Windows_Data_Json_JsonArray);
@@ -149,73 +234,43 @@ void WriteTexts(IJsonObject* object, const wchar_t* name, const std::vector<std:
     Write(object, name, array.query<IJsonValue>().get());
 }
 
-// Empty if the list was never saved. An empty list is a choice of the user.
-std::optional<std::vector<PinnedFolder>> ReadFolders(IJsonObject* object)
+bool HasEntry(IJsonObject* object, const wchar_t* name)
 {
     boolean exists = false;
     wil::com_ptr<IMap<HSTRING, IJsonValue*>> entries;
     THROW_IF_FAILED(object->QueryInterface(IID_PPV_ARGS(&entries)));
-    THROW_IF_FAILED(entries->HasKey(HStringReference{PinnedFoldersName}.Get(), &exists));
-    if (!exists)
+    THROW_IF_FAILED(entries->HasKey(HStringReference{name}.Get(), &exists));
+    return exists;
+}
+
+// Otherwise the old value would come back at the next start.
+void RemoveEntry(IJsonObject* object, const wchar_t* name)
+{
+    if (HasEntry(object, name))
+    {
+        wil::com_ptr<IMap<HSTRING, IJsonValue*>> entries;
+        THROW_IF_FAILED(object->QueryInterface(IID_PPV_ARGS(&entries)));
+        THROW_IF_FAILED(entries->Remove(HStringReference{name}.Get()));
+    }
+}
+
+// Empty if the list was never saved. An empty list is a choice of the user.
+std::optional<std::vector<PinnedFolder>> ReadFolders(IJsonObject* object)
+{
+    if (!HasEntry(object, PinnedFoldersName))
     {
         return std::nullopt;
     }
     std::vector<PinnedFolder> folders;
     for (const JsonObject& entry : ReadObjects(object, PinnedFoldersName))
     {
-        PinnedFolder folder{ReadText(entry.get(), FolderNameName), ReadText(entry.get(), FolderPathName)};
+        PinnedFolder folder{ReadText(entry.get(), FolderNameName), ReadText(entry.get(), PathName)};
         if (!folder.path.empty())
         {
             folders.push_back(std::move(folder));
         }
     }
     return folders;
-}
-
-void WriteFolders(IJsonObject* object, const std::vector<PinnedFolder>& folders)
-{
-    const auto array = wil::ActivateInstance<IJsonArray>(RuntimeClass_Windows_Data_Json_JsonArray);
-    const auto entries = array.query<IVector<IJsonValue*>>();
-    for (const PinnedFolder& folder : folders)
-    {
-        const JsonObject entry = CreateObject();
-        Write(entry.get(), FolderNameName, CreateText(folder.name.c_str()).get());
-        Write(entry.get(), FolderPathName, CreateText(folder.path.c_str()).get());
-        THROW_IF_FAILED(entries->Append(entry.query<IJsonValue>().get()));
-    }
-    Write(object, PinnedFoldersName, array.query<IJsonValue>().get());
-}
-
-// Empty if one of the colors is missing or not written like #3A9BF5.
-std::optional<CustomColors> ReadColors(IJsonObject* object, const wchar_t* name)
-{
-    const JsonObject entry = ReadChild(object, name);
-    if (!entry)
-    {
-        return std::nullopt;
-    }
-    CustomColors colors;
-    for (const auto& [color, colorName] : CustomColorNames)
-    {
-        const std::wstring text = ReadText(entry.get(), colorName);
-        if (text.size() != 7 || text.front() != L'#' ||
-            text.find_first_not_of(L"0123456789abcdefABCDEF", 1) != std::wstring::npos)
-        {
-            return std::nullopt;
-        }
-        colors.*color = std::stoul(text.substr(1), nullptr, 16);
-    }
-    return colors;
-}
-
-void WriteColors(IJsonObject* object, const wchar_t* name, const CustomColors& colors)
-{
-    const JsonObject entry = CreateObject();
-    for (const auto& [color, colorName] : CustomColorNames)
-    {
-        Write(entry.get(), colorName, CreateText(std::format(L"#{:06X}", colors.*color).c_str()).get());
-    }
-    Write(object, name, entry.query<IJsonValue>().get());
 }
 
 template <typename Value, size_t Count>
@@ -229,6 +284,252 @@ void WriteChoice(IJsonObject* object, const wchar_t* name,
             Write(object, name, CreateText(candidateName).get());
         }
     }
+}
+
+// write fills one object for every entry.
+template <typename Entries, typename WriteEntry>
+void WriteObjects(IJsonObject* object, const wchar_t* name, const Entries& entries, WriteEntry write)
+{
+    const auto array = wil::ActivateInstance<IJsonArray>(RuntimeClass_Windows_Data_Json_JsonArray);
+    const auto values = array.query<IVector<IJsonValue*>>();
+    for (const auto& entry : entries)
+    {
+        const JsonObject value = CreateObject();
+        write(value.get(), entry);
+        THROW_IF_FAILED(values->Append(value.query<IJsonValue>().get()));
+    }
+    Write(object, name, array.query<IJsonValue>().get());
+}
+
+void WriteText(IJsonObject* object, const wchar_t* name, const std::wstring& text)
+{
+    Write(object, name, CreateText(text.c_str()).get());
+}
+
+void WriteFolders(IJsonObject* object, const std::vector<PinnedFolder>& folders)
+{
+    WriteObjects(object, PinnedFoldersName, folders, [](IJsonObject* entry, const PinnedFolder& folder) {
+        WriteText(entry, FolderNameName, folder.name);
+        WriteText(entry, PathName, folder.path);
+    });
+}
+
+FolderArrangement ReadArrangement(IJsonObject* object)
+{
+    FolderArrangement arrangement;
+    ReadChoice(object, ViewModeName, ViewModeNames, arrangement.mode);
+    ReadChoice(object, SortKeyName, SortKeyNames, arrangement.order.key);
+    arrangement.order.isDescending = ReadFlag(object, DescendingName).value_or(false);
+    return arrangement;
+}
+
+// Empty if it is missing or not written like #3A9BF5.
+std::optional<uint32_t> ReadColor(IJsonObject* object, const wchar_t* name)
+{
+    const std::wstring text = ReadText(object, name);
+    if (text.size() != 7 || text.front() != L'#' ||
+        text.find_first_not_of(L"0123456789abcdefABCDEF", 1) != std::wstring::npos)
+    {
+        return std::nullopt;
+    }
+    return std::stoul(text.substr(1), nullptr, 16);
+}
+
+void WriteColor(IJsonObject* object, const wchar_t* name, uint32_t color)
+{
+    WriteText(object, name, std::format(L"#{:06X}", color));
+}
+
+// Empty if one of the colors is missing.
+std::optional<CustomColors> ReadColors(IJsonObject* object, const wchar_t* name)
+{
+    const JsonObject entry = ReadChild(object, name);
+    if (!entry)
+    {
+        return std::nullopt;
+    }
+    CustomColors colors;
+    for (const auto& [color, colorName] : CustomColorNames)
+    {
+        const auto value = ReadColor(entry.get(), colorName);
+        if (!value)
+        {
+            return std::nullopt;
+        }
+        colors.*color = *value;
+    }
+    colors.second = ReadColor(entry.get(), SecondColorName);
+    return colors;
+}
+
+void WriteColors(IJsonObject* object, const wchar_t* name, const CustomColors& colors)
+{
+    const JsonObject entry = CreateObject();
+    for (const auto& [color, colorName] : CustomColorNames)
+    {
+        WriteColor(entry.get(), colorName, colors.*color);
+    }
+    if (colors.second)
+    {
+        WriteColor(entry.get(), SecondColorName, *colors.second);
+    }
+    Write(object, name, entry.query<IJsonValue>().get());
+}
+
+void WriteArrangement(IJsonObject* object, const FolderArrangement& arrangement)
+{
+    WriteChoice(object, ViewModeName, ViewModeNames, arrangement.mode);
+    WriteChoice(object, SortKeyName, SortKeyNames, arrangement.order.key);
+    WriteFlag(object, DescendingName, arrangement.order.isDescending);
+}
+
+// The number of an entry in a list. Empty if it is missing or not one of count entries.
+std::optional<size_t> ReadIndex(IJsonObject* object, const wchar_t* name, size_t count)
+{
+    const auto number = ReadNumber(object, name);
+    return number && *number >= 0 && *number < static_cast<double>(count)
+               ? std::optional{static_cast<size_t>(*number)}
+               : std::nullopt;
+}
+
+OpenTabs ReadOpenTabs(IJsonObject* object)
+{
+    const JsonObject entry = ReadChild(object, OpenTabsName);
+    if (!entry)
+    {
+        return {};
+    }
+    OpenTabs tabs;
+    tabs.folders = ReadTexts(entry.get(), OpenFoldersName);
+    tabs.active = ReadIndex(entry.get(), ActiveTabName, tabs.folders.size()).value_or(0);
+    tabs.beside = ReadIndex(entry.get(), BesideTabName, tabs.folders.size());
+    tabs.isActiveOnRight = ReadFlag(entry.get(), ActiveOnRightName).value_or(false);
+    if (tabs.beside == tabs.active)
+    {
+        tabs.beside.reset();
+    }
+    return tabs;
+}
+
+void WriteOpenTabs(IJsonObject* object, const OpenTabs& tabs)
+{
+    const JsonObject entry = CreateObject();
+    WriteTexts(entry.get(), OpenFoldersName, tabs.folders);
+    WriteNumber(entry.get(), ActiveTabName, static_cast<double>(tabs.active));
+    if (tabs.beside)
+    {
+        WriteNumber(entry.get(), BesideTabName, static_cast<double>(*tabs.beside));
+        WriteFlag(entry.get(), ActiveOnRightName, tabs.isActiveOnRight);
+    }
+    Write(object, OpenTabsName, entry.query<IJsonValue>().get());
+}
+
+PathMap<FolderArrangement> ReadArrangements(IJsonObject* object)
+{
+    PathMap<FolderArrangement> arrangements;
+    for (const JsonObject& entry : ReadObjects(object, FolderArrangementsName))
+    {
+        if (std::wstring path = ReadText(entry.get(), PathName); !path.empty())
+        {
+            arrangements.emplace(std::move(path), ReadArrangement(entry.get()));
+        }
+    }
+    return arrangements;
+}
+
+PathMap<FolderLook> ReadLooks(IJsonObject* object)
+{
+    PathMap<FolderLook> looks;
+    for (const JsonObject& entry : ReadObjects(object, FolderLooksName))
+    {
+        FolderLook look{ReadColor(entry.get(), ColorName), ReadText(entry.get(), SymbolName),
+                        ReadText(entry.get(), ImageName)};
+        if (std::wstring path = ReadText(entry.get(), PathName); !path.empty() && look != FolderLook{})
+        {
+            looks.emplace(std::move(path), std::move(look));
+        }
+    }
+    return looks;
+}
+
+void WriteLooks(IJsonObject* object, const PathMap<FolderLook>& looks)
+{
+    WriteObjects(object, FolderLooksName, looks, [](IJsonObject* entry, const auto& folder) {
+        const auto& [path, look] = folder;
+        WriteText(entry, PathName, path);
+        if (look.color)
+        {
+            WriteColor(entry, ColorName, *look.color);
+        }
+        if (!look.symbol.empty())
+        {
+            WriteText(entry, SymbolName, look.symbol);
+        }
+        if (!look.image.empty())
+        {
+            WriteText(entry, ImageName, look.image);
+        }
+    });
+}
+
+// Empty if the hub was never opened. A hub without tiles is a choice of the user.
+std::optional<std::vector<HubItem>> ReadHub(IJsonObject* object)
+{
+    if (!HasEntry(object, HubName))
+    {
+        return std::nullopt;
+    }
+    std::vector<HubItem> items;
+    for (const JsonObject& entry : ReadObjects(object, HubName))
+    {
+        const std::wstring kind = ReadText(entry.get(), KindName);
+        // From a newer version of Skerry.
+        if (std::ranges::find(HubItemKindNames, kind, &std::pair<HubItemKind, const wchar_t*>::second) ==
+            std::end(HubItemKindNames))
+        {
+            continue;
+        }
+        HubItem item{.name = ReadText(entry.get(), FolderNameName),
+                     .target = ReadText(entry.get(), TargetName),
+                     .icon = ReadText(entry.get(), IconName)};
+        ReadChoice(entry.get(), KindName, HubItemKindNames, item.kind);
+        const auto number = [&](const wchar_t* name) { return ReadIndex(entry.get(), name, LastHubRow + 1); };
+        const auto columns = number(ColumnsName);
+        const auto rows = number(RowsName);
+        item.span = PermittedSpan(
+            item.kind, {static_cast<int>(columns.value_or(1)), static_cast<int>(rows.value_or(1))});
+        // Older versions of Skerry only knew three sizes.
+        const std::wstring size = ReadText(entry.get(), L"size");
+        if (!columns && !size.empty())
+        {
+            item.span = PermittedSpan(item.kind, {size == L"small" ? 1 : 2, size == L"large" ? 2 : 1});
+        }
+        const auto column = number(ColumnName);
+        const auto row = number(RowName);
+        if (column && row)
+        {
+            item.place = HubPlace{static_cast<int>(*column), static_cast<int>(*row)};
+        }
+        items.push_back(std::move(item));
+    }
+    return items;
+}
+
+void WriteHub(IJsonObject* object, const std::vector<HubItem>& items)
+{
+    WriteObjects(object, HubName, items, [](IJsonObject* entry, const HubItem& item) {
+        WriteChoice(entry, KindName, HubItemKindNames, item.kind);
+        WriteNumber(entry, ColumnsName, item.span.columns);
+        WriteNumber(entry, RowsName, item.span.rows);
+        if (item.place)
+        {
+            WriteNumber(entry, ColumnName, item.place->column);
+            WriteNumber(entry, RowName, item.place->row);
+        }
+        WriteText(entry, FolderNameName, item.name);
+        WriteText(entry, TargetName, item.target);
+        WriteText(entry, IconName, item.icon);
+    });
 }
 
 } // namespace
@@ -249,15 +550,31 @@ Result<Settings> SettingsStore::Load() const
         settings.language = ReadText(values, LanguageName);
         settings.colorStyle = ReadText(values, ColorStyleName);
         ReadChoice(values, AppearanceName, AppearanceNames, settings.appearance);
-        ReadChoice(values, ViewModeName, ViewModeNames, settings.viewMode);
-        settings.tileSize = ReadNumber(values, TileSizeName);
-        settings.scrollSpeed = ReadNumber(values, ScrollSpeedName);
+        settings.arrangement = ReadArrangement(values);
+        settings.folderArrangements = ReadArrangements(values);
+        settings.folderLooks = ReadLooks(values);
+        settings.openTabs = ReadOpenTabs(values);
+        ReadChoice(values, OutsideDropName, OutsideDropNames, settings.outsideDrop);
+        settings.hub = ReadHub(values);
+        ReadChoice(values, HubPlacementName, HubPlacementNames, settings.hubPlacement);
+        for (const auto& [flag, name] : FlagNames)
+        {
+            settings.*flag = ReadFlag(values, name).value_or(settings.*flag);
+        }
+        for (const auto& [number, name] : NumberNames)
+        {
+            settings.*number = ReadNumber(values, name);
+        }
         settings.hiddenMenuEntries = ReadTexts(values, HiddenMenuEntriesName);
+        settings.hiddenParts = ReadTexts(values, HiddenPartsName);
         settings.pinnedFolders = ReadFolders(values);
         ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
         settings.collapsedSections = ReadTexts(values, CollapsedSectionsName);
+        settings.expandedSections = ReadTexts(values, ExpandedSectionsName);
         settings.customDarkColors = ReadColors(values, CustomDarkColorsName);
         settings.customLightColors = ReadColors(values, CustomLightColorsName);
+        settings.backgroundImage = ReadText(values, BackgroundImageName);
+        ReadChoice(values, BackgroundAreaName, ImageAreaNames, settings.backgroundArea);
     }
     return settings;
 }
@@ -282,22 +599,44 @@ std::optional<FileError> SettingsStore::Save(const Settings& settings) const
     Write(object.get(), LanguageName, CreateText(settings.language.c_str()).get());
     Write(object.get(), ColorStyleName, CreateText(settings.colorStyle.c_str()).get());
     WriteChoice(object.get(), AppearanceName, AppearanceNames, settings.appearance);
-    WriteChoice(object.get(), ViewModeName, ViewModeNames, settings.viewMode);
-    if (settings.tileSize)
+    WriteArrangement(object.get(), settings.arrangement);
+    WriteObjects(object.get(), FolderArrangementsName, settings.folderArrangements,
+                 [](IJsonObject* entry, const auto& folder) {
+                     WriteText(entry, PathName, folder.first);
+                     WriteArrangement(entry, folder.second);
+                 });
+    WriteLooks(object.get(), settings.folderLooks);
+    WriteOpenTabs(object.get(), settings.openTabs);
+    WriteChoice(object.get(), OutsideDropName, OutsideDropNames, settings.outsideDrop);
+    if (settings.hub)
     {
-        WriteNumber(object.get(), TileSizeName, *settings.tileSize);
+        WriteHub(object.get(), *settings.hub);
     }
-    if (settings.scrollSpeed)
+    for (const auto& [number, name] : NumberNames)
     {
-        WriteNumber(object.get(), ScrollSpeedName, *settings.scrollSpeed);
+        if (settings.*number)
+        {
+            WriteNumber(object.get(), name, *(settings.*number));
+        }
+        else
+        {
+            RemoveEntry(object.get(), name);
+        }
     }
+    for (const auto& [flag, name] : FlagNames)
+    {
+        WriteFlag(object.get(), name, settings.*flag);
+    }
+    WriteChoice(object.get(), HubPlacementName, HubPlacementNames, settings.hubPlacement);
     WriteTexts(object.get(), HiddenMenuEntriesName, settings.hiddenMenuEntries);
+    WriteTexts(object.get(), HiddenPartsName, settings.hiddenParts);
     if (settings.pinnedFolders)
     {
         WriteFolders(object.get(), *settings.pinnedFolders);
     }
     WriteChoice(object.get(), QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
     WriteTexts(object.get(), CollapsedSectionsName, settings.collapsedSections);
+    WriteTexts(object.get(), ExpandedSectionsName, settings.expandedSections);
     if (settings.customDarkColors)
     {
         WriteColors(object.get(), CustomDarkColorsName, *settings.customDarkColors);
@@ -306,6 +645,8 @@ std::optional<FileError> SettingsStore::Save(const Settings& settings) const
     {
         WriteColors(object.get(), CustomLightColorsName, *settings.customLightColors);
     }
+    WriteText(object.get(), BackgroundImageName, settings.backgroundImage);
+    WriteChoice(object.get(), BackgroundAreaName, ImageAreaNames, settings.backgroundArea);
     wil::unique_hstring text;
     THROW_IF_FAILED(object.query<IJsonValue>()->Stringify(&text));
     const std::string bytes = ToUtf8(WindowsGetStringRawBuffer(text.get(), nullptr));
@@ -314,14 +655,16 @@ std::optional<FileError> SettingsStore::Save(const Settings& settings) const
     {
         return FileError::FromHresult(result, m_file);
     }
-    const wil::unique_hfile file{CreateFileW(m_file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                                             FILE_ATTRIBUTE_NORMAL, nullptr)};
+    const wil::unique_hfile file{
+        CreateFileW(m_file.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr)};
     if (!file)
     {
         return FileError::FromWin32(GetLastError(), m_file);
     }
     DWORD written = 0;
-    if (!WriteFile(file.get(), bytes.data(), wil::safe_cast<DWORD>(bytes.size()), &written, nullptr))
+    // The old content is overwritten and not deleted first, so that the file is never empty in between.
+    if (!WriteFile(file.get(), bytes.data(), wil::safe_cast<DWORD>(bytes.size()), &written, nullptr) ||
+        !SetEndOfFile(file.get()))
     {
         return FileError::FromWin32(GetLastError(), m_file);
     }

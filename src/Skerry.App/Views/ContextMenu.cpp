@@ -73,11 +73,18 @@ void ShowContextMenu(ContextMenuKind kind, const MenuOptions& options, const Com
         }
     };
     menu.AddIfAvailable(forTarget(CommandId::Open));
+    if (kind == ContextMenuKind::Entries && options.IsVisible(MenuEntry::Preview))
+    {
+        menu.AddIfAvailable(find(CommandId::Preview));
+    }
     addIfWanted(MenuEntry::OpenInNewTab, CommandId::OpenInNewTab);
+    addIfWanted(MenuEntry::OpenBeside, CommandId::OpenBeside);
     addIfWanted(MenuEntry::OpenWith, CommandId::OpenWith);
     menu.AddSeparator();
     addIfWanted(MenuEntry::Pin, CommandId::Pin);
     addIfWanted(MenuEntry::Pin, CommandId::Unpin);
+    addIfWanted(MenuEntry::AddToHub, CommandId::AddToHub);
+    addIfWanted(MenuEntry::ChangeLook, CommandId::ChangeLook);
     addIfWanted(MenuEntry::CopyPath, CommandId::CopyPath);
     addIfWanted(MenuEntry::Properties, CommandId::Properties);
     menu.AddSeparator();

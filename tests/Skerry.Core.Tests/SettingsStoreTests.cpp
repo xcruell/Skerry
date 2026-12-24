@@ -73,12 +73,90 @@ public:
         {
             const std::vector<PinnedFolder> folders{{L"Bücher", L"C:\\Bücher"}, {L"a \"b\"", L"D:\\b"}};
             Assert::IsFalse(
-                store.Save({.viewMode = mode, .tileSize = 132.5, .pinnedFolders = folders}).has_value());
+                store.Save({.arrangement = {mode}, .tileSize = 132.5, .pinnedFolders = folders}).has_value());
             const Settings loaded = store.Load().Value();
-            Assert::IsTrue(loaded.viewMode == mode);
+            Assert::IsTrue(loaded.arrangement.mode == mode);
             Assert::AreEqual(132.5, loaded.tileSize.value());
             Assert::IsTrue(loaded.pinnedFolders == folders);
         }
+    }
+
+    TEST_METHOD(ChoicesForSingleFoldersAreLoadedAgain)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const SettingsStore store{folder.Path() / L"settings.json"};
+        Settings settings;
+        Assert::IsTrue(settings.remembersArrangements && settings.restoresTabs);
+        settings.remembersArrangements = false;
+        settings.arrangement = {ViewMode::List, {SortKey::Size, true}};
+        settings.folderArrangements = {{L"C:\\Bücher", {ViewMode::Details, {SortKey::Modified, true}}}};
+        settings.folderLooks = {{L"D:\\a", {0x12AB34, L"star", L""}}, {L"D:\\b", {{}, L"", L"D:\\b.png"}}};
+        Assert::IsFalse(store.Save(settings).has_value());
+        const Settings loaded = store.Load().Value();
+        Assert::IsFalse(loaded.remembersArrangements);
+        Assert::IsTrue(loaded.arrangement == settings.arrangement);
+        Assert::IsTrue(loaded.folderArrangements == settings.folderArrangements);
+        Assert::IsTrue(loaded.folderLooks == settings.folderLooks);
+    }
+
+    TEST_METHOD(OutsideDropIsLoadedAgain)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const SettingsStore store{folder.Path() / L"settings.json"};
+        Assert::IsTrue(store.Load().Value().outsideDrop == OutsideDrop::Copy);
+        for (const OutsideDrop drop : {OutsideDrop::Move, OutsideDrop::Ask, OutsideDrop::Copy})
+        {
+            Assert::IsFalse(store.Save({.outsideDrop = drop}).has_value());
+            Assert::IsTrue(store.Load().Value().outsideDrop == drop);
+        }
+    }
+
+    TEST_METHOD(OpenTabsAreLoadedAgain)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto path = folder.Path() / L"settings.json";
+        const SettingsStore store{path};
+        const OpenTabs tabs{{L"C:\\", L"D:\\", L"E:\\"}, 2, 0, true};
+        Assert::IsFalse(store.Save({.openTabs = tabs}).has_value());
+        Assert::IsTrue(store.Load().Value().openTabs == tabs);
+
+        WriteAll(path, R"({"openTabs":{"folders":["C:\\"],"active":7,"beside":-1}})");
+        Assert::IsTrue(store.Load().Value().openTabs == OpenTabs{{L"C:\\"}});
+        WriteAll(path, R"({"openTabs":{"folders":["C:\\","D:\\"],"active":1,"beside":1}})");
+        Assert::IsTrue(store.Load().Value().openTabs == OpenTabs{{L"C:\\", L"D:\\"}, 1});
+    }
+
+    TEST_METHOD(HubIsLoadedAgain)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto path = folder.Path() / L"settings.json";
+        const SettingsStore store{path};
+        Assert::IsFalse(store.Save({}).has_value());
+        Assert::IsFalse(store.Load().Value().hub.has_value());
+        const std::vector<HubItem> items{
+            {.kind = HubItemKind::Heading, .span = {2, 1}, .name = L"Arbeit"},
+            {.kind = HubItemKind::Website,
+             .span = {3, 1},
+             .place = HubPlace{4, 0},
+             .name = L"Wiki",
+             .target = L"https://example.org/",
+             .icon = L"a.png"},
+            {.kind = HubItemKind::Note, .span = {2, 5}, .name = L"erste Zeile\r\nzweite \"Zeile\""}};
+        Assert::IsFalse(store.Save({.hub = items}).has_value());
+        Assert::IsTrue(store.Load().Value().hub == items);
+
+        // From an older version, which only knew three sizes.
+        WriteAll(path, R"({"hub":[{"kind":"note","size":"wide"},{"kind":"drives","size":"large"}]})");
+        const auto old = store.Load().Value().hub.value();
+        Assert::IsTrue(old[0].span == HubSpan{2, 1} && old[1].span == HubSpan{2, 2});
+
+        // A kind from a newer version.
+        WriteAll(path, R"({"hub":[{"kind":"weather"},{"kind":"clock"}]})");
+        Assert::IsTrue(store.Load().Value().hub == std::vector{HubItem{HubItemKind::Clock}});
     }
 
     TEST_METHOD(AnEmptyQuickAccessIsNotTheSameAsNone)
@@ -98,7 +176,11 @@ public:
         const TestFolder folder;
         const auto path = folder.Path() / L"settings.json";
         const SettingsStore store{path};
-        const CustomColors dark{0x3A9BF5, 0x00000E, 0xFFFFFF, 0xABCDEF};
+        const CustomColors dark{.primary = 0x3A9BF5,
+                                .second = 0x2CC9B5,
+                                .background = 0x00000E,
+                                .text = 0xFFFFFF,
+                                .subtext = 0xABCDEF};
         Assert::IsFalse(store
                             .Save({.quickAccessLayout = QuickAccessLayout::Icons,
                                    .collapsedSections = {L"drives"},
@@ -118,6 +200,39 @@ public:
         }
     }
 
+    TEST_METHOD(SizesAndSwitchesAreLoadedAgain)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto path = folder.Path() / L"settings.json";
+        const SettingsStore store{path};
+        const Settings standard = store.Load().Value();
+        Assert::IsFalse(standard.rowScale || standard.rowSpacing || standard.sidebarScale);
+        Assert::IsFalse(standard.usesRandomColorStyle);
+
+        Assert::IsFalse(store
+                            .Save({.usesRandomColorStyle = true,
+                                   .rowScale = 1.25,
+                                   .rowSpacing = 4,
+                                   .sidebarScale = 0.8,
+                                   .expandedSections = {L"sizes"}})
+                            .has_value());
+        const Settings loaded = store.Load().Value();
+        Assert::IsTrue(loaded.usesRandomColorStyle);
+        Assert::AreEqual(1.25, loaded.rowScale.value());
+        Assert::AreEqual(4.0, loaded.rowSpacing.value());
+        Assert::AreEqual(0.8, loaded.sidebarScale.value());
+        Assert::IsTrue(loaded.expandedSections == std::vector<std::wstring>{L"sizes"});
+
+        // Turning it off must not leave the old value behind.
+        Assert::IsFalse(store.Save({}).has_value());
+        Assert::IsFalse(store.Load().Value().rowScale.has_value());
+        Assert::IsFalse(store.Load().Value().usesRandomColorStyle);
+        WriteAll(path, R"({"randomColorStyle":"true","rowScale":false})");
+        Assert::IsFalse(store.Load().Value().usesRandomColorStyle);
+        Assert::IsFalse(store.Load().Value().rowScale.has_value());
+    }
+
     TEST_METHOD(ScrollSpeedAndMenuEntriesAreLoadedAgain)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
@@ -134,6 +249,31 @@ public:
         // Showing all entries again must not leave the old ones behind.
         Assert::IsFalse(store.Save({}).has_value());
         Assert::IsTrue(store.Load().Value().hiddenMenuEntries.empty());
+    }
+
+    TEST_METHOD(ImageAndHiddenPartsAreLoadedAgain)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const SettingsStore store{folder.Path() / L"settings.json"};
+        const Settings standard = store.Load().Value();
+        Assert::IsTrue(standard.loadsWebsiteIcons && standard.suggestsWebsiteNames);
+        Assert::IsFalse(store
+                            .Save({.loadsWebsiteIcons = false,
+                                   .suggestsWebsiteNames = false,
+                                   .hubPlacement = HubPlacement::Free,
+                                   .hiddenParts = {L"drives"},
+                                   .backgroundImage = L"C:\\Bilder\\ä.png",
+                                   .backgroundArea = ImageArea::Content,
+                                   .backgroundOpacity = 0.5})
+                            .has_value());
+        const Settings loaded = store.Load().Value();
+        Assert::IsFalse(loaded.loadsWebsiteIcons || loaded.suggestsWebsiteNames);
+        Assert::IsTrue(loaded.hubPlacement == HubPlacement::Free);
+        Assert::IsTrue(loaded.hiddenParts == std::vector<std::wstring>{L"drives"});
+        Assert::AreEqual(L"C:\\Bilder\\ä.png", loaded.backgroundImage.c_str());
+        Assert::IsTrue(loaded.backgroundArea == ImageArea::Content);
+        Assert::AreEqual(0.5, loaded.backgroundOpacity.value());
     }
 
     TEST_METHOD(UnknownEntriesAreKept)
@@ -169,6 +309,18 @@ public:
         }
         Assert::IsFalse(store.Save({.colorStyle = L"moss", .appearance = Appearance::Light}).has_value());
         Assert::AreEqual(std::wstring{L"moss"}, store.Load().Value().colorStyle);
+    }
+
+    TEST_METHOD(ShorterSettingsReplaceLongerOnes)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const SettingsStore store{folder.Path() / L"settings.json"};
+        Assert::IsFalse(store.Save({.hiddenMenuEntries = {std::wstring(500, L'x')}}).has_value());
+        Assert::IsFalse(store.Save({}).has_value());
+        const auto loaded = store.Load();
+        Assert::IsTrue(loaded.HasValue());
+        Assert::IsTrue(loaded.Value().hiddenMenuEntries.empty());
     }
 
     TEST_METHOD(AFileInUseIsAnError)

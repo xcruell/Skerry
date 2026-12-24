@@ -35,12 +35,20 @@ struct DriveSpace
     uint64_t free{};
 };
 
+struct DriveList
+{
+    std::vector<Drive> drives;
+    // Why a network location is missing, for example because its shortcut is damaged. The first one is
+    // enough.
+    std::optional<FileError> error;
+};
+
 // All drive letters in use, and the network locations the user has added in Windows. Fast, because it
 // accesses neither the drives nor the network.
-[[nodiscard]] std::vector<Drive> ListDrives();
+[[nodiscard]] DriveList ListDrives();
 
 // The part of ListDrives for the folder in which Windows stores network locations.
-[[nodiscard]] std::vector<Drive> ListNetworkLocations(const std::filesystem::path& folder);
+[[nodiscard]] DriveList ListNetworkLocations(const std::filesystem::path& folder);
 
 // Blocks, for unreachable network drives even for many seconds. Never call it on the UI thread.
 [[nodiscard]] Result<DriveSpace> ReadDriveSpace(const Drive& drive);

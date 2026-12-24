@@ -6,7 +6,6 @@
 #include <fstream>
 
 #include "FileSystem/DirectoryWatcher.h"
-#include "Shell/FileDragging.h"
 #include "TestFolder.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -84,15 +83,6 @@ public:
         const TestFolder folder;
         const auto watcher = DirectoryWatcher::Watch(PathOf(folder).Child(L"fehlt"), [] {});
         Assert::IsTrue(watcher.Error().kind == FileErrorKind::NotFound);
-    }
-
-    // With an existing file, the test would really drag it if somebody presses the mouse button.
-    TEST_METHOD(DraggingReportsMissingFiles)
-    {
-        const TestFolder folder;
-        const auto error = DragFiles({(folder.Path() / L"fehlt.txt").wstring()});
-        Assert::IsTrue(error.has_value());
-        Assert::IsTrue(error->kind == FileErrorKind::NotFound);
     }
 };
 

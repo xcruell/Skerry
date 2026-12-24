@@ -15,7 +15,7 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Platform/MouseSettings` | Mausrad-Einstellung von Windows. |
 | `Platform/Utf8` | Umwandlung zwischen UTF-8 und Windows-Text. |
 | `Platform/Json` | JSON lesen, für Einstellungen und Antworten von GitHub. |
-| `Platform/HttpsRequest` | Einzige Stelle mit Internetzugriff. Nur HTTPS, nur für Updates. |
+| `Platform/HttpsRequest` | Einzige Stelle mit Internetzugriff. Nur HTTPS, nur für Updates und die Symbole von Webseiten im Hub. |
 | `Platform/ProgramStart` | Programme starten und auf ihr Ende warten. |
 | `Platform/ProgramLayout` | Aufbau des fertigen Programmordners: `Skerry.exe` und daneben der Ordner `app`. |
 | `Language/Texts` | Alle Texte der Oberfläche als eine Struktur, dazu eine Datei pro Sprache (`German.cpp`, `English.cpp` …). |
@@ -33,23 +33,36 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Domain/SortOrder` | Sortierung: Ordner zuerst, Zahlen natürlich (2 vor 10). |
 | `Domain/NavigationHistory` | Besuchte Ordner für Zurück und Vorwärts. |
 | `Domain/PinnedFolder` | Ein Ordner im Schnellzugriff: Name und Pfad. |
+| `Domain/PathMap` | Etwas, das der Benutzer für einzelne Ordner gewählt hat. Vergleicht Pfade wie Windows und zieht beim Umbenennen mit. |
+| `Domain/FolderArrangement`, `Domain/FolderLook` | Ansicht und Sortierung eines Ordners; Farbe, Symbol oder eigenes Bild eines Ordners. |
+| `Domain/FolderDrawing` | Färbt die Ordnerzeichnung (SVG) um und setzt ein Symbol darauf. |
+| `Domain/HubItem`, `Domain/HubGrid` | Eine Kachel des Hubs; Lage aller Kacheln im Raster, der Reihe nach oder frei. |
+| `Domain/TypeAhead` | Findet den Eintrag, der mit den getippten Buchstaben beginnt. |
 | `Domain/FileItemFormatter` | Größe, Datum und Typ eines Eintrags als Text, dazu die Beschreibung der Auswahl für die Fußzeile. |
 | `FileSystem/DirectoryReader` | Liest einen Ordner. Blockiert, daher nie im UI-Thread aufrufen. |
 | `FileSystem/DirectoryWatcher` | Meldet, dass sich in einem Ordner etwas geändert hat, egal durch welches Programm. |
+| `FileSystem/TextStart` | Liest den Anfang einer Textdatei für die Vorschau. |
 | `Domain/DropAction` | Entscheidet beim Ablegen zwischen Kopieren und Verschieben. |
-| `Domain/EntryGrid` | Lage der Einträge im Raster, für den Auswahlrahmen und das Ablegen. |
+| `Domain/EntryGrid` | Berechnet, wo die Einträge eines Ordners liegen, auch die außerhalb des Bildschirms. |
 | `Domain/FileName` | Regeln für Dateinamen, dazu der Vergleich für die Suche. |
+| `Domain/BatchNames` | Neue Namen für mehrere Einträge und eine Reihenfolge, in der keiner auf einen noch belegten Namen trifft. |
+| `Domain/SectionHeights` | Verteilt die Höhe der Seitenleiste auf ihre Abschnitte. |
 | `FileSystem/DriveReader` | Laufwerke und in Windows verbundene Netzwerkorte auflisten und ihren Speicherplatz lesen. Durchsucht nie das Netzwerk. |
 | `Operations/FileOperationService` | Einzige Stelle, die Dateien verändert: kopieren, verschieben, umbenennen, löschen, Ordner anlegen, rückgängig. |
 | `Operations/OperationRecorder` | Zeichnet auf, was Windows bei einem Vorgang wirklich getan hat, und bricht ab, bevor etwas ungefragt endgültig gelöscht wird. Nur `FileOperationService` benutzt ihn. |
 | `Shell/FileClipboard` | Dateien ausschneiden, kopieren und einfügen, auch im Austausch mit dem Explorer. |
-| `Shell/FileDragging` | Zieht Dateien mit der Maus zu Skerry selbst oder anderen Programmen. |
 | `Shell/ThumbnailLoader` | Lädt und skaliert ein Vorschaubild oder Symbol. Kleine Bilder mit harten Kanten. Bilder liest Skerry selbst, den Rest liefert Windows. |
 | `Shell/ThumbnailService` | Hintergrund-Threads, Reihenfolge (neueste Anfrage zuerst) und Cache für Vorschaubilder. Langsame Vorschauen haben eigene Threads. |
 | `Shell/FileLauncher` | Öffnet Dateien im Standardprogramm, dazu die Windows-Dialoge „Öffnen mit“ und „Eigenschaften“. |
 | `Shell/ShellContextMenu` | Klassisches Windows-Menü mit den Einträgen anderer Programme. |
 | `Shell/ShellItems` | Übersetzt Pfade in die Objekte der Windows-Shell. |
 | `Shell/QuickAccessService` | Liest die angehefteten Ordner aus dem Schnellzugriff von Windows, zum Importieren. Ändert dort nichts. |
+| `Shell/HubSources` | Quellen für den Hub: Desktop, zuletzt verwendete Dateien und das Ziel eines Pfads. |
+| `Shell/IconStore` | Kopien eigener Symbole unter `%LOCALAPPDATA%\Skerry\icons`, verkleinert und als PNG. |
+| `Shell/FileChooser` | Windows-Dialoge zum Auswählen von Dateien und Ordnern. |
+| `Websites/WebAddress` | Prüft die Adresse einer Webseite. Etwas anderes, etwa ein Programm, lässt sich damit nicht öffnen. |
+| `Websites/PageHead` | Findet in einer Webseite die Adressen ihrer Symbole und ihren Namen. |
+| `Websites/WebsiteDetails` | Lädt Symbol und Namen einer Webseite, nur beim Anlegen oder Ändern der Kachel und nur von dieser Webseite. |
 | `Settings/SettingsStore` | Liest und schreibt `settings.json`. Unbekannte Einträge bleiben erhalten. |
 
 ## Skerry.App (`src/Skerry.App`)
@@ -58,16 +71,23 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 |---|---|
 | `App.xaml` | Programmstart: baut die Dienste, öffnet das Hauptfenster, meldet Startfehler. |
 | `Composition/AppServices` | Erzeugt alle langlebigen Dienste einmal beim Start. Klassen erhalten nur die Dienste, die sie brauchen. |
-| `Composition/ErrorReporter` | Grenze für unerwartete Fehler: protokollieren und anzeigen. `Guard` umschließt Befehle und Ereignisse der Oberfläche, `Handler` macht daraus einen Ereignis-Handler einer Ansicht. |
+| `Composition/ErrorReporter` | Grenze für unerwartete Fehler: protokollieren und anzeigen. Die Meldung läuft in einem eigenen Thread, weil ein Fehler mitten im Layout auftreten kann. `Guard` umschließt Befehle und Ereignisse der Oberfläche, `Handler` macht daraus einen Ereignis-Handler einer Ansicht. |
 | `Composition/UiThread` | `PostToUiThread` bringt Ergebnisse von Hintergrund-Threads in den UI-Thread. |
 | `Composition/ProgramLanguage` | Setzt beim Start die Sprache für Skerry, Windows-Dialoge und WinUI. |
 | `Composition/UpdateInstallation` | Installiert diese Version über eine andere. Läuft statt des Hauptfensters. |
-| `Composition/UserSettings` | Die Einstellungen zur Laufzeit. Gemeinsam genutzt, speichert Änderungen gesammelt kurz danach und beim Schließen. |
-| `ViewModels/ViewOptions` | Gewählte Ansicht (Kacheln, Liste, Details) und Kachelgröße. |
+| `Composition/UserSettings` | Die Einstellungen zur Laufzeit. Gemeinsam genutzt, speichert Änderungen gesammelt kurz danach und beim Schließen. War die Datei beim Start gesperrt, wird sie nicht überschrieben. |
+| `ViewModels/ViewOptions` | Alle Größen, die der Benutzer ändern kann (`SizeKind`: Kacheln, Zeilen, Seitenleiste, Hub und weitere). |
+| `ViewModels/FolderArrangements` | Ansicht und Sortierung je Ordner, oder für alle gemeinsam, wenn das Merken abgeschaltet ist. |
+| `ViewModels/FolderLooks` | Farbe und Symbol je Ordner. Liefert das passende Icon. |
+| `ViewModels/HubViewModel` | Die Kacheln des Hubs: anlegen, ändern, sortieren, platzieren, aus dem Desktop übernehmen. Der Bearbeitungsmodus merkt sich den alten Stand zum Verwerfen. |
+| `ViewModels/ThumbnailBitmap` | Macht aus einem Vorschaubild ein Bild für XAML. |
 | `ViewModels/MenuOptions` | Welche Einträge des Rechtsklickmenüs der Benutzer sehen will. |
+| `ViewModels/WindowParts` | Welche Teile des Fensters der Benutzer sehen will. |
+| `ViewModels/HiddenEntries` | Liste ausgeblendeter Dinge in den Einstellungen, für `MenuOptions` und `WindowParts`. |
 | `ViewModels/UpdateViewModel` | Schritte eines Updates (suchen, laden, installieren) für die Einstellungen. Gehört zum Programm, damit ein Download beim Schließen der Seite weiterläuft. |
 | `ViewModels/FolderViewModel` | Zustand der Ordneransicht: Navigation, Laden, Sortierung, Meldungen, Vorschaubilder der sichtbaren Einträge. |
 | `ViewModels/FileOperationsViewModel` | Auswahl, Zwischenablage und Rückgängig. Startet Dateivorgänge und meldet ihr Ergebnis. |
+| `ViewModels/FilePreview` | Lädt die große Vorschau einer Datei: Bild oder Anfang des Textes. Inhalte aus der Cloud liest es nie. |
 | `ViewModels/FolderTabs` | Die offenen Tabs. Jeder hat eigenen Ordner, Auswahl, Suche und Befehle, Rückgängig gilt für alle gemeinsam. |
 | `ViewModels/FileItemViewModel` | Ein Eintrag, wie die Oberfläche ihn anzeigt. |
 | `ViewModels/SidebarViewModel` | Der eigene Schnellzugriff von Skerry (anheften, lösen, sortieren, aus Windows importieren), die Ordner von „Dieser PC“ und die Laufwerke, dazu `PinnedFolderViewModel` und `DriveViewModel` für je einen Eintrag. |
@@ -79,13 +99,22 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Views/SearchView` | Suchfeld in der Titelleiste. Gilt für den aktiven Tab. Wird breiter, solange es benutzt wird. |
 | `Views/TabStripView` | Zeile mit den Tabs, nur ab zwei Tabs sichtbar. |
 | `Views/FolderView` | Ein Tab: Ordnerinhalt und Fußzeile, dazu Tastenkürzel und Meldungen. Seine Adressleiste (`Toolbar`) zeigt `MainWindow` in der Titelleiste. |
+| `Views/PaneState` | Ob ein Tab aktiv ist, in der geteilten Ansicht daneben liegt oder verborgen ist. |
 | `Views/ContextMenu` | Legt fest, welche Befehle ein Rechtsklick auf Einträge, freie Fläche oder Seitenleiste anbietet. |
 | `Views/FolderItemsView` | Die Einträge eines Ordners in allen drei Ansichten, mit Spaltenköpfen. |
-| `Views/ViewOptionsView` | Auswahl von Ansicht, Kachelgröße und Sortierung. |
+| `Views/ViewOptionsView` | Auswahl von Ansicht, passenden Größen und Sortierung. |
 | `Views/SidebarView` | Seitenleiste mit drei Abschnitten, die sich einklappen lassen. Zeigt den Schnellzugriff in der Form, die in den Einstellungen gewählt ist. |
 | `Views/EntryDragging` | Zieht Dateien aus der Liste und entscheidet, wo in einem Eintrag das möglich ist. |
-| `Views/DetailsColumns` | Welche Spalten der Detailansicht genug Platz haben. |
-| `Views/SettingsView` | Seite mit den Einstellungen und „Über Skerry“. Liegt an der Stelle des aktiven Tabs, der solange pausiert. |
+| `Views/DetailsColumns` | Breite der Spalten in der Detailansicht, und welche genug Platz haben. |
+| `Views/SettingsView` | Seite mit den Einstellungen, nach Themen geordnet, und „Über Skerry“. Baut immer nur das gewählte Thema. Liegt an der Stelle des aktiven Tabs, der solange pausiert. |
+| `Views/HubView` | Der Hub, die eigene Startseite. Liegt wie die Einstellungen an der Stelle des aktiven Tabs. |
+| `Views/HubTiles` | Baut das Aussehen der einzelnen Kacheln und Widgets. |
+| `Views/HubEditing` | Kacheln im Bearbeitungsmodus verschieben und in der Größe ändern, mit Maus oder Tastatur. |
+| `Views/HubItemDialog` | Fragt nach Name und Adresse einer Kachel. |
+| `Views/FolderLookDialog` | Auswahl von Farbe, Symbol oder Bild für einen Ordner. |
+| `Views/PreviewDialog` | Große Vorschau mit der Leertaste. Pfeiltasten wechseln zum nächsten Eintrag. |
+| `Views/BatchRenameDialog` | Fragt nach neuen Namen für mehrere Einträge und zeigt vorher das Ergebnis. |
+| `Views/ShortcutOverview` | Liste aller Tastenkürzel in den Einstellungen. |
 | `Views/AppearanceView` | Auswahl von Farbstil, eigenen Farben und Hell/Dunkel, Teil der Einstellungen. |
 | `Views/QuickAccessView` | Form des Schnellzugriffs und die Listen zum Aufräumen und Importieren, Teil der Einstellungen. |
 | `Views/WindowShadow` | Eigener Fensterschatten unter Windows 10, aus vier schmalen Fenstern. Nur `WindowFrame` benutzt ihn. |
@@ -103,18 +132,35 @@ Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry
 | `Controls/FileDrag` | Dateien ablegen, auch von anderen Programmen. |
 | `Controls/SelectionRectangle` | Einträge mit einem Rahmen auswählen, der mit der Maus aufgezogen wird. |
 | `Controls/ItemsFocus` | Tastaturfokus in einer Liste, deren Einträge sich ändern. |
-| `Controls/RepeaterElements` | Findet den Eintrag zu einem Element oder einer Position in einem `ItemsRepeater` und misst das Raster. |
+| `Controls/EntryGridLayout` | Ordnet die Einträge nach `EntryGrid` an. Ersetzt die Layouts von WinUI, die beim Verkleinern abstürzen konnten. |
+| `Controls/HubLayout` | Ordnet die Kacheln des Hubs nach `HubGrid` an. |
+| `Controls/SectionStack` | Ordnet die Abschnitte der Seitenleiste an und legt ihre Höhen in einem Durchgang fest. Grenzen, die ein Ereignis nachträglich ändert, ließen WinUI abstürzen. |
+| `Controls/SectionResizing` | „Freistellen“ und „Fixieren“ der Höhe eines Abschnitts. |
+| `Controls/SplitPanes` | Teilt den Inhalt in zwei Hälften mit verschiebbarer Grenze. |
+| `Controls/Dialog` | Dialoge im Skerry-Design. `DialogQueue` zeigt sie nacheinander, weil WinUI bei zweien zugleich einen Fehler auslöst. `ShowForm` ergänzt die Eingabetaste und die Prüfung der Felder. |
+| `Controls/PageClosing` | Schließen einer Seite (Einstellungen, Hub) per Knopf und Esc. |
+| `Controls/StyledElements` | Texte und Symbole mit einem Stil aus `Themes`, wenn der Code sie erzeugt. |
+| `Controls/ColorButton` | Knopf, der eine frei wählbare Farbe zeigt und ändert. |
+| `Controls/RepeaterElements` | Findet den Eintrag zu einem Element oder einer Position in einem `ItemsRepeater` und scrollt zu einem Eintrag. |
+| `Controls/CollapsibleSections` | Überschriften, die ihren Inhalt ein- und ausklappen, in Seitenleiste und Einstellungen. Merkt sich den Zustand. |
+| `Controls/ValueSlider` | Schieberegler mit Name und Wert. Ein Doppelklick setzt ihn zurück. |
+| `Controls/SizeSlider` | `ValueSlider` für eine der Größen aus `ViewOptions`. |
+| `Controls/WheelSizing` | Strg und Mausrad ändern eine Größe aus `ViewOptions`. |
+| `Controls/SettingsCard` | Karten, Hinweise, Auswahlfelder und Knöpfe der Einstellungsseite. |
 | `Controls/SwitchButton` | Zeile mit Name und Schalter. |
 | `Controls/ChoiceButton` | Auswahlfeld, das wie eine Kachel aussieht. |
 | `Themes/ThemeResource` | Zugriff auf Größen und Stile aus `Themes`, wenn der Code sie braucht. |
 | `Themes/ColorStyles` | Farbwerte aller Farbstile. Reine Daten: Ein neuer Stil ist nur ein neuer Eintrag, die Tests prüfen ihn automatisch. `CreatePalette` leitet aus vier selbst gewählten Farben alle übrigen ab. |
+| `Themes/FolderChoices.h` | Farben und Symbole, die für Ordner zur Wahl stehen. |
+| `Themes/DriveTemplates.xaml` | Aussehen eines Laufwerks, in Seitenleiste und Hub. |
 | `Themes/ThemeService` | Einzige Stelle, die Farben umschaltet. Füllt die Pinsel aus `Colors.xaml` und merkt sich die Wahl in `UserSettings`. |
+| `Themes/BackgroundImage` | Das Hintergrundbild, das der Benutzer gewählt hat. |
 | `Themes/Colors.xaml` | Pinsel nach Bedeutung, ohne Farbwerte. Nur der Kontrastmodus ist hier festgelegt, er kommt von Windows. |
 | `Themes/Metrics.xaml` | Größen, Abstände, Radien, Schriften. |
 | `Themes/IconButton.xaml` | Aussehen aller Knöpfe, die nur ein Symbol zeigen (Fenster, Werkzeugleiste). |
-| `Themes/Tile.xaml`, `Themes/Sidebar.xaml`, `Themes/Choice.xaml`, `Themes/ColumnHeader.xaml`, `Themes/Dialog.xaml`, `Themes/Menu.xaml`, `Themes/Settings.xaml` | Aussehen und Zustände der Kacheln, der Seitenleiste, der Auswahlfelder, der Spaltenköpfe, der Dialoge, der Menüs und der Einstellungen. |
+| `Themes/Tile.xaml`, `Themes/Section.xaml`, `Themes/Sidebar.xaml`, `Themes/Choice.xaml`, `Themes/ColumnHeader.xaml`, `Themes/Dialog.xaml`, `Themes/Menu.xaml`, `Themes/Settings.xaml`, `Themes/Hub.xaml`, `Themes/Pane.xaml` | Aussehen und Zustände der Kacheln, der einklappbaren Überschriften, der Seitenleiste, der Auswahlfelder, der Spaltenköpfe, der Dialoge, der Menüs, der Einstellungen, des Hubs und der geteilten Ansicht. |
 | `ProgramVersion.h` | Einzige Stelle für die Versionsnummer. |
-| `Skerry.rc` | Programmsymbol und Versionsangaben der `.exe`. Quelle des Symbols ist `assets/icons/app/skerry.svg`, die `.ico` daneben ist daraus erzeugt (16 bis 256 Pixel). |
+| `Skerry.rc` | Programmsymbol und Versionsangaben der `.exe`. Quelle des Symbols ist `assets/icons/app/skerry.svg`, die `.ico` daneben ist daraus erzeugt (16 bis 256 Pixel). `docs/design/skerry-logo.svg` ist das Logo als einzelne Datei zum Weitergeben. |
 | `Themes/IconProvider` | Einzige Stelle, die Icon-Dateien kennt. Ordnet auch Dateitypen ihre Icons zu. Neue Icons zusätzlich in `Skerry.App.vcxproj` eintragen. |
 
 ### Sprachen
@@ -127,7 +173,7 @@ Neue Sprache: eine Datei neben `German.cpp` anlegen, sie in `Texts.h`, `Language
 
 ### Wie das Fenster ohne Rahmen funktioniert
 
-`WindowFrame` dehnt die Inhaltsfläche über das ganze Fenster aus (`WM_NCCALCSIZE`). Der Fensterstil bleibt unverändert, deshalb funktionieren Schatten, Andocken und Systemmenü weiter. Über `InputNonClientPointerSource` erfährt Windows, welche Flächen Titelleiste, Rand oder Maximieren-Knopf sind. Alles in `WindowTitleBar.Center` und `WindowTitleBar.Tools` ist als `Passthrough` eingetragen und bleibt normal bedienbar.
+`WindowFrame` dehnt die Inhaltsfläche über das ganze Fenster aus (`WM_NCCALCSIZE`). Der Fensterstil bleibt unverändert, deshalb funktionieren Schatten, Andocken und Systemmenü weiter. Über `InputNonClientPointerSource` erfährt Windows, welche Flächen Titelleiste, Rand oder Maximieren-Knopf sind. Knöpfe und Eingabefelder in `WindowTitleBar.Center` und `WindowTitleBar.Tools` sind als `Passthrough` eingetragen und bleiben normal bedienbar. Alles dazwischen verschiebt das Fenster.
 
 Runde Ecken: Windows 11 rundet selbst. Unter Windows 10 ist das Fenster durchsichtig, und nur die abgerundete Fläche in `MainWindow` wird gemalt. Windows legt hinter durchsichtige Stellen aber immer eine getönte Scheibe, und sein Schatten bringt einen eckigen Rahmen mit. Deshalb bekommt das Fenster eine abgerundete Form (`SetWindowRgn`), und `WindowShadow` zeichnet den Schatten. Maximiert und angedockt sind die Ecken eckig, die Form wird dann rechteckig statt entfernt: Sonst zeigt Windows 10 den Inhalt im Vollbild um die Rahmenbreite versetzt. Sie deckt nur die Inhaltsfläche ab, denn ein maximiertes Fenster ragt über den Bildschirm hinaus und wäre sonst auf Nachbarmonitoren und der Taskleiste zu sehen. Weil die Form außen Greiffläche kostet, zählen nahe der Ecken auch die Ränder als Ecke (`WindowFrame::ConnectCorners`).
 
@@ -170,13 +216,19 @@ Solange ein Ordner beobachtet wird, lässt Windows die Ordner darüber nicht umb
 
 Ob ein Ablegen kopiert oder verschiebt, entscheidet `ChooseDropAction` in Core. Verschieben erledigt immer Skerry selbst. Dem Quellprogramm wird deshalb **kein** Verschieben gemeldet: Es würde die Originale sonst zusätzlich löschen, womöglich bevor sie angekommen sind.
 
-Das Ziehen beginnt WinUI, dann übernimmt `DragFiles` in Core mit der Funktion von Windows. WinUI verrät anderen Programmen nicht, welche Maustaste gedrückt ist. Der Explorer fragt dann bei jedem Ablegen mit einem Menü nach.
+Das Ziehen übernimmt WinUI vollständig. Die Funktion von Windows (`DoDragDrop`) geht nicht: WinUI bekommt die Maus auf einem Weg, den sie nicht kennt, und das Fenster steht still, bis die Taste losgelassen wird. Nachteil: WinUI verrät anderen Programmen nicht, welche Maustaste gedrückt ist. Der Explorer hält das Ziehen dann für eines mit der rechten Taste und kann mit einem Menü nachfragen. Skerry erlaubt darum nur eine Aktion, wählbar in den Einstellungen (`OutsideDrop`), oder alle mit Menü. Mit gedrückter Strg- oder Umschalttaste fragt der Explorer trotzdem immer, das lässt sich von Skerry aus nicht ändern. WinUI fragt außerdem nur bei einer Mausbewegung nach der Aktion, daher wechselt der Text beim Drücken von Strg erst dann. Dateien, die in Skerry bleiben, erkennt `FileDrag` an einer eigenen Markierung. Für sie gilt die Einschränkung nicht.
 
 Während `ItemsView` Einträge verliert, kann das Lesen seiner Auswahl fehlschlagen. `FolderItemsView::ChangeSelection` liest sie deshalb erst, wenn alle Änderungen fertig sind.
 
 In Listen und Details zieht der Name die Datei, der freie Platz daneben den Auswahlrahmen. WinUI prüft `CanDrag` beim Drücken der Taste, `EntryDragging::Prepare` setzt es daher schon vorher, wenn die Maus über den Eintrag fährt.
 
-Der Rahmen erfasst auch Einträge, die aus dem Bild gescrollt sind und kein Element mehr haben. `EntryGrid` berechnet ihre Lage. Die Abstände werden an sichtbaren Einträgen gemessen, weil WinUI die Werte aus `Metrics.xaml` rundet.
+Der Rahmen erfasst auch Einträge, die aus dem Bild gescrollt sind und kein Element mehr haben. `EntryGrid` berechnet ihre Lage.
+
+### Hub
+
+Der Hub ersetzt auf Wunsch die Startseite und einen leeren Desktop. Seine Kacheln stehen in `settings.json` (`hub`): Programme, Dateien, Ordner, Webseiten, Überschriften, Notizen, Uhr, Laufwerke und zuletzt verwendete Dateien. Webseiten öffnen im Standardbrowser. Ihr Symbol lädt Skerry einmal von der Webseite selbst und behält die Kopie, bis die Kachel geändert wird. Beim Anlegen schlägt es auch ihren Namen vor. Beides lässt sich abschalten.
+
+Kacheln zeigen das echte Symbol eines Programms. Liegt eine Datei nur in der Cloud, erkennt `ThumbnailService` das an ihren Attributen und nimmt das Symbol des Dateityps.
 
 ### Suche
 

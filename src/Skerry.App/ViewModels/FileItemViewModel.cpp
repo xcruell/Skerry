@@ -6,6 +6,7 @@
 
 #include "Language/Language.h"
 #include "Themes/ThemeResource.h"
+#include "ViewModels/ThumbnailBitmap.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -122,13 +123,7 @@ void FileItemViewModel::ShowThumbnail(const skerry::Thumbnail& thumbnail, double
     {
         return;
     }
-    const Media::Imaging::WriteableBitmap bitmap{thumbnail.size.width, thumbnail.size.height};
-    const auto buffer = bitmap.PixelBuffer();
-    THROW_HR_IF(E_BOUNDS, buffer.Capacity() < thumbnail.pixels.size());
-    std::ranges::copy(thumbnail.pixels, buffer.data());
-    bitmap.Invalidate();
-    m_thumbnail = bitmap;
-
+    m_thumbnail = skerry::CreateBitmap(thumbnail);
     m_thumbnailWidth = thumbnail.size.width / scale;
     m_thumbnailHeight = thumbnail.size.height / scale;
     m_imageSize = thumbnail.originalSize;

@@ -10,6 +10,9 @@
 namespace skerry
 {
 
+// Whether a file with these Windows attributes can be read without downloading it from the cloud.
+[[nodiscard]] bool HasLocalContent(uint32_t attributes) noexcept;
+
 // Reads the entries of a folder, unsorted and including hidden ones.
 class DirectoryReader
 {

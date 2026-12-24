@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Composition/ErrorReporter.h"
+#include "Composition/UserSettings.h"
 #include "ViewModels/FolderTabs.h"
 
 namespace skerry
@@ -11,7 +12,7 @@ class EntryDragging
 {
 public:
     EntryDragging(FolderTabs::Tab tab, winrt::Microsoft::UI::Xaml::Controls::ItemsView list,
-                  ErrorReporter& errors);
+                  const UserSettings& settings, ErrorReporter& errors);
 
     // Decides for the entry below the mouse whether pressing it there drags the files. Call it whenever the
     // mouse moves, because WinUI asks before the button is pressed.
@@ -23,6 +24,7 @@ public:
 private:
     FolderTabs::Tab m_tab;
     winrt::Microsoft::UI::Xaml::Controls::ItemsView m_list;
+    const UserSettings& m_settings;
     ErrorReporter& m_errors;
 };
 

@@ -8,6 +8,8 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
+#include "FileSystem/DirectoryReader.h"
+
 namespace skerry
 {
 
@@ -102,12 +104,17 @@ void ThumbnailService::Run(Lane& lane, Work serve, std::stop_token stop)
 
 void ThumbnailService::ServeQuickly(PendingRequest& request)
 {
+    if (!request.request.mayReadContent)
+    {
+        const DWORD attributes = GetFileAttributesW(request.request.path.c_str());
+        request.request.mayReadContent = attributes != INVALID_FILE_ATTRIBUTES && HasLocalContent(attributes);
+    }
     if (auto known = FindInCache(request.request))
     {
         Complete(request, std::move(known));
         return;
     }
-    if (!request.request.mayReadContent)
+    if (!*request.request.mayReadContent)
     {
         Complete(request, TypeIcon(request.request));
         return;

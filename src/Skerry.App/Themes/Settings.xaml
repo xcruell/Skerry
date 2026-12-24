@@ -24,21 +24,89 @@
         <Setter Property="Padding" Value="{StaticResource SettingsCardPadding}" />
     </Style>
 
-    <Style x:Key="SectionHeadingStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
-        <Setter Property="FontSize" Value="{StaticResource SectionHeadingFontSize}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{ThemeResource TextPrimary}" />
-        <Setter Property="Margin" Value="{StaticResource SectionHeadingMargin}" />
-        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
-    </Style>
-
     <Style x:Key="SettingsTextStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
         <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
         <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
         <Setter Property="Margin" Value="{StaticResource SettingsTextMargin}" />
         <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- The name of a setting, and its value on the right side. -->
+    <Style x:Key="SettingNameStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+        <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimary}" />
+    </Style>
+
+    <Style x:Key="SettingValueStyle" BasedOn="{StaticResource SettingNameStyle}" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
+    </Style>
+
+    <Style x:Key="TopicNameStyle" BasedOn="{StaticResource SettingNameStyle}" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- One topic on the left side of the settings. The bar marks the one that is shown. -->
+    <Style x:Key="TopicStyle" TargetType="RadioButton">
+        <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+        <Setter Property="Padding" Value="{StaticResource TopicPadding}" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="HoverPlate.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="HoverPlate.Opacity" Value="0.6" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="SelectionPlate.Opacity" Value="1" />
+                                        <Setter Target="Bar.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            x:Name="HoverPlate"
+                            Background="{ThemeResource SurfaceHover}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Opacity="0" />
+                        <Border
+                            x:Name="SelectionPlate"
+                            Background="{ThemeResource Selection}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Opacity="0" />
+                        <Border
+                            x:Name="Bar"
+                            Width="{StaticResource TopicBarWidth}"
+                            Height="{StaticResource TopicBarHeight}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource Accent}"
+                            CornerRadius="{StaticResource PaneBarRadius}"
+                            Opacity="0" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" Content="{TemplateBinding Content}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="AuthorStyle" BasedOn="{StaticResource SettingsTextStyle}" TargetType="TextBlock">

@@ -1,11 +1,29 @@
 #include "pch.h"
 #include "Controls/ItemsFocus.h"
 
+#include "Controls/RepeaterElements.h"
+
 namespace skerry
 {
 
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
+
+bool ContainsFocus(UIElement const& element)
+{
+    // Before the element is loaded nothing can have the focus.
+    const auto root = element.XamlRoot();
+    const auto focused =
+        root ? Input::FocusManager::GetFocusedElement(root).try_as<DependencyObject>() : nullptr;
+    for (auto candidate = focused; candidate; candidate = Media::VisualTreeHelper::GetParent(candidate))
+    {
+        if (candidate == element)
+        {
+            return true;
+        }
+    }
+    return false;
+}
 
 ItemsFocus::ItemsFocus(Control const& view, ItemsView list) : m_view{view}, m_list{std::move(list)} {}
 
@@ -16,18 +34,7 @@ ItemsRepeater ItemsFocus::Repeater() const
 
 bool ItemsFocus::IsInList() const
 {
-    // Before the view is loaded nothing can have the focus.
-    const auto root = m_list.XamlRoot();
-    const auto focused =
-        root ? Input::FocusManager::GetFocusedElement(root).try_as<DependencyObject>() : nullptr;
-    for (auto element = focused; element; element = Media::VisualTreeHelper::GetParent(element))
-    {
-        if (element == m_list)
-        {
-            return true;
-        }
-    }
-    return false;
+    return ContainsFocus(m_list);
 }
 
 int32_t ItemsFocus::VisibleIndex() const
@@ -63,14 +70,9 @@ void ItemsFocus::Return() const
 
 void ItemsFocus::MoveTo(int32_t index) const
 {
-    // The list searches for the entry without end if it was empty until now and has no layout yet.
-    m_list.UpdateLayout();
     BringIntoViewOptions options;
     options.AnimationDesired(false);
-    m_list.StartBringItemIntoView(index, options);
-    // The element exists only after the next layout.
-    m_list.UpdateLayout();
-    const auto element = Repeater().TryGetElement(index);
+    const auto element = BringIntoView(m_list, index, options);
     const auto view = m_view.get();
     if (element && view)
     {
@@ -81,16 +83,8 @@ void ItemsFocus::MoveTo(int32_t index) const
 
 void ItemsFocus::RunWithoutFocus(std::function<void()> change)
 {
-    if (IsInList())
+    if (m_waitingChange)
     {
-        // The repeater releases the element when it hears that the focus has left, which is later. OnLeft
-        // continues.
-        m_waitingChange = std::move(change);
-        Park();
-    }
-    else if (m_waitingChange)
-    {
-        // Replacing shows the newest content anyway, and changes of the list check whether they are outdated.
         m_waitingChange = [previous = std::move(m_waitingChange), change = std::move(change)] {
             previous();
             change();
@@ -98,8 +92,13 @@ void ItemsFocus::RunWithoutFocus(std::function<void()> change)
     }
     else
     {
-        change();
+        m_waitingChange = std::move(change);
     }
+    if (IsInList())
+    {
+        Park();
+    }
+    Continue();
 }
 
 bool ItemsFocus::IsChangeWaiting() const noexcept
@@ -107,12 +106,26 @@ bool ItemsFocus::IsChangeWaiting() const noexcept
     return static_cast<bool>(m_waitingChange);
 }
 
+void ItemsFocus::Continue()
+{
+    if (m_waitingChange && !m_isKept && !IsInList())
+    {
+        std::exchange(m_waitingChange, nullptr)();
+    }
+}
+
+void ItemsFocus::OnEntered() noexcept
+{
+    m_isKept = true;
+}
+
 void ItemsFocus::OnLeft()
 {
     // The event is also raised when the focus moves from one entry to another.
-    if (m_waitingChange && !IsInList())
+    m_isKept = IsInList();
+    if (m_isKept && m_waitingChange)
     {
-        std::exchange(m_waitingChange, nullptr)();
+        Park();
     }
 }
 

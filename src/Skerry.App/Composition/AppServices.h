@@ -2,23 +2,33 @@
 
 #include "Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
+#include "Controls/CollapsibleSections.h"
+#include "Controls/Dialog.h"
 #include "Controls/WheelScrolling.h"
 #include "FileSystem/DirectoryReader.h"
 #include "Operations/FileOperationService.h"
 #include "Platform/Logger.h"
 #include "Platform/PlatformCapabilities.h"
 #include "Platform/ShellThread.h"
+#include "Shell/FileChooser.h"
 #include "Shell/FileClipboard.h"
 #include "Shell/FileLauncher.h"
+#include "Shell/IconStore.h"
 #include "Shell/QuickAccessService.h"
 #include "Shell/ShellContextMenu.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
+#include "Themes/BackgroundImage.h"
 #include "Themes/ThemeService.h"
 #include "Updates/UpdateService.h"
+#include "ViewModels/FolderArrangements.h"
+#include "ViewModels/FilePreview.h"
+#include "ViewModels/FolderLooks.h"
 #include "ViewModels/MenuOptions.h"
+#include "ViewModels/WindowParts.h"
 #include "ViewModels/UpdateViewModel.h"
 #include "ViewModels/ViewOptions.h"
+#include "Websites/WebsiteDetails.h"
 
 namespace skerry
 {
@@ -40,17 +50,27 @@ struct AppServices
     // A separate thread, because copying may take long. Closing Skerry waits for it.
     ShellThread operationThread;
     FileOperationService fileOperations;
-    // Blocked as long as a menu is open.
+    // Blocked as long as a menu or the choice of a file is open.
     ShellThread menuThread;
     ShellContextMenu classicMenu;
+    IconStore iconStore;
     IconProvider icons;
+    FileChooser fileChooser;
+    DialogQueue dialogs;
+    // Blocked during a download.
+    ShellThread internetThread;
+    WebsiteDetails websites;
     UserSettings settings;
     ThemeService themes;
+    winrt::com_ptr<BackgroundImage> background;
     ViewOptions viewOptions;
+    FolderArrangements arrangements;
+    FolderLooks looks;
+    FilePreview previews;
     WheelScrolling scrolling;
+    CollapsibleSections sections;
     MenuOptions menuOptions;
-    // Blocked during a download.
-    ShellThread updateThread;
+    WindowParts parts;
     UpdateService updateService;
     UpdateViewModel updates;
 };

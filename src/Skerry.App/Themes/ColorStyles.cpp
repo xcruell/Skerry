@@ -281,7 +281,7 @@ std::span<const ColorStyle> ColorStyles() noexcept
 ColorPalette CreatePalette(const CustomColors& colors) noexcept
 {
     // About the same steps between the surfaces as in the styles above.
-    const ColorValue window = Opaque(colors.secondary);
+    const ColorValue window = Opaque(colors.background);
     const ColorValue accent = Opaque(colors.primary);
     const bool isDark = Contrast(window, White) > Contrast(window, Black);
     const auto shade = [&](uint8_t dark, uint8_t light) {
@@ -301,15 +301,18 @@ ColorPalette CreatePalette(const CustomColors& colors) noexcept
         .danger = Styles[0].dark.danger,
         .onDanger = Styles[0].dark.onDanger,
         .windowGlow = WithAlpha(accent, 0x38),
-        .cornerGlow = WithAlpha(accent, 0x24),
+        .cornerGlow = WithAlpha(Opaque(colors.second.value_or(colors.primary)), 0x30),
     };
 }
 
 CustomColors StandardCustomColors(bool isDark) noexcept
 {
     const ColorPalette& palette = isDark ? Styles[0].dark : Styles[0].light;
-    return {ToRgb(palette.accent), ToRgb(palette.windowBackground), ToRgb(palette.textPrimary),
-            ToRgb(palette.textSecondary)};
+    return {.primary = ToRgb(palette.accent),
+            .second = ToRgb(palette.cornerGlow),
+            .background = ToRgb(palette.windowBackground),
+            .text = ToRgb(palette.textPrimary),
+            .subtext = ToRgb(palette.textSecondary)};
 }
 
 std::array<ColorValue, 6> TextBackgrounds(const ColorPalette& palette) noexcept

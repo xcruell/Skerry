@@ -29,8 +29,9 @@ struct ThumbnailRequest
     std::wstring path;
     // Part of the cache key, so that a changed file gets a new thumbnail.
     uint64_t modified{};
-    // False for cloud placeholders: only the icon is loaded, nothing is downloaded.
-    bool mayReadContent{true};
+    // False for cloud placeholders: only the icon is loaded, nothing is downloaded. Empty if unknown, then
+    // ThumbnailService finds out.
+    std::optional<bool> mayReadContent{true};
     // The longer side of the result in physical pixels.
     int pixelSize{};
 

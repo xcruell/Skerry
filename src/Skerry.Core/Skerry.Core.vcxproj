@@ -28,11 +28,20 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Domain\DropAction.h" />
+    <ClInclude Include="Domain\BatchNames.h" />
     <ClInclude Include="Domain\EntryGrid.h" />
+    <ClInclude Include="Domain\SectionHeights.h" />
+    <ClInclude Include="Domain\TypeAhead.h" />
+    <ClInclude Include="Domain\FolderArrangement.h" />
+    <ClInclude Include="Domain\FolderLook.h" />
+    <ClInclude Include="Domain\HubGrid.h" />
+    <ClInclude Include="Domain\HubItem.h" />
+    <ClInclude Include="Domain\PathMap.h" />
     <ClInclude Include="Domain\FileError.h" />
     <ClInclude Include="Domain\FileItem.h" />
     <ClInclude Include="Domain\FileItemFormatter.h" />
     <ClInclude Include="Domain\FileName.h" />
+    <ClInclude Include="Domain\FolderDrawing.h" />
     <ClInclude Include="Domain\FolderPath.h" />
     <ClInclude Include="Domain\PinnedFolder.h" />
     <ClInclude Include="Domain\NavigationHistory.h" />
@@ -40,6 +49,7 @@
     <ClInclude Include="Domain\SortOrder.h" />
     <ClInclude Include="FileSystem\DirectoryReader.h" />
     <ClInclude Include="FileSystem\DirectoryWatcher.h" />
+    <ClInclude Include="FileSystem\TextStart.h" />
     <ClInclude Include="FileSystem\DriveReader.h" />
     <ClInclude Include="Language\Language.h" />
     <ClInclude Include="Language\Phrase.h" />
@@ -53,9 +63,11 @@
     <ClInclude Include="Platform\ShellThread.h" />
     <ClInclude Include="Platform\Utf8.h" />
     <ClInclude Include="Settings\SettingsStore.h" />
+    <ClInclude Include="Shell\FileChooser.h" />
     <ClInclude Include="Shell\FileClipboard.h" />
-    <ClInclude Include="Shell\FileDragging.h" />
     <ClInclude Include="Shell\FileLauncher.h" />
+    <ClInclude Include="Shell\HubSources.h" />
+    <ClInclude Include="Shell\IconStore.h" />
     <ClInclude Include="Shell\QuickAccessService.h" />
     <ClInclude Include="Shell\ShellContextMenu.h" />
     <ClInclude Include="Shell\ShellItems.h" />
@@ -71,18 +83,28 @@
     <ClInclude Include="Updates\StartOptions.h" />
     <ClInclude Include="Updates\UpdateInstaller.h" />
     <ClInclude Include="Updates\UpdateService.h" />
+    <ClInclude Include="Websites\PageHead.h" />
+    <ClInclude Include="Websites\WebAddress.h" />
+    <ClInclude Include="Websites\WebsiteDetails.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Domain\DropAction.cpp" />
+    <ClCompile Include="Domain\BatchNames.cpp" />
     <ClCompile Include="Domain\EntryGrid.cpp" />
+    <ClCompile Include="Domain\SectionHeights.cpp" />
+    <ClCompile Include="Domain\TypeAhead.cpp" />
+    <ClCompile Include="Domain\HubGrid.cpp" />
+    <ClCompile Include="Domain\PathMap.cpp" />
     <ClCompile Include="Domain\FileError.cpp" />
     <ClCompile Include="Domain\FileItemFormatter.cpp" />
     <ClCompile Include="Domain\FileName.cpp" />
+    <ClCompile Include="Domain\FolderDrawing.cpp" />
     <ClCompile Include="Domain\FolderPath.cpp" />
     <ClCompile Include="Domain\NavigationHistory.cpp" />
     <ClCompile Include="Domain\SortOrder.cpp" />
     <ClCompile Include="FileSystem\DirectoryReader.cpp" />
     <ClCompile Include="FileSystem\DirectoryWatcher.cpp" />
+    <ClCompile Include="FileSystem\TextStart.cpp" />
     <ClCompile Include="FileSystem\DriveReader.cpp" />
     <ClCompile Include="Language\Chinese.cpp" />
     <ClCompile Include="Language\English.cpp" />
@@ -104,9 +126,11 @@
     <ClCompile Include="Platform\ShellThread.cpp" />
     <ClCompile Include="Platform\Utf8.cpp" />
     <ClCompile Include="Settings\SettingsStore.cpp" />
+    <ClCompile Include="Shell\FileChooser.cpp" />
     <ClCompile Include="Shell\FileClipboard.cpp" />
-    <ClCompile Include="Shell\FileDragging.cpp" />
     <ClCompile Include="Shell\FileLauncher.cpp" />
+    <ClCompile Include="Shell\HubSources.cpp" />
+    <ClCompile Include="Shell\IconStore.cpp" />
     <ClCompile Include="Shell\QuickAccessService.cpp" />
     <ClCompile Include="Shell\ShellContextMenu.cpp" />
     <ClCompile Include="Shell\ShellItems.cpp" />
@@ -121,6 +145,9 @@
     <ClCompile Include="Updates\StartOptions.cpp" />
     <ClCompile Include="Updates\UpdateInstaller.cpp" />
     <ClCompile Include="Updates\UpdateService.cpp" />
+    <ClCompile Include="Websites\PageHead.cpp" />
+    <ClCompile Include="Websites\WebAddress.cpp" />
+    <ClCompile Include="Websites\WebsiteDetails.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

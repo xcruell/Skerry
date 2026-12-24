@@ -1,0 +1,97 @@
+#pragma once
+
+#include "Composition/ErrorReporter.h"
+#include "Composition/UserSettings.h"
+#include "Domain/HubGrid.h"
+#include "Websites/WebsiteDetails.h"
+
+namespace skerry
+{
+
+// The tiles of the hub. Remembers them in the settings. Use it only on the UI thread.
+class HubViewModel : public winrt::implements<HubViewModel, winrt::Windows::Foundation::IInspectable>
+{
+public:
+    // Stays the same object while the tile exists, whatever the user changes.
+    using Tile = std::shared_ptr<HubItem>;
+    using ChangedHandler = winrt::delegate<>;
+    using ItemsHandler = std::function<void(const Result<std::vector<HubItem>>&)>;
+
+    HubViewModel(UserSettings& settings, const WebsiteDetails& websites, ShellThread& shellThread,
+                 ErrorReporter& errors);
+    ~HubViewModel();
+
+    // Creates the first tiles if the hub is used for the first time.
+    [[nodiscard]] const std::vector<Tile>& Tiles();
+
+    void Add(HubItem item);
+    // Programs, files and folders.
+    void AddPaths(std::vector<std::wstring> paths);
+    // Everything from the desktop that is not there yet.
+    void AddDesktop();
+    [[nodiscard]] bool Contains(const std::wstring& path) const;
+
+    // Loads the icon of a website again if the address is new and the user wants icons.
+    void Edit(const Tile& tile, const HubItem& changed);
+    void ReloadIcon(const Tile& tile);
+    void Remove(const Tile& tile);
+    // Without an event, because the view moves its tile itself.
+    void Move(size_t from, size_t to);
+
+    [[nodiscard]] HubPlacement Placement() const noexcept;
+    void Placement(HubPlacement placement);
+    // Both only while the user is editing. grid is what the user sees: in HubPlacement::Free, all other tiles
+    // stay where they are, as far as possible.
+    void Place(const Tile& tile, HubPlace place, const HubGrid& grid);
+    void Resize(const Tile& tile, HubSpan span, const HubGrid& grid);
+
+    // Until the end of editing, changes are not saved.
+    [[nodiscard]] bool IsEditing() const noexcept;
+    void BeginEditing();
+    void SaveEditing();
+    void DiscardEditing();
+
+    // Without an event, because the user is still typing.
+    void WriteNote(const Tile& note, std::wstring text);
+
+    // Asks the website for its name, unless the user does not want that. found runs later on the UI thread,
+    // or never if there is no name, or if this function is called again.
+    void FindName(const std::wstring& address, std::function<void(std::wstring name)> found);
+    // found runs later on the UI thread.
+    void FindRecent(ItemsHandler found);
+
+    winrt::event_token Changed(ChangedHandler const& handler);
+    void Changed(winrt::event_token const& token) noexcept;
+
+private:
+    void AddMissing(std::vector<HubItem> items);
+    void LoadIcon(const Tile& tile);
+    // An icon that arrives while the user is editing must not get lost.
+    void KeepInOriginal(const Tile& tile);
+    void KeepPlaces(const Tile& tile, HubPlace place, const HubGrid& grid);
+    void Save();
+    void SaveAndReport();
+    static winrt::fire_and_forget ReadInBackground(
+        winrt::weak_ref<HubViewModel> weakSelf, winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
+        std::function<Result<std::vector<HubItem>>()> read);
+
+    UserSettings& m_settings;
+    const WebsiteDetails& m_websites;
+    ShellThread& m_shellThread;
+    ErrorReporter& m_errors;
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
+    std::vector<Tile> m_tiles;
+    // What the user goes back to when discarding the changes.
+    struct Original
+    {
+        std::vector<std::pair<Tile, HubItem>> tiles;
+        HubPlacement placement{};
+    };
+    std::optional<Original> m_original;
+    // Icons that are still being loaded are of no use after the end.
+    std::stop_source m_loading;
+    std::stop_source m_findingName;
+    winrt::event<ChangedHandler> m_changed;
+};
+
+} // namespace skerry

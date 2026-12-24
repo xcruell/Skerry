@@ -107,6 +107,18 @@ std::optional<double> ReadNumber(IJsonObject* object, const wchar_t* name)
     return number;
 }
 
+std::optional<bool> ReadFlag(IJsonObject* object, const wchar_t* name)
+{
+    const auto value = FindValue(object, name, JsonValueType_Boolean);
+    if (!value)
+    {
+        return std::nullopt;
+    }
+    boolean flag = false;
+    THROW_IF_FAILED(value->GetBoolean(&flag));
+    return flag != 0;
+}
+
 std::vector<std::wstring> ReadTexts(IJsonObject* object, const wchar_t* name)
 {
     std::vector<std::wstring> texts;

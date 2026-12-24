@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+    x:Class="Skerry.DriveTemplates"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:skerry="using:Skerry">
+    <!-- Does not include Colors.xaml like the other files: views that use this one would see those colors instead
+         of the chosen color style. -->
+    <DataTemplate x:Key="DriveTemplate" x:DataType="skerry:DriveViewModel">
+        <Button
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            AutomationProperties.HelpText="{x:Bind Status, Mode=OneWay}"
+            AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
+            Style="{StaticResource SidebarButtonStyle}"
+            Tag="{x:Bind Path}">
+            <Grid
+                x:Name="DriveContent"
+                Padding="{StaticResource DrivePadding}"
+                ColumnSpacing="{StaticResource DriveColumnSpacing}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image
+                    x:Name="DriveIcon"
+                    Width="{StaticResource SidebarIconSize}"
+                    Height="{StaticResource SidebarIconSize}"
+                    Source="{x:Bind Icon}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DriveLineSpacing}">
+                    <TextBlock
+                        x:Name="DriveName"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource BodyFontSize}"
+                        Foreground="{ThemeResource TextPrimary}"
+                        Text="{x:Bind Name, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <Grid Visibility="{x:Bind HasSpace, Mode=OneWay}">
+                        <ProgressBar Style="{StaticResource SpaceBarStyle}" Value="{x:Bind UsedPercent, Mode=OneWay}" />
+                        <ProgressBar
+                            Foreground="{ThemeResource Danger}"
+                            Style="{StaticResource SpaceBarStyle}"
+                            Visibility="{x:Bind IsAlmostFull, Mode=OneWay}"
+                            Value="{x:Bind UsedPercent, Mode=OneWay}" />
+                    </Grid>
+                    <TextBlock
+                        x:Name="DriveStatus"
+                        FontFamily="{StaticResource AppFont}"
+                        FontSize="{StaticResource CaptionFontSize}"
+                        Foreground="{ThemeResource TextSecondary}"
+                        Text="{x:Bind Status, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+        </Button>
+    </DataTemplate>
+</ResourceDictionary>

@@ -5,21 +5,30 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Height="{StaticResource TitleBarHeight}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" MinWidth="{StaticResource TitleMinWidth}" />
+            <ColumnDefinition x:Name="TitleColumn" Width="Auto" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <TextBlock
-            x:Name="TitleText"
+        <StackPanel
+            x:Name="TitlePanel"
             Margin="{StaticResource TitleBarTextMargin}"
             VerticalAlignment="Center"
-            FontFamily="{StaticResource AppFont}"
-            FontSize="{StaticResource BodyFontSize}"
-            FontWeight="SemiBold"
-            Foreground="{ThemeResource TextPrimary}"
-            TextTrimming="CharacterEllipsis" />
+            Orientation="Horizontal"
+            Spacing="{StaticResource ToolbarTextSpacing}">
+            <Image
+                x:Name="LogoImage"
+                Width="{StaticResource ToolbarIconSize}"
+                Height="{StaticResource ToolbarIconSize}" />
+            <TextBlock
+                x:Name="TitleText"
+                VerticalAlignment="Center"
+                FontFamily="{StaticResource AppFont}"
+                FontSize="{StaticResource BodyFontSize}"
+                FontWeight="SemiBold"
+                Foreground="{ThemeResource TextPrimary}" />
+        </StackPanel>
 
         <Border
             x:Name="CenterHost"

@@ -302,6 +302,26 @@ public:
         Assert::IsFalse(isPlaceholder.get_future().get());
     }
 
+    TEST_METHOD(FindsOutWhetherAFileMayBeRead)
+    {
+        const TestFolder folder;
+        const auto path = folder.Path() / L"image.png";
+        WritePng(path, {16, 16}, Red, Blue);
+        ThumbnailService service{FailOnUnexpectedError()};
+        const auto isImage = [&] {
+            std::promise<bool> result;
+            service.Request({path.wstring(), 0, std::nullopt, 48}, {}, [&](auto thumbnail) {
+                result.set_value(thumbnail.Value()->originalSize.has_value());
+            });
+            return result.get_future().get();
+        };
+        // The same attribute that marks a file in the cloud.
+        Assert::IsTrue(SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_OFFLINE));
+        Assert::IsFalse(isImage());
+        Assert::IsTrue(SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL));
+        Assert::IsTrue(isImage());
+    }
+
     TEST_METHOD(NeverCompletesStoppedRequests)
     {
         const TestFolder folder;

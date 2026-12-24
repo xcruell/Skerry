@@ -5,6 +5,7 @@
 #endif
 
 #include "Controls/DeletionQuestion.h"
+#include "Controls/ItemsFocus.h"
 #include "Language/Language.h"
 #include "Views/AddressBarView.xaml.h"
 #include "Views/FolderItemsView.xaml.h"
@@ -17,15 +18,19 @@ using namespace Microsoft::UI::Xaml::Controls;
 using namespace Microsoft::UI::Xaml::Input;
 using skerry::CommandId;
 using skerry::FolderState;
+using skerry::PaneState;
 using Windows::System::VirtualKey;
 using Windows::System::VirtualKeyModifiers;
 
 FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
                        const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
-                       skerry::IconProvider& icons, skerry::ErrorReporter& errors)
+                       skerry::IconProvider& icons, const skerry::UserSettings& settings,
+                       skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
+                       skerry::ErrorReporter& errors, std::function<void()> activate)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
       m_menuOptions{menuOptions}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
-      m_errors{errors}
+      m_previews{previews}, m_settings{settings}, m_dialogs{dialogs}, m_errors{errors},
+      m_activate{std::move(activate)}, m_state{PaneState::Hidden}
 {
 }
 
@@ -46,7 +51,9 @@ void FolderView::InitializeComponent()
     });
     AddShortcuts();
     ConnectMouseButtons();
-    m_items = make_self<FolderItemsView>(m_tab, m_options, m_menuOptions, m_scrolling, m_icons, m_errors);
+    ConnectActivation();
+    m_items = make_self<FolderItemsView>(m_tab, m_options, m_menuOptions, m_scrolling, m_icons, m_settings,
+                                         m_previews, m_dialogs, m_errors);
     ItemsHost().Child(*m_items);
 
     // Fast folders appear at once. A hint that flashes up every time would only disturb.
@@ -64,7 +71,7 @@ void FolderView::InitializeComponent()
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(L"Folder view", [&] {
-                if (self->Visibility() == Visibility::Visible)
+                if (self->m_state != PaneState::Hidden)
                 {
                     self->Update();
                 }
@@ -81,7 +88,7 @@ void FolderView::InitializeComponent()
         [weakSelf = get_weak()](std::wstring description, std::function<void()> confirmed) {
             if (const auto self = weakSelf.get())
             {
-                skerry::AskForPermanentDeletion(*self, std::move(description), self->m_errors,
+                skerry::AskForPermanentDeletion(*self, std::move(description), self->m_dialogs,
                                                 std::move(confirmed));
             }
         });
@@ -93,7 +100,7 @@ void FolderView::AddShortcuts()
     {
         if (command.shortcut && command.shortcut->key != VirtualKey::None)
         {
-            const auto execute = [this, id = command.id] { m_commands.Execute(id); };
+            const auto execute = [&command] { command.Run(); };
             AddShortcut(command.shortcut->key, command.shortcut->modifiers, execute, command.isForFiles);
             if (command.shortcut->alternativeKey != VirtualKey::None)
             {
@@ -103,6 +110,7 @@ void FolderView::AddShortcuts()
         }
     }
     const auto focusAddress = [this] { m_address->FocusAddress(); };
+    AddShortcut(VirtualKey::F4, VirtualKeyModifiers::None, focusAddress);
     AddShortcut(VirtualKey::L, VirtualKeyModifiers::Control, focusAddress);
     AddShortcut(VirtualKey::D, VirtualKeyModifiers::Menu, focusAddress);
 }
@@ -115,8 +123,8 @@ void FolderView::AddShortcut(VirtualKey key, VirtualKeyModifiers modifiers, std:
     accelerator.Modifiers(modifiers);
     accelerator.Invoked(Guarded(
         [action, isForFiles](FolderView& self, auto&&, KeyboardAcceleratorInvokedEventArgs const& args) {
-            // The shortcuts of tabs in the background are registered as well.
-            if (self.Visibility() != Visibility::Visible || (isForFiles && !self.AreFilesInFocus()))
+            // The shortcuts of the other tabs are registered as well.
+            if (self.m_state != PaneState::Active || (isForFiles && !self.AreFilesInFocus()))
             {
                 return;
             }
@@ -151,20 +159,56 @@ bool FolderView::AreFilesInFocus()
            });
 }
 
-void FolderView::IsActive(bool isActive)
+void FolderView::State(PaneState state, bool isSplit)
 {
-    m_items->IsActive(isActive);
-    Visibility(isActive ? Visibility::Visible : Visibility::Collapsed);
-    if (isActive)
+    PaneHeading().Visibility(isSplit ? Visibility::Visible : Visibility::Collapsed);
+    // Not collapsed, so that both headings stay equally high.
+    ActiveBar().Opacity(state == PaneState::Active ? 1 : 0);
+    const PaneState previous = std::exchange(m_state, state);
+    if (previous == state)
     {
-        Update();
-        FocusItems();
-        m_folder->Resume();
+        return;
     }
-    else
+    m_items->State(state);
+    Visibility(state == PaneState::Hidden ? Visibility::Collapsed : Visibility::Visible);
+    if (state == PaneState::Hidden)
     {
         m_folder->Pause();
+        return;
     }
+    if (previous == PaneState::Hidden)
+    {
+        Update();
+    }
+    // A click already moves the focus to where the user wants it.
+    if (state == PaneState::Active && !skerry::ContainsFocus(*this))
+    {
+        FocusItems();
+    }
+    if (previous == PaneState::Hidden)
+    {
+        m_folder->Resume();
+    }
+}
+
+void FolderView::ConnectActivation()
+{
+    const auto activate = Guarded([](FolderView& self, auto&&...) {
+        if (self.m_state == PaneState::Beside)
+        {
+            self.m_activate();
+        }
+    });
+    // Entries mark this event as handled.
+    constexpr bool HandledToo = true;
+    AddHandler(UIElement::PointerPressedEvent(), box_value(PointerEventHandler{activate}), HandledToo);
+    GotFocus(Guarded([](FolderView& self, auto&&, auto&&) {
+        // The event arrives late. By now, the focus may have moved on to the other side.
+        if (self.m_state == PaneState::Beside && skerry::ContainsFocus(self))
+        {
+            self.m_activate();
+        }
+    }));
 }
 
 UIElement FolderView::Toolbar() const
@@ -201,6 +245,7 @@ void FolderView::ConnectMouseButtons()
 
 void FolderView::Update()
 {
+    PaneName().Text(m_folder->Folder().Name());
     UpdateFooter();
     NoticeText().Text(m_folder->Notice());
     NoticeBar().Visibility(m_folder->Notice().empty() ? Visibility::Collapsed : Visibility::Visible);

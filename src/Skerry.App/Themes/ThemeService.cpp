@@ -114,6 +114,10 @@ ThemeService::ThemeService(UserSettings& settings) : m_settings{settings}, m_sty
     {
         m_style = &m_customStyle;
     }
+    if (IsStyleRandom())
+    {
+        ChooseRandomStyle();
+    }
     ApplyStyle();
 }
 
@@ -144,6 +148,32 @@ void ThemeService::Choose(Appearance appearance)
 {
     m_settings.Change([appearance](Settings& settings) { settings.appearance = appearance; });
     ApplyAppearance();
+}
+
+bool ThemeService::IsStyleRandom() const noexcept
+{
+    return m_settings.Current().usesRandomColorStyle;
+}
+
+void ThemeService::IsStyleRandom(bool isRandom)
+{
+    m_settings.Change([isRandom](Settings& settings) { settings.usesRandomColorStyle = isRandom; });
+}
+
+void ThemeService::ChooseRandomStyle()
+{
+    std::vector<const ColorStyle*> others;
+    for (const ColorStyle& style : ColorStyles())
+    {
+        // The same style twice in a row would look as if nothing had happened.
+        if (&style != m_style)
+        {
+            others.push_back(&style);
+        }
+    }
+    std::random_device random;
+    m_style = others.at(std::uniform_int_distribution<size_t>{0, others.size() - 1}(random));
+    m_settings.Change([this](Settings& settings) { settings.colorStyle = m_style->id; });
 }
 
 const ColorStyle& ThemeService::CustomStyle() const noexcept

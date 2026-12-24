@@ -1,16 +1,18 @@
 #include "pch.h"
 #include "Views/EntryDragging.h"
 
-#include "Composition/UiThread.h"
+#include "Controls/FileDrag.h"
 #include "Controls/RepeaterElements.h"
 #include "Language/Language.h"
-#include "Shell/FileDragging.h"
 
 namespace skerry
 {
 
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
+using namespace winrt::Windows::Storage;
+using winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation;
+using winrt::Windows::Foundation::IAsyncOperation;
 
 namespace
 {
@@ -32,10 +34,85 @@ bool IsOnName(UIElement const& entry, ViewMode mode, Input::PointerRoutedEventAr
     return true;
 }
 
+struct DraggedEntry
+{
+    std::wstring path;
+    bool isFolder;
+};
+
+// The Windows Explorer shows a menu if it may choose between several operations: WinUI does not tell it that
+// the left button was used.
+DataPackageOperation OperationsFor(OutsideDrop drop)
+{
+    switch (drop)
+    {
+    case OutsideDrop::Copy:
+        return DataPackageOperation::Copy;
+    case OutsideDrop::Move:
+        return DataPackageOperation::Move;
+    case OutsideDrop::Ask:
+        return DataPackageOperation::Copy | DataPackageOperation::Move | DataPackageOperation::Link;
+    }
+    FAIL_FAST();
+}
+
+// Other programs receive the files as objects of Windows, which takes a moment. WinUI waits for it.
+winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<DraggedEntry> entries,
+                                    OutsideDrop drop, winrt::com_ptr<FolderViewModel> folder,
+                                    ErrorReporter& errors)
+{
+    const auto deferral = args.GetDeferral();
+    const auto complete = wil::scope_exit([&] { deferral.Complete(); });
+    try
+    {
+        // All at once, because one after the other would be slow for many files.
+        std::vector<IAsyncOperation<StorageFolder>> folders;
+        std::vector<IAsyncOperation<StorageFile>> files;
+        for (const DraggedEntry& entry : entries)
+        {
+            if (entry.isFolder)
+            {
+                folders.push_back(StorageFolder::GetFolderFromPathAsync(entry.path));
+            }
+            else
+            {
+                files.push_back(StorageFile::GetFileFromPathAsync(entry.path));
+            }
+        }
+        const auto items = winrt::single_threaded_vector<IStorageItem>();
+        for (const auto& operation : folders)
+        {
+            items.Append(co_await operation);
+        }
+        for (const auto& operation : files)
+        {
+            items.Append(co_await operation);
+        }
+        args.Data().SetStorageItems(items, false);
+        MarkAsOwn(args.Data());
+        args.AllowedOperations(OperationsFor(drop));
+    }
+    catch (const winrt::hresult_error& error)
+    {
+        // For example because another program has deleted the file in the meantime.
+        args.Cancel(true);
+        errors.Guard(L"Dragging", [&] {
+            folder->ShowNotice(std::format(L"{} {}", CurrentTexts().draggingFailed(),
+                                           FileError::FromHresult(error.code(), {}).Message()));
+        });
+    }
+    catch (...)
+    {
+        args.Cancel(true);
+        errors.ReportCurrentException(L"Dragging");
+    }
+}
+
 } // namespace
 
-EntryDragging::EntryDragging(FolderTabs::Tab tab, ItemsView list, ErrorReporter& errors)
-    : m_tab{std::move(tab)}, m_list{std::move(list)}, m_errors{errors}
+EntryDragging::EntryDragging(FolderTabs::Tab tab, ItemsView list, const UserSettings& settings,
+                             ErrorReporter& errors)
+    : m_tab{std::move(tab)}, m_list{std::move(list)}, m_settings{settings}, m_errors{errors}
 {
 }
 
@@ -68,21 +145,16 @@ void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& a
         {
             SelectOnly(m_list, static_cast<int32_t>(index));
         }
-        // WinUI hides from other programs which mouse button is pressed, and the Windows Explorer then asks
-        // what to do with the files. Therefore Windows itself does the dragging, after this event is over.
-        args.Cancel(true);
-        entry.ReleasePointerCaptures();
-        // False only if the window is closing.
-        PostToUiThread(m_list.DispatcherQueue(),
-                       [folder = m_tab->folder, paths = m_tab->files->Target().paths, &errors = m_errors] {
-                           errors.Guard(L"Dragging", [&] {
-                               if (const auto error = DragFiles(paths))
-                               {
-                                   folder->ShowNotice(std::format(L"{} {}", CurrentTexts().draggingFailed(),
-                                                                  error->Message()));
-                               }
-                           });
-                       });
+        // Not the drag and drop of Windows itself: WinUI receives the mouse in a way that it does not
+        // understand, and the window would freeze until the button is released.
+        std::vector<DraggedEntry> entries;
+        for (const auto& selected : m_list.SelectedItems())
+        {
+            const auto file = selected.as<winrt::Skerry::FileItemViewModel>();
+            entries.push_back(
+                {m_tab->folder->Folder().PathOf(std::wstring_view{file.Name()}), file.IsFolder()});
+        }
+        ProvideFiles(args, std::move(entries), m_settings.Current().outsideDrop, m_tab->folder, m_errors);
     });
 }
 

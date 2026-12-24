@@ -83,7 +83,12 @@ public:
 
     TEST_METHOD(CustomColorsAreUsedAsPicked)
     {
-        const ColorPalette palette = CreatePalette({0xFF8000, 0x102030, 0xFFFFFF, 0xC0C0C0});
+        const ColorPalette palette = CreatePalette({.primary = 0xFF8000,
+                                                    .second = 0x00AA11,
+                                                    .background = 0x102030,
+                                                    .text = 0xFFFFFF,
+                                                    .subtext = 0xC0C0C0});
+        Assert::IsTrue(palette.windowGlow.red == 0xFF && palette.cornerGlow.green == 0xAA);
         Assert::IsTrue(palette.accent.red == 0xFF && palette.accent.green == 0x80 &&
                        palette.accent.blue == 0);
         Assert::AreEqual(1.0, Contrast(palette.windowBackground, {255, 0x10, 0x20, 0x30}));

@@ -191,7 +191,8 @@ HRESULT GetShellImage(IShellItemImageFactory& item, const ThumbnailRequest& requ
                       wil::unique_hbitmap& bitmap)
 {
     const SIZE size{request.pixelSize, request.pixelSize};
-    if (request.mayReadContent && SUCCEEDED(item.GetImage(size, SIIGBF_THUMBNAILONLY, &bitmap)))
+    if (request.mayReadContent.value_or(false) &&
+        SUCCEEDED(item.GetImage(size, SIIGBF_THUMBNAILONLY, &bitmap)))
     {
         return S_OK;
     }
@@ -384,7 +385,7 @@ std::shared_ptr<const Thumbnail> FindStoredThumbnail(const ThumbnailRequest& req
 
 Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& request)
 {
-    if (request.mayReadContent && IsImageFile(request.path))
+    if (request.mayReadContent.value_or(false) && IsImageFile(request.path))
     {
         if (auto image = LoadImageFile(request))
         {

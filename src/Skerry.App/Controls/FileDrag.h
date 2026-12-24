@@ -26,6 +26,15 @@ struct DropOffer
 using FindDropOffer = std::function<std::optional<DropOffer>(
     winrt::Microsoft::UI::Xaml::DragEventArgs const& args, const DraggedFiles& files)>;
 
+// Marks files that Skerry itself drags. They may be dropped anywhere in Skerry, even if other programs are
+// only allowed to copy them.
+void MarkAsOwn(winrt::Windows::ApplicationModel::DataTransfer::DataPackage const& data);
+
+// What to report to Windows for the wanted operation. Empty if the program that drags the files forbids it.
+[[nodiscard]] std::optional<winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation>
+PermittedOperation(winrt::Microsoft::UI::Xaml::DragEventArgs const& args,
+                   winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation wanted);
+
 // Copies or moves the files into folder. Drive and keys decide which, as in the Windows Explorer.
 [[nodiscard]] std::optional<DropOffer> OfferFolder(winrt::Microsoft::UI::Xaml::DragEventArgs const& args,
                                                    const DraggedFiles& files, const std::wstring& folder,

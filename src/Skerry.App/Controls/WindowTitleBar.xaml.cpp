@@ -30,6 +30,36 @@ void WindowTitleBar::Title(hstring const& value)
     TitleText().Text(value);
 }
 
+Media::ImageSource WindowTitleBar::Logo()
+{
+    return LogoImage().Source();
+}
+
+void WindowTitleBar::Logo(Media::ImageSource const& value)
+{
+    LogoImage().Source(value);
+}
+
+bool WindowTitleBar::IsTitleVisible()
+{
+    return TitlePanel().Visibility() == Visibility::Visible;
+}
+
+void WindowTitleBar::IsTitleVisible(bool value)
+{
+    TitlePanel().Visibility(value ? Visibility::Visible : Visibility::Collapsed);
+}
+
+double WindowTitleBar::TitleWidth()
+{
+    return TitleColumn().MinWidth();
+}
+
+void WindowTitleBar::TitleWidth(double value)
+{
+    TitleColumn().MinWidth(value);
+}
+
 FrameworkElement WindowTitleBar::Center()
 {
     return CenterHost().Child().try_as<FrameworkElement>();

@@ -37,7 +37,6 @@ void QuickAccessView::InitializeComponent()
 {
     QuickAccessViewT::InitializeComponent();
     const skerry::Texts& texts = skerry::CurrentTexts();
-    Heading().Text(texts.quickAccess());
     TidyUpButton().Content(box_value(hstring{texts.tidyUp()}));
     ImportButton().Content(box_value(hstring{texts.importFromWindows()}));
     AddLayouts();

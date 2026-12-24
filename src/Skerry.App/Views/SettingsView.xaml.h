@@ -2,13 +2,19 @@
 
 #include "SettingsView.g.h"
 
-#include "Composition/ErrorReporter.h"
-#include "Composition/UserSettings.h"
+#include "Controls/CollapsibleSections.h"
+#include "Controls/SizeSlider.h"
 #include "Controls/WheelScrolling.h"
+#include "Shell/FileChooser.h"
+#include "Themes/BackgroundImage.h"
 #include "Themes/ThemeService.h"
+#include "ViewModels/CommandRegistry.h"
+#include "ViewModels/FolderArrangements.h"
+#include "ViewModels/HubViewModel.h"
 #include "ViewModels/MenuOptions.h"
 #include "ViewModels/SidebarViewModel.h"
 #include "ViewModels/UpdateViewModel.h"
+#include "ViewModels/WindowParts.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -23,31 +29,62 @@ struct SettingsView : SettingsViewT<SettingsView>
         std::function<void()> closeProgram;
     };
 
-    SettingsView(skerry::UserSettings& settings, skerry::ThemeService& themes,
-                 com_ptr<skerry::SidebarViewModel> sidebar, skerry::WheelScrolling& scrolling,
-                 skerry::MenuOptions& menu, skerry::UpdateViewModel& updates, skerry::ErrorReporter& errors,
-                 WindowActions window);
+    struct Services
+    {
+        skerry::UserSettings& settings;
+        skerry::ThemeService& themes;
+        com_ptr<skerry::BackgroundImage> background;
+        const skerry::FileChooser& chooser;
+        com_ptr<skerry::SidebarViewModel> sidebar;
+        com_ptr<skerry::HubViewModel> hub;
+        skerry::WheelScrolling& scrolling;
+        skerry::CollapsibleSections& sections;
+        skerry::ViewOptions& options;
+        skerry::WindowParts& parts;
+        skerry::FolderArrangements& arrangements;
+        skerry::MenuOptions& menu;
+        skerry::UpdateViewModel& updates;
+        const skerry::CommandRegistry& commands;
+        skerry::IconProvider& icons;
+        skerry::ErrorReporter& errors;
+    };
+
+    SettingsView(Services services, WindowActions window);
     ~SettingsView();
 
     void InitializeComponent();
 
 private:
-    void ShowTexts();
-    void ShowLanguages();
-    void ConnectScrollSpeed();
-    void ShowScrollSpeed();
-    void ConnectUpdates();
-    void ShowUpdates();
+    using StackPanel = Microsoft::UI::Xaml::Controls::StackPanel;
 
-    skerry::UserSettings& m_settings;
-    skerry::ThemeService& m_themes;
-    com_ptr<skerry::SidebarViewModel> m_sidebar;
-    skerry::WheelScrolling& m_scrolling;
-    skerry::MenuOptions& m_menu;
-    skerry::UpdateViewModel& m_updates;
-    skerry::ErrorReporter& m_errors;
+    void AddTopic(const wchar_t* name, skerry::Icon icon, void (SettingsView::*show)());
+    // Without their names, the topics fit into a narrow window as well.
+    void FitTopics();
+    void ShowAppearance();
+    void ShowSidebar();
+    void ShowFolders();
+    void ShowHub();
+    void ShowInput();
+    void ShowMenu();
+    void ShowLanguage();
+    void ShowAbout();
+
+    void AddSwitch(StackPanel const& card, const wchar_t* name, bool isOn, std::function<void(bool)> change);
+    void AddSwitch(StackPanel const& card, const wchar_t* name, bool skerry::Settings::* setting);
+    // Several sliders and a button that resets them.
+    void AddSizes(StackPanel const& card, std::vector<skerry::SizeKind> kinds);
+    void AddTextSize(StackPanel const& card);
+    void AddParts(StackPanel const& card, bool areInSidebar);
+    // Runs now, and whenever a setting changes elsewhere, as long as the topic is shown.
+    void KeepUpdated(std::function<void()> update);
+    void Update();
+
+    Services m_services;
     WindowActions m_window;
-    winrt::event_token m_updatesChanged;
+    std::vector<Microsoft::UI::Xaml::Controls::TextBlock> m_topicNames;
+    std::vector<std::function<void()>> m_updates;
+    event_token m_optionsChanged;
+    event_token m_updatesChanged;
 };
 
 } // namespace winrt::Skerry::implementation

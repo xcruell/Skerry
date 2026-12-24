@@ -1,9 +1,11 @@
 #include <Windows.h>
 #include <CppUnitTest.h>
 
+#include "Domain/BatchNames.h"
 #include "Domain/FileItemFormatter.h"
 #include "Domain/FolderPath.h"
 #include "Domain/NavigationHistory.h"
+#include "Domain/SectionHeights.h"
 #include "Domain/SortOrder.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -193,6 +195,83 @@ public:
         const FileError other = FileError::FromHresult(E_NOTIMPL, L"");
         Assert::IsTrue(other.kind == FileErrorKind::Other);
         Assert::IsTrue(other.Message().find(L"0x80004001") != std::wstring::npos);
+    }
+};
+
+TEST_CLASS(SectionHeightsTests)
+{
+public:
+    TEST_METHOD(SectionsGetWhatTheyWant)
+    {
+        Assert::IsTrue(DivideHeight(600, 80, {{200, 80}, {150, 80}}) == std::vector<double>{200, 150});
+    }
+
+    TEST_METHOD(UpperSectionsShrinkFirst)
+    {
+        Assert::IsTrue(DivideHeight(400, 80, {{200, 80}, {150, 80}}) == std::vector<double>{170, 150});
+        Assert::IsTrue(DivideHeight(280, 80, {{200, 80}, {150, 80}}) == std::vector<double>{80, 120});
+    }
+
+    TEST_METHOD(NoSectionBecomesSmallerThanItsMinimum)
+    {
+        Assert::IsTrue(DivideHeight(0, 80, {{200, 80}, {150, 40}}) == std::vector<double>{80, 40});
+        Assert::IsTrue(DivideHeight(600, 80, {{0, 0}, {20, 80}}) == std::vector<double>{0, 80});
+        Assert::IsTrue(DivideHeight(600, 80, {}).empty());
+    }
+};
+
+TEST_CLASS(BatchNamesTests)
+{
+    using Names = std::vector<std::wstring>;
+    using Order = std::vector<size_t>;
+
+    static std::vector<FileItem> Files(const Names& names)
+    {
+        std::vector<FileItem> items;
+        for (const std::wstring& name : names)
+        {
+            items.push_back({.name = name});
+        }
+        return items;
+    }
+
+public:
+    TEST_METHOD(PatternsReplaceTheNameButNotTheExtension)
+    {
+        const auto files = Files({L"a.txt", L"b.tar"});
+        Assert::IsTrue(NumberedNames(files, L"Trip", 1) == Names{L"Trip 1.txt", L"Trip 2.tar"});
+        Assert::IsTrue(NumberedNames(files, L"###-*", 9) == Names{L"009-a.txt", L"010-b.tar"});
+        Assert::IsTrue(NumberedNames(files, L"old *", 1) == Names{L"old a.txt", L"old b.tar"});
+        Assert::IsTrue(NumberedNames({{.name = L"v1.2", .isFolder = true}}, L"*!", 1) == Names{L"v1.2!"});
+    }
+
+    TEST_METHOD(TextIsReplacedEverywhereInTheName)
+    {
+        Assert::IsTrue(ReplacedNames(Files({L"a_b_c.a_b"}), L"_", L" ") == Names{L"a b c.a_b"});
+        Assert::IsTrue(ReplacedNames(Files({L"aa.txt"}), L"a", L"aa") == Names{L"aaaa.txt"});
+        Assert::IsTrue(ReplacedNames(Files({L"a.txt"}), L"", L"x") == Names{L"a.txt"});
+    }
+
+    TEST_METHOD(OccupiedNamesAreFreedFirst)
+    {
+        const auto order = OrderRenamings(Files({L"1", L"2", L"3", L"x"}), {L"2", L"3", L"4", L"x"}, {});
+        Assert::IsTrue(order.Value() == Order{2, 1, 0});
+        // Another spelling of the own name is not occupied.
+        Assert::IsTrue(OrderRenamings(Files({L"a"}), {L"A"}, {}).Value() == Order{0});
+    }
+
+    TEST_METHOD(TakenNamesAreRefused)
+    {
+        const auto isRefused = [](const Names& names, const Names& newNames, const Names& others,
+                                  FileErrorKind kind) {
+            const auto order = OrderRenamings(Files(names), newNames, others);
+            return !order.HasValue() && order.Error().kind == kind;
+        };
+        Assert::IsTrue(isRefused({L"a"}, {L"B"}, {L"b"}, FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a", L"b"}, {L"c", L"C"}, {}, FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"b"}, {}, FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"a"}, {}, FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a"}, {L"a:"}, {}, FileErrorKind::InvalidName));
     }
 };
 

@@ -52,9 +52,9 @@ const wchar_t* NameOf(SpecialFolder folder)
 } // namespace
 
 SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconProvider& icons,
-                                   UserSettings& settings, ErrorReporter& errors)
-    : m_windowsQuickAccess{windowsQuickAccess}, m_icons{icons}, m_settings{settings}, m_errors{errors},
-      m_dispatcher{DispatcherQueue::GetForCurrentThread()},
+                                   FolderLooks& looks, UserSettings& settings, ErrorReporter& errors)
+    : m_windowsQuickAccess{windowsQuickAccess}, m_icons{icons}, m_looks{looks}, m_settings{settings},
+      m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()},
       m_pinnedFolders{winrt::single_threaded_observable_vector<IInspectable>()},
       m_computerFolders{winrt::single_threaded_observable_vector<IInspectable>()},
       m_drives{winrt::single_threaded_observable_vector<IInspectable>()}
@@ -69,6 +69,25 @@ SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconP
     for (const auto& [folder, path] : skerry::ComputerFolders())
     {
         m_computerFolders.Append(CreateEntry({NameOf(folder), path.wstring()}));
+    }
+    m_looksChanged = m_looks.Changed([this] { m_errors.Guard(ErrorContext, [&] { ShowLooks(); }); });
+}
+
+SidebarViewModel::~SidebarViewModel()
+{
+    m_looks.Changed(m_looksChanged);
+}
+
+void SidebarViewModel::ShowLooks()
+{
+    for (const ItemList& folders : {m_pinnedFolders, m_computerFolders})
+    {
+        for (const auto& entry : folders)
+        {
+            const auto folder =
+                winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>());
+            folder->Icon(m_looks.IconOf(folder->Folder().path));
+        }
     }
 }
 
@@ -182,23 +201,6 @@ void SidebarViewModel::ReadFromWindows(std::function<void(const std::vector<Pinn
         });
 }
 
-bool SidebarViewModel::IsExpanded(const std::wstring& section) const
-{
-    const auto& collapsed = m_settings.Current().collapsedSections;
-    return std::ranges::find(collapsed, section) == collapsed.end();
-}
-
-void SidebarViewModel::IsExpanded(const std::wstring& section, bool isExpanded)
-{
-    m_settings.Change([&](Settings& settings) {
-        std::erase(settings.collapsedSections, section);
-        if (!isExpanded)
-        {
-            settings.collapsedSections.push_back(section);
-        }
-    });
-}
-
 QuickAccessLayout SidebarViewModel::Layout() const noexcept
 {
     return m_settings.Current().quickAccessLayout;
@@ -236,39 +238,17 @@ void SidebarViewModel::ShowCurrentFolder(const std::wstring& path)
 
 IInspectable SidebarViewModel::CreateEntry(const PinnedFolder& folder)
 {
-    return winrt::make<FolderImplementation>(folder, IconFor(folder));
-}
-
-IconProvider::ImageSource SidebarViewModel::IconFor(const PinnedFolder& folder)
-{
-    const auto special = IdentifySpecialFolder(folder.path);
-    if (!special)
-    {
-        return m_icons.Get(Icon::Folder);
-    }
-    switch (*special)
-    {
-    case SpecialFolder::Home:
-        return m_icons.Get(Icon::Home);
-    case SpecialFolder::Desktop:
-        return m_icons.Get(Icon::Desktop);
-    case SpecialFolder::Documents:
-        return m_icons.Get(Icon::Documents);
-    case SpecialFolder::Downloads:
-        return m_icons.Get(Icon::Downloads);
-    case SpecialFolder::Music:
-        return m_icons.Get(Icon::Music);
-    case SpecialFolder::Pictures:
-        return m_icons.Get(Icon::Pictures);
-    case SpecialFolder::Videos:
-        return m_icons.Get(Icon::Videos);
-    }
-    FAIL_FAST();
+    return winrt::make<FolderImplementation>(folder, m_looks.IconOf(folder.path));
 }
 
 void SidebarViewModel::RefreshDrives()
 {
-    auto drives = ListDrives();
+    auto [drives, error] = ListDrives();
+    // This runs whenever the window comes to the front. One message is enough.
+    if (error && !std::exchange(m_isDriveErrorReported, true))
+    {
+        m_errors.Report(ErrorContext, std::format(L"{}\n{}", error->path, error->Message()));
+    }
     if (drives != m_shownDrives)
     {
         m_shownDrives = std::move(drives);

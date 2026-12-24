@@ -5,6 +5,7 @@
 #endif
 
 #include "Controls/ChoiceButton.h"
+#include "Controls/SwitchButton.h"
 #include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 
@@ -14,16 +15,19 @@ namespace winrt::Skerry::implementation
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 using skerry::CommandId;
+using skerry::SizeKind;
 
-ViewOptionsView::ViewOptionsView(skerry::ViewOptions& options, skerry::FolderTabs::Tab tab,
-                                 skerry::ErrorReporter& errors)
-    : m_options{options}, m_tab{std::move(tab)}, m_commands{*m_tab->commands}, m_errors{errors}
+ViewOptionsView::ViewOptionsView(skerry::ViewOptions& options, const skerry::FolderArrangements& arrangements,
+                                 skerry::FolderTabs::Tab tab, skerry::ErrorReporter& errors)
+    : m_options{options}, m_arrangements{arrangements}, m_tab{std::move(tab)}, m_commands{*m_tab->commands},
+      m_errors{errors}
 {
 }
 
 ViewOptionsView::~ViewOptionsView()
 {
     m_options.Changed(m_optionsChanged);
+    m_tab->folder->Changed(m_folderChanged);
 }
 
 void ViewOptionsView::InitializeComponent()
@@ -31,8 +35,6 @@ void ViewOptionsView::InitializeComponent()
     ViewOptionsViewT::InitializeComponent();
     const skerry::Texts& texts = skerry::CurrentTexts();
     ModeHeading().Text(texts.view());
-    TileSizeHeading().Text(texts.tileSize());
-    Automation::AutomationProperties::SetName(TileSizeSlider(), texts.tileSize());
     SortHeading().Text(texts.sortBy());
     DirectionHeading().Text(texts.order());
     AddChoices(ModeChoices(), L"ChoiceWidth",
@@ -42,19 +44,32 @@ void ViewOptionsView::InitializeComponent()
         {CommandId::SortByName, CommandId::SortByModified, CommandId::SortByType, CommandId::SortBySize});
     AddChoices(DirectionChoices(), L"WideChoiceWidth", {CommandId::SortAscending, CommandId::SortDescending});
 
-    TileSizeSlider().Maximum(m_options.MaximumTileSize());
-    TileSizeSlider().Minimum(m_options.MinimumTileSize());
-    Update();
-    TileSizeSlider().ValueChanged([&options = m_options, &errors = m_errors](auto&&, auto const& args) {
-        errors.Guard(L"Tile size", [&] { options.TileSize(args.NewValue()); });
+    for (const SizeKind kind : {SizeKind::Tiles, SizeKind::Rows, SizeKind::RowSpacing})
+    {
+        m_sizeSliders.emplace_back(kind, skerry::CreateSizeSlider(m_options, kind, m_errors));
+        SizeSliders().Children().Append(m_sizeSliders.back().second.Element());
+    }
+    const skerry::Command& split = m_commands.Find(CommandId::SplitView);
+    const auto splitSwitch = skerry::CreateSwitchButton(hstring{split.name}, split.isChecked(), m_errors,
+                                                        [&split](bool) { split.execute(); });
+    ToolTipService::SetToolTip(splitSwitch, box_value(split.shortcut->Text()));
+    Switches().Children().Append(splitSwitch);
+    UseForAllButton().Content(box_value(hstring{texts.useViewForAll()}));
+    UseForAllButton().Visibility(m_arrangements.AreRemembered() ? Visibility::Visible
+                                                                : Visibility::Collapsed);
+    UseForAllButton().Click([folder = m_tab->folder, &errors = m_errors](auto&&, auto&&) {
+        errors.Guard(L"View", [&] { folder->UseArrangementForAll(); });
     });
-    // The slider belongs to the tiles only, so it appears and disappears while the panel is open.
-    m_optionsChanged = m_options.Changed([weakSelf = get_weak()] {
+    Update();
+    const auto update = [weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(L"View", [&] { self->Update(); });
         }
-    });
+    };
+    m_optionsChanged = m_options.Changed(update);
+    // Every mode has its own sliders, so they appear and disappear while the panel is open.
+    m_folderChanged = m_tab->folder->Changed(update);
 }
 
 void ViewOptionsView::AddChoices(Panel const& panel, const wchar_t* width,
@@ -87,9 +102,13 @@ void ViewOptionsView::Update()
             choice.IsChecked(true);
         }
     }
-    TileSizeSlider().Value(m_options.TileSize());
-    TileSizePanel().Visibility(m_options.Mode() == skerry::ViewMode::Tiles ? Visibility::Visible
-                                                                           : Visibility::Collapsed);
+    const bool hasTiles = m_tab->folder->Arrangement().mode == skerry::ViewMode::Tiles;
+    for (const auto& [kind, slider] : m_sizeSliders)
+    {
+        slider.Update();
+        const bool isForTiles = kind == SizeKind::Tiles;
+        slider.Element().Visibility(isForTiles == hasTiles ? Visibility::Visible : Visibility::Collapsed);
+    }
 }
 
 } // namespace winrt::Skerry::implementation

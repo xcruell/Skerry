@@ -68,6 +68,46 @@
         <Setter Property="Foreground" Value="{ThemeResource OnDanger}" />
     </Style>
 
+    <Style x:Key="LookTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+        <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimary}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- The content of a text file. -->
+    <Style x:Key="PreviewTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Consolas" />
+        <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimary}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="ExampleTextStyle" BasedOn="{StaticResource LookTextStyle}" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+
+    <Style x:Key="FormHintStyle" BasedOn="{StaticResource LookTextStyle}" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource CaptionFontSize}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style x:Key="ProblemTextStyle" BasedOn="{StaticResource LookTextStyle}" TargetType="TextBlock">
+        <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style x:Key="LookHeadingStyle" BasedOn="{StaticResource LookTextStyle}" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
     <Style x:Key="RenameFlyoutStyle" TargetType="FlyoutPresenter">
         <Setter Property="Background" Value="{ThemeResource Surface}" />
         <Setter Property="BorderBrush" Value="{ThemeResource SurfaceHover}" />
@@ -82,6 +122,12 @@
         <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
         <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
         <Setter Property="IsSpellCheckEnabled" Value="False" />
+    </Style>
+
+    <!-- As wide as the dialog. -->
+    <Style x:Key="DialogFieldStyle" BasedOn="{StaticResource RenameBoxStyle}" TargetType="TextBox">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
 
     <Style x:Key="RenameHintStyle" TargetType="TextBlock">

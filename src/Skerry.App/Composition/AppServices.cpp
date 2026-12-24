@@ -15,10 +15,13 @@ AppServices::AppServices()
       operationThread{[this] { errors.ReportCurrentException(L"File operation"); }},
       fileOperations{operationThread, WindowsDialogs::Show},
       menuThread{[this] { errors.ReportCurrentException(L"Windows menu"); }}, classicMenu{menuThread},
-      settings{SettingsStore{SettingsFile()}, errors}, themes{settings}, viewOptions{settings},
-      scrolling{settings, errors}, menuOptions{settings},
-      updateThread{[this] { errors.ReportCurrentException(L"Update"); }},
-      updateService{updateThread, fileOperations, UpdateDirectory()}, updates{updateService, errors}
+      iconStore{IconDirectory()}, icons{iconStore, errors}, fileChooser{menuThread}, dialogs{errors},
+      internetThread{[this] { errors.ReportCurrentException(L"Internet"); }},
+      websites{internetThread, iconStore}, settings{SettingsStore{SettingsFile()}, errors}, themes{settings},
+      background{winrt::make_self<BackgroundImage>(settings, errors)}, viewOptions{settings},
+      arrangements{settings}, looks{settings, icons}, previews{thumbnails, looks, icons, errors},
+      scrolling{settings, errors}, sections{settings, errors}, menuOptions{settings}, parts{settings},
+      updateService{internetThread, fileOperations, UpdateDirectory()}, updates{updateService, errors}
 {
     ApplyLanguage(settings.Current().language);
 }

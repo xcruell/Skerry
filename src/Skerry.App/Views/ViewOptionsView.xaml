@@ -6,14 +6,7 @@
     <StackPanel>
         <TextBlock x:Name="ModeHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <StackPanel x:Name="ModeChoices" Orientation="Horizontal" />
-        <StackPanel x:Name="TileSizePanel">
-            <TextBlock x:Name="TileSizeHeading" Style="{StaticResource SidebarHeadingStyle}" />
-            <Slider
-                x:Name="TileSizeSlider"
-                Margin="{StaticResource SliderMargin}"
-                IsThumbToolTipEnabled="False"
-                StepFrequency="{StaticResource TileSizeSliderStep}" />
-        </StackPanel>
+        <StackPanel x:Name="SizeSliders" Margin="{StaticResource SettingsContentMargin}" />
         <TextBlock x:Name="SortHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <VariableSizedWrapGrid
             x:Name="SortChoices"
@@ -22,5 +15,12 @@
             Orientation="Horizontal" />
         <TextBlock x:Name="DirectionHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <StackPanel x:Name="DirectionChoices" Orientation="Horizontal" />
+        <StackPanel x:Name="Switches" />
+        <!-- Only while every folder has its own view. -->
+        <Button
+            x:Name="UseForAllButton"
+            Margin="{StaticResource SettingsButtonsMargin}"
+            HorizontalAlignment="Left"
+            Style="{StaticResource DialogButtonStyle}" />
     </StackPanel>
 </UserControl>

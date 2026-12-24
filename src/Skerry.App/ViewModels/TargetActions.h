@@ -4,6 +4,7 @@
 
 #include "Shell/ShellContextMenu.h"
 #include "ViewModels/FolderViewModel.h"
+#include "ViewModels/HubViewModel.h"
 #include "ViewModels/SidebarViewModel.h"
 
 namespace skerry
@@ -29,21 +30,27 @@ class TargetActions
 {
 public:
     TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
-                  FolderTabs& tabs, FileLauncher& launcher, ShellContextMenu& classicMenu);
+                  FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
+                  FileLauncher& launcher, ShellContextMenu& classicMenu);
 
     [[nodiscard]] bool CanOpen(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenInNewTab(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenWith(const ActionTarget& target) const;
     [[nodiscard]] bool CanPin(const ActionTarget& target) const;
     [[nodiscard]] bool CanUnpin(const ActionTarget& target) const;
+    [[nodiscard]] bool CanAddToHub(const ActionTarget& target) const;
+    [[nodiscard]] bool CanChangeLook(const ActionTarget& target) const;
     [[nodiscard]] bool CanShowClassicMenu(const ActionTarget& target) const;
     [[nodiscard]] bool HasPaths(const ActionTarget& target) const;
 
     void Open(const ActionTarget& target) const;
     void OpenInNewTab(const ActionTarget& target) const;
+    void OpenBeside(const ActionTarget& target) const;
     void OpenWith(const ActionTarget& target) const;
     void Pin(const ActionTarget& target) const;
     void Unpin(const ActionTarget& target) const;
+    void AddToHub(const ActionTarget& target) const;
+    void ChangeLook(const ActionTarget& target) const;
     void CopyPath(const ActionTarget& target) const;
     void ShowProperties(const ActionTarget& target) const;
     void ShowClassicMenu(const ActionTarget& target) const;
@@ -52,6 +59,8 @@ private:
     winrt::com_ptr<FolderViewModel> m_folder;
     winrt::com_ptr<SidebarViewModel> m_sidebar;
     FolderTabs& m_tabs;
+    FolderLooks& m_looks;
+    winrt::com_ptr<HubViewModel> m_hub;
     FileLauncher& m_launcher;
     ShellContextMenu& m_classicMenu;
 };

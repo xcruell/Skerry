@@ -1,0 +1,67 @@
+#pragma once
+
+#include <optional>
+#include <string>
+
+namespace skerry
+{
+
+enum class HubItemKind
+{
+    // Something that can be opened.
+    File,
+    Folder,
+    Website,
+    // Separates groups of tiles.
+    Heading,
+    // Widgets
+    Note,
+    Clock,
+    Drives,
+    Recent,
+};
+
+// How the tiles of the hub find their places.
+enum class HubPlacement
+{
+    // One after the other. A tile takes the first free place, and a heading a whole row.
+    InOrder,
+    // Where the user has put them, also with gaps.
+    Free,
+};
+
+// In cells of the grid.
+struct HubSpan
+{
+    int columns{1};
+    int rows{1};
+
+    [[nodiscard]] bool operator==(const HubSpan&) const = default;
+};
+
+struct HubPlace
+{
+    int column{};
+    int row{};
+
+    [[nodiscard]] bool operator==(const HubPlace&) const = default;
+};
+
+// A tile on the hub.
+struct HubItem
+{
+    HubItemKind kind{HubItemKind::File};
+    HubSpan span;
+    // Only for HubPlacement::Free. Empty until the user has moved something there.
+    std::optional<HubPlace> place;
+    // What the user sees. For a note, this is its text.
+    std::wstring name;
+    // A path or an address, for tiles that open something.
+    std::wstring target;
+    // The file name of the icon that was loaded from a website. Empty: none.
+    std::wstring icon;
+
+    [[nodiscard]] bool operator==(const HubItem&) const = default;
+};
+
+} // namespace skerry

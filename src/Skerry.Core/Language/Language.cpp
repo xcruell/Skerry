@@ -12,8 +12,9 @@ namespace skerry
 namespace
 {
 
+// The first one applies until UseLanguage is called.
 constexpr Language Languages[]{
-    {L"de-DE", L"Deutsch", &German},   {L"en-US", L"English", &English},
+    {L"en-US", L"English", &English},  {L"de-DE", L"Deutsch", &German},
     {L"es-ES", L"Español", &Spanish},  {L"fr-FR", L"Français", &French},
     {L"it-IT", L"Italiano", &Italian}, {L"pt-BR", L"Português (Brasil)", &Portuguese},
     {L"ru-RU", L"Русский", &Russian},  {L"zh-CN", L"简体中文", &Chinese},
@@ -21,7 +22,7 @@ constexpr Language Languages[]{
 };
 
 // Global on purpose: the language belongs to the whole process, and nearly every class shows texts.
-std::atomic<const Texts*> g_current{&English};
+std::atomic<const Language*> g_current{&Languages[0]};
 
 // Ignores the region: de-CH also gets German.
 std::wstring_view WithoutRegion(std::wstring_view tag)
@@ -80,12 +81,17 @@ void UseLanguage(const Language& language)
     std::wstring list{language.tag};
     list.push_back(L'\0');
     THROW_IF_WIN32_BOOL_FALSE(SetProcessPreferredUILanguages(MUI_LANGUAGE_NAME, list.c_str(), nullptr));
-    g_current = language.texts;
+    g_current = &language;
+}
+
+const Language& CurrentLanguage() noexcept
+{
+    return *g_current;
 }
 
 const Texts& CurrentTexts() noexcept
 {
-    return *g_current;
+    return *CurrentLanguage().texts;
 }
 
 } // namespace skerry

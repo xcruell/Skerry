@@ -1,0 +1,47 @@
+#pragma once
+
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "Domain/EntryGrid.h"
+#include "Domain/HubItem.h"
+
+namespace skerry
+{
+
+struct HubMeasures
+{
+    // The width and height of one cell.
+    double cell{};
+    double spacing{};
+    // Of headings that take a whole row.
+    double headingHeight{};
+};
+
+// Large enough for every screen, and small enough for damaged settings.
+constexpr int LargestHubSpan = 12;
+constexpr int LastHubRow = 500;
+
+// Adjusts a size that the user or the settings file wants. A list needs more space than an icon.
+[[nodiscard]] HubSpan PermittedSpan(HubItemKind kind, HubSpan wanted) noexcept;
+
+// Where the tiles of the hub lie.
+struct HubGrid
+{
+    // Both in the order of the tiles.
+    std::vector<EntryGrid::Rectangle> places;
+    std::vector<HubPlace> cells;
+    double height{};
+    int columns{};
+
+    [[nodiscard]] static HubGrid Arrange(std::span<const HubItem> items, double availableWidth,
+                                         const HubMeasures& measures, HubPlacement placement);
+};
+
+// Finds places for HubPlacement::Free, so that nothing overlaps and nothing lies outside of the columns.
+// Tiles go to the nearest free place if theirs is taken. first gets its place before all others.
+[[nodiscard]] std::vector<HubPlace> PlaceFreely(std::span<const HubItem> items, int columns,
+                                                std::optional<size_t> first = std::nullopt);
+
+} // namespace skerry

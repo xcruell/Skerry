@@ -1,5 +1,6 @@
 #include "FileOperationService.h"
 
+#include <algorithm>
 #include <utility>
 
 #include <Windows.h>
@@ -166,20 +167,32 @@ void FileOperationService::Move(std::vector<std::wstring> paths, std::wstring fo
     });
 }
 
-void FileOperationService::Rename(std::wstring path, std::wstring newName, Completion completed)
+void FileOperationService::Rename(std::vector<Renaming> renamings, Completion completed)
 {
     m_thread.Post([=, dialogs = m_dialogs] {
-        const std::wstring folder = path.substr(0, path.rfind(L'\\'));
-        completed(
+        const std::wstring& first = renamings.front().path;
+        const std::wstring folder = first.substr(0, first.rfind(L'\\'));
+        FileOperationOutcome outcome =
             Run(dialogs, {FOF_ALLOWUNDO, folder}, [&](IFileOperation& operation) -> std::optional<FileError> {
-                if (auto error = CheckName(newName))
+                for (const Renaming& renaming : renamings)
                 {
-                    return error;
+                    if (auto error = CheckName(renaming.newName))
+                    {
+                        return error;
+                    }
+                    const auto item = FindShellItem(renaming.path);
+                    if (!item.HasValue())
+                    {
+                        return item.Error();
+                    }
+                    THROW_IF_FAILED(
+                        operation.RenameItem(item.Value().get(), renaming.newName.c_str(), nullptr));
                 }
-                return ForEachItem({path}, [&](IShellItem* item) {
-                    return operation.RenameItem(item, newName.c_str(), nullptr);
-                });
-            }));
+                return std::nullopt;
+            });
+        // An old name may be in use by another entry until that has its own old name again.
+        std::ranges::reverse(outcome.undo);
+        completed(std::move(outcome));
     });
 }
 

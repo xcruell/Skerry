@@ -23,14 +23,15 @@ constexpr const wchar_t* ErrorContext = L"Tabs";
 } // namespace
 
 TabStripView::TabStripView(com_ptr<skerry::FolderTabs> tabs, skerry::IconProvider& icons,
-                           skerry::ErrorReporter& errors)
-    : m_tabs{std::move(tabs)}, m_icons{icons}, m_errors{errors}
+                           skerry::FolderLooks& looks, skerry::ErrorReporter& errors)
+    : m_tabs{std::move(tabs)}, m_icons{icons}, m_looks{looks}, m_errors{errors}
 {
 }
 
 TabStripView::~TabStripView()
 {
     m_tabs->Changed(m_tabsChanged);
+    m_looks.Changed(m_looksChanged);
 }
 
 void TabStripView::InitializeComponent()
@@ -56,12 +57,14 @@ void TabStripView::InitializeComponent()
             const auto self = weakSelf.get();
             return self ? self->OfferDrop(args, files) : std::nullopt;
         });
-    m_tabsChanged = m_tabs->Changed([weakSelf = get_weak()] {
+    const auto update = [weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(ErrorContext, [&] { self->Update(); });
         }
-    });
+    };
+    m_tabsChanged = m_tabs->Changed(update);
+    m_looksChanged = m_looks.Changed(update);
     Update();
 }
 
@@ -76,6 +79,8 @@ void TabStripView::Update()
         const skerry::FolderPath& folder = header.tab->folder->Folder();
         const hstring name{folder.Name()};
         const bool isActive = header.tab == m_tabs->Active();
+        const auto ownIcon = m_looks.OwnIcon(folder.Text());
+        header.icon.Source(ownIcon ? ownIcon : m_icons.Get(skerry::Icon::Folder));
         if (header.name.Text() != name)
         {
             header.name.Text(name);
@@ -84,7 +89,10 @@ void TabStripView::Update()
         const skerry::Texts& texts = skerry::CurrentTexts();
         Automation::AutomationProperties::SetName(header.button, isActive ? texts.activeTab(folder.Name())
                                                                           : texts.tab(folder.Name()));
-        header.activePlate.Visibility(isActive ? Visibility::Visible : Visibility::Collapsed);
+        // The tab on the other side of the split view is visible as well.
+        const bool isBeside = header.tab == m_tabs->Beside();
+        header.activePlate.Visibility(isActive || isBeside ? Visibility::Visible : Visibility::Collapsed);
+        header.activePlate.Opacity(isActive ? 1 : ThemeResource<double>(L"ChoicePlateOpacity"));
     }
 }
 
@@ -125,7 +133,6 @@ TabStripView::Header TabStripView::CreateHeader(const skerry::FolderTabs::Tab& t
     Automation::AutomationProperties::SetName(closeButton, skerry::CurrentTexts().closeTab());
     const auto content = button.Content().as<Grid>().Children();
     const auto label = content.GetAt(1).as<Grid>().Children();
-    label.GetAt(0).as<Image>().Source(m_icons.Get(skerry::Icon::Folder));
 
     const auto activate = [tabs = m_tabs, tab, &errors = m_errors](auto&&, auto&&) {
         errors.Guard(ErrorContext, [&] { tabs->Activate(tab); });
@@ -135,7 +142,8 @@ TabStripView::Header TabStripView::CreateHeader(const skerry::FolderTabs::Tab& t
         errors.Guard(ErrorContext, [&] { tabs->Close(tab); });
     });
     skerry::OnMiddleClick(element, m_errors, [tabs = m_tabs, tab](auto&&) { tabs->Close(tab); });
-    return {tab, element, button, content.GetAt(0), label.GetAt(1).as<TextBlock>()};
+    return {
+        tab, element, button, content.GetAt(0), label.GetAt(0).as<Image>(), label.GetAt(1).as<TextBlock>()};
 }
 
 std::optional<skerry::DropOffer> TabStripView::OfferDrop(DragEventArgs const& args,

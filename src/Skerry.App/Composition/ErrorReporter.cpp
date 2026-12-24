@@ -45,8 +45,8 @@ void ErrorReporter::Report(std::wstring_view context, std::wstring_view descript
                                  std::format(L"0x{:08X}", static_cast<uint32_t>(error.GetErrorCode())));
     }
 
-    // While the message is open, the window keeps running and may fail again. Those errors are only logged,
-    // otherwise messages would pile up endlessly.
+    // While the message is open, other threads may fail as well. Those errors are only logged, otherwise
+    // messages would pile up endlessly.
     if (!m_isShowingMessage.test_and_set())
     {
         const auto reset = wil::scope_exit([this] { m_isShowingMessage.clear(); });
@@ -62,8 +62,12 @@ void ErrorReporter::ReportCurrentException(std::wstring_view context) noexcept
 void ErrorReporter::ShowMessage(std::wstring_view context, std::wstring_view description)
 {
     const std::wstring text = std::format(L"{}\n\n{}", CurrentTexts().errorOccurred(context), description);
-    THROW_LAST_ERROR_IF(MessageBoxW(nullptr, text.c_str(), L"Skerry", MB_OK | MB_ICONERROR | MB_TASKMODAL) ==
-                        0);
+    // On a thread of its own, because a message handles window messages while it is open. Errors also happen
+    // in the middle of a layout, where XAML must not be entered again.
+    std::jthread{[&text] {
+        THROW_LAST_ERROR_IF(
+            MessageBoxW(nullptr, text.c_str(), L"Skerry", MB_OK | MB_ICONERROR | MB_SETFOREGROUND) == 0);
+    }}.join();
 }
 
 } // namespace skerry

@@ -29,9 +29,11 @@ std::wstring Describe(const std::vector<std::wstring>& paths)
 
 FileOperationsViewModel::FileOperationsViewModel(winrt::com_ptr<FolderViewModel> folder,
                                                  FileOperationService& operations, FileClipboard& clipboard,
-                                                 std::shared_ptr<UndoHistory> undo, ErrorReporter& errors)
+                                                 std::shared_ptr<UndoHistory> undo, RenameFollower renamed,
+                                                 ErrorReporter& errors)
     : m_folder{std::move(folder)}, m_operations{operations}, m_clipboard{clipboard}, m_errors{errors},
-      m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_undo{std::move(undo)}
+      m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_undo{std::move(undo)},
+      m_renamed{std::move(renamed)}
 {
     m_folderChanged = m_folder->Changed([this] { m_errors.Guard(ErrorContext, [&] { OnFolderChanged(); }); });
     // Weak, because this event outlives every window. It may come from another thread.
@@ -84,7 +86,7 @@ std::wstring FileOperationsViewModel::DescribeSelection() const
 
 bool FileOperationsViewModel::CanRename() const
 {
-    return HasSelection() && m_selection.size() == 1;
+    return HasSelection();
 }
 
 bool FileOperationsViewModel::CanCreate() const
@@ -216,11 +218,64 @@ void FileOperationsViewModel::Transfer(std::vector<std::wstring> paths, std::wst
                       isDuplicate ? NameConflict::KeepBoth : NameConflict::Ask, std::move(completed));
 }
 
+bool FileOperationsViewModel::CanSelect() const
+{
+    return m_folder->Items().Size() > 0;
+}
+
+void FileOperationsViewModel::InvertSelection()
+{
+    m_inversionRequested();
+}
+
 void FileOperationsViewModel::BeginRename()
 {
-    if (CanRename())
+    if (!CanRename())
+    {
+        return;
+    }
+    if (m_selection.size() == 1)
     {
         m_renameRequested(m_selection.front());
+    }
+    else
+    {
+        m_batchRenameRequested(SelectedBatch());
+    }
+}
+
+FileOperationsViewModel::RenameBatch FileOperationsViewModel::SelectedBatch() const
+{
+    std::set<std::wstring> selected;
+    for (const Item& item : m_selection)
+    {
+        selected.insert(winrt::get_self<ItemImplementation>(item)->Item().name);
+    }
+    RenameBatch batch{m_folder->Folder(), {}, {}};
+    for (FileItem& entry : m_folder->AllEntries())
+    {
+        if (selected.contains(entry.name))
+        {
+            batch.items.push_back(std::move(entry));
+        }
+        else
+        {
+            batch.others.push_back(std::move(entry.name));
+        }
+    }
+    return batch;
+}
+
+bool FileOperationsViewModel::CanPreview() const
+{
+    return HasSelection();
+}
+
+void FileOperationsViewModel::Preview()
+{
+    if (CanPreview())
+    {
+        m_previewRequested(m_selection.front());
     }
 }
 
@@ -230,10 +285,23 @@ void FileOperationsViewModel::Rename(Item const& item, std::wstring newName)
     const std::wstring& name = winrt::get_self<ItemImplementation>(item)->Item().name;
     if (newName != name)
     {
-        const std::wstring folder = m_folder->Folder().Text();
-        m_operations.Rename(m_folder->Folder().PathOf(name), std::move(newName),
-                            Complete({CurrentTexts().cannotRename, folder}));
+        Rename(m_folder->Folder(), {{m_folder->Folder().PathOf(name), std::move(newName)}});
     }
+}
+
+void FileOperationsViewModel::Rename(const FolderPath& folder, std::vector<Renaming> renamings)
+{
+    const auto follow = [this, renamings](const FileOperationOutcome& outcome) {
+        // Without an error, every entry has its new name, in the same order.
+        for (size_t index = 0;
+             !outcome.error && outcome.created.size() == renamings.size() && index < renamings.size();
+             ++index)
+        {
+            m_renamed(renamings[index].path, outcome.created[index]);
+        }
+    };
+    m_operations.Rename(std::move(renamings),
+                        Complete({CurrentTexts().cannotRename, folder.Text(), false, follow}));
 }
 
 void FileOperationsViewModel::CreateFolder()
@@ -276,7 +344,22 @@ void FileOperationsViewModel::Undo()
     auto steps = std::move(m_undo->back());
     m_undo->pop_back();
     m_changed();
-    m_operations.Undo(std::move(steps), Complete({CurrentTexts().cannotRestore, {}}, false));
+    std::vector<std::wstring> copies;
+    for (const UndoStep& step : steps)
+    {
+        if (step.kind == UndoStep::Kind::Recycle)
+        {
+            copies.push_back(step.path);
+        }
+    }
+    const auto finished = [this, copies = std::move(copies)](const FileOperationOutcome& outcome) {
+        // Copies on a drive without a recycle bin.
+        if (outcome.needsPermanentDeletion && !copies.empty())
+        {
+            AskForPermanentDeletion(copies);
+        }
+    };
+    m_operations.Undo(std::move(steps), Complete({CurrentTexts().cannotRestore, {}, false, finished}, false));
 }
 
 FileOperationService::Completion FileOperationsViewModel::Complete(Plan plan, bool isUndoable)
@@ -342,9 +425,24 @@ void FileOperationsViewModel::Changed(winrt::event_token const& token) noexcept
     m_changed.remove(token);
 }
 
-winrt::event_token FileOperationsViewModel::RenameRequested(RenameHandler const& handler)
+winrt::event_token FileOperationsViewModel::RenameRequested(ItemHandler const& handler)
 {
     return m_renameRequested.add(handler);
+}
+
+winrt::event_token FileOperationsViewModel::BatchRenameRequested(RenameBatchHandler const& handler)
+{
+    return m_batchRenameRequested.add(handler);
+}
+
+winrt::event_token FileOperationsViewModel::PreviewRequested(ItemHandler const& handler)
+{
+    return m_previewRequested.add(handler);
+}
+
+winrt::event_token FileOperationsViewModel::InversionRequested(ChangedHandler const& handler)
+{
+    return m_inversionRequested.add(handler);
 }
 
 winrt::event_token FileOperationsViewModel::PermanentDeletionRequested(DeletionHandler const& handler)

@@ -87,6 +87,26 @@ LRESULT WidenCorners(LRESULT hit, HWND hwnd, POINT screenPoint)
     return hit;
 }
 
+// Finds what reacts to the mouse in the title bar: buttons and text boxes, but not the space between them.
+void CollectControls(DependencyObject const& element, std::vector<FrameworkElement>& controls)
+{
+    const auto visible = element.try_as<UIElement>();
+    if (visible && visible.Visibility() == Visibility::Collapsed)
+    {
+        return;
+    }
+    if (element.try_as<Controls::Control>() && !element.try_as<Controls::UserControl>())
+    {
+        controls.push_back(element.as<FrameworkElement>());
+        return;
+    }
+    const int32_t count = Media::VisualTreeHelper::GetChildrenCount(element);
+    for (int32_t index = 0; index < count; ++index)
+    {
+        CollectControls(Media::VisualTreeHelper::GetChild(element, index), controls);
+    }
+}
+
 CornerRadius WindowRadius()
 {
     return winrt::unbox_value<CornerRadius>(
@@ -308,11 +328,26 @@ void WindowFrame::ObserveLayout()
         });
     });
     m_titleBarSizeChanged = m_titleBar.SizeChanged(winrt::auto_revoke, update);
+    // The controls inside also move on their own, for example while the search box becomes wider.
+    m_layoutUpdated = m_titleBar.LayoutUpdated(winrt::auto_revoke, [this](auto&&, auto&&) {
+        m_errors.Guard(ErrorContext, [&] {
+            if (HasRegions() && !m_isMovingOrSizing)
+            {
+                UpdateControlRegions();
+            }
+        });
+    });
     m_appWindowChanged = m_appWindow.Changed(update);
 }
 
 void WindowFrame::Disconnect()
 {
+    // XAML may do one more layout after the window is gone.
+    m_rendering.revoke();
+    m_titleBarLoaded.revoke();
+    m_titleBarSizeChanged.revoke();
+    m_layoutUpdated.revoke();
+    m_xamlRootChanged.revoke();
     if (m_edgeInput)
     {
         THROW_IF_WIN32_BOOL_FALSE(
@@ -326,10 +361,15 @@ void WindowFrame::Disconnect()
     m_nonClientInput.PointerReleased(m_nonClientReleased);
 }
 
+bool WindowFrame::HasRegions() const
+{
+    // Without layout there are none: before Loaded, and while the window is minimized to nothing.
+    return m_titleBar.IsLoaded() && m_presenter.State() != OverlappedPresenterState::Minimized;
+}
+
 void WindowFrame::Update()
 {
-    // Without layout there are no regions: before Loaded, and while the window is minimized to nothing.
-    if (!m_titleBar.IsLoaded() || m_presenter.State() == OverlappedPresenterState::Minimized)
+    if (!HasRegions())
     {
         return;
     }
@@ -407,35 +447,35 @@ void WindowFrame::ClipCorners()
     region.release();
 }
 
+int WindowFrame::BorderThickness() const
+{
+    // A maximized window cannot be resized, so its buttons reach into the corner of the screen.
+    return m_presenter.State() == OverlappedPresenterState::Maximized ? 0 : ResizeBorderThickness(m_hwnd);
+}
+
+RectInt32 WindowFrame::ButtonBounds(FrameworkElement const& button) const
+{
+    // Button regions win over border regions. They must end at the border, or the corner could not be
+    // grabbed.
+    RECT client{};
+    THROW_IF_WIN32_BOOL_FALSE(GetClientRect(m_hwnd, &client));
+    const int border = BorderThickness();
+    const RectInt32 bounds = PixelBounds(button);
+    const int right = std::min<int>(bounds.X + bounds.Width, client.right - border);
+    const int top = std::max<int>(bounds.Y, border);
+    return {bounds.X, top, right - bounds.X, bounds.Y + bounds.Height - top};
+}
+
 void WindowFrame::UpdateRegions()
 {
     RECT client{};
     THROW_IF_WIN32_BOOL_FALSE(GetClientRect(m_hwnd, &client));
-    // A maximized window cannot be resized, so its buttons reach into the corner of the screen.
     const bool isMaximized = m_presenter.State() == OverlappedPresenterState::Maximized;
-    const int border = isMaximized ? 0 : ResizeBorderThickness(m_hwnd);
-
-    // Button regions win over border regions. They must end at the border, or the corner could not be
-    // grabbed.
-    const auto buttonBounds = [&](FrameworkElement const& button) {
-        const RectInt32 bounds = PixelBounds(button);
-        const int right = std::min<int>(bounds.X + bounds.Width, client.right - border);
-        const int top = std::max<int>(bounds.Y, border);
-        return RectInt32{bounds.X, top, right - bounds.X, bounds.Y + bounds.Height - top};
-    };
+    const int border = BorderThickness();
     m_nonClientInput.SetRegionRects(NonClientRegionKind::Caption, {PixelBounds(m_titleBar)});
     m_nonClientInput.SetRegionRects(NonClientRegionKind::Maximize,
-                                    {buttonBounds(m_titleBar.MaximizeButton())});
-    std::vector<RectInt32> usable{buttonBounds(m_titleBar.MinimizeButton()),
-                                  buttonBounds(m_titleBar.CloseButton())};
-    for (const auto& content : {m_titleBar.Center(), m_titleBar.Tools()})
-    {
-        if (content)
-        {
-            usable.push_back(buttonBounds(content));
-        }
-    }
-    m_nonClientInput.SetRegionRects(NonClientRegionKind::Passthrough, usable);
+                                    {ButtonBounds(m_titleBar.MaximizeButton())});
+    UpdateControlRegions();
 
     const auto setBorder = [&](NonClientRegionKind kind, RectInt32 bounds) {
         if (isMaximized)
@@ -451,6 +491,27 @@ void WindowFrame::UpdateRegions()
     setBorder(NonClientRegionKind::TopBorder, {0, 0, client.right, border});
     setBorder(NonClientRegionKind::RightBorder, {client.right - border, 0, border, client.bottom});
     setBorder(NonClientRegionKind::BottomBorder, {0, client.bottom - border, client.right, border});
+}
+
+void WindowFrame::UpdateControlRegions()
+{
+    std::vector<FrameworkElement> controls{m_titleBar.MinimizeButton(), m_titleBar.CloseButton()};
+    for (const auto& content : {m_titleBar.Center(), m_titleBar.Tools()})
+    {
+        if (content)
+        {
+            CollectControls(content, controls);
+        }
+    }
+    std::vector<RectInt32> usable;
+    std::ranges::transform(controls, std::back_inserter(usable),
+                           [&](const auto& control) { return ButtonBounds(control); });
+    // Called after every layout, and most of them have nothing to do with the title bar.
+    if (usable != m_usableRegions)
+    {
+        m_nonClientInput.SetRegionRects(NonClientRegionKind::Passthrough, usable);
+        m_usableRegions = std::move(usable);
+    }
 }
 
 void WindowFrame::ToggleMaximized()

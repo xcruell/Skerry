@@ -7,6 +7,11 @@ namespace Skerry
         WindowTitleBar();
 
         String Title;
+        // Shown left of the title.
+        Microsoft.UI.Xaml.Media.ImageSource Logo;
+        Boolean IsTitleVisible;
+        // The space in front of the middle.
+        Double TitleWidth;
         Boolean IsWindowMaximized;
         // Fills the middle, and is usable like ordinary content.
         Microsoft.UI.Xaml.FrameworkElement Center;

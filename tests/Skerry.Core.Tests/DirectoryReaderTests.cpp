@@ -10,6 +10,7 @@
 #include <wil/result.h>
 
 #include "FileSystem/DirectoryReader.h"
+#include "FileSystem/TextStart.h"
 #include "FileSystem/DriveReader.h"
 #include "TestFolder.h"
 
@@ -137,7 +138,7 @@ public:
     {
         const std::wstring systemRoot = std::filesystem::temp_directory_path().root_path().wstring();
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
-        const auto drives = ListDrives();
+        const auto drives = ListDrives().drives;
         const auto drive = std::ranges::find(drives, systemRoot, &Drive::root);
         Assert::IsTrue(drive != drives.end());
         const auto space = ReadDriveSpace(*drive);
@@ -159,18 +160,37 @@ public:
         add(L"Lokal", L"C:\\Windows");
         std::filesystem::create_directory(folder.Path() / L"Leer");
 
-        const auto locations = ListNetworkLocations(folder.Path());
+        const auto [locations, error] = ListNetworkLocations(folder.Path());
+        Assert::IsFalse(error.has_value());
         Assert::AreEqual(size_t{1}, locations.size());
         Assert::AreEqual(L"\\\\skerry.invalid\\share\\", locations[0].root.c_str());
         Assert::AreEqual(L"Daten", locations[0].name.c_str());
         Assert::IsTrue(locations[0].kind == DriveKind::Network);
-        Assert::IsTrue(ListNetworkLocations(folder.Path() / L"fehlt").empty());
+        Assert::IsTrue(ListNetworkLocations(folder.Path() / L"fehlt").drives.empty());
+    }
+
+    TEST_METHOD(ADamagedNetworkLocationDoesNotHideTheOthers)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        std::filesystem::create_directory(folder.Path() / L"A");
+        std::ofstream{folder.Path() / L"A" / L"target.lnk"} << "damaged";
+        std::filesystem::create_directory(folder.Path() / L"B");
+        const auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink, CLSCTX_INPROC_SERVER);
+        THROW_IF_FAILED(link->SetPath(L"\\\\skerry.invalid\\share"));
+        THROW_IF_FAILED(
+            link.query<IPersistFile>()->Save((folder.Path() / L"B" / L"target.lnk").c_str(), TRUE));
+
+        const auto [locations, error] = ListNetworkLocations(folder.Path());
+        Assert::AreEqual(size_t{1}, locations.size());
+        Assert::AreEqual(L"B", locations[0].name.c_str());
+        Assert::IsTrue(error.has_value());
     }
 
     TEST_METHOD(ReportsMissingDrives)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
-        const auto drives = ListDrives();
+        const auto drives = ListDrives().drives;
         for (wchar_t letter = L'Z'; letter > L'C'; --letter)
         {
             const std::wstring root{letter, L':', L'\\'};
@@ -181,6 +201,51 @@ public:
             }
         }
         Assert::Fail(L"No free drive letter to test with");
+    }
+};
+
+TEST_CLASS(TextStartTests)
+{
+    static std::optional<std::wstring> Read(const TestFolder& folder, std::string_view content)
+    {
+        const auto path = folder.Path() / L"file";
+        std::ofstream{path, std::ios::binary}.write(content.data(),
+                                                    static_cast<std::streamsize>(content.size()));
+        return ReadTextStart(path.wstring()).Value();
+    }
+
+public:
+    TEST_METHOD(TextIsFoundInAllEncodings)
+    {
+        const TestFolder folder;
+        Assert::IsTrue(Read(folder, "a\r\n\xC3\xA4") == L"a\r\n\u00E4");
+        Assert::IsTrue(Read(folder, "\xEF\xBB\xBF"
+                                    "b") == L"b");
+        Assert::IsTrue(Read(folder, std::string_view{"\xFF\xFE"
+                                                     "c\0",
+                                                     4}) == L"c");
+    }
+
+    TEST_METHOD(LongTextsEndWithAWholeLetter)
+    {
+        const TestFolder folder;
+        std::string content = "a";
+        while (content.size() < 70000)
+        {
+            content += "\xC3\xA4";
+        }
+        const auto text = Read(folder, content);
+        Assert::AreEqual(L'\u00E4', text.value().back());
+        Assert::AreEqual(size_t{32768}, text->size());
+    }
+
+    TEST_METHOD(OtherFilesContainNoText)
+    {
+        const TestFolder folder;
+        Assert::IsFalse(Read(folder, "").has_value());
+        Assert::IsFalse(Read(folder, std::string_view{"MZ\0\1", 4}).has_value());
+        Assert::IsTrue(ReadTextStart((folder.Path() / L"missing").wstring()).Error().kind ==
+                       FileErrorKind::NotFound);
     }
 };
 

@@ -4,7 +4,11 @@
 #include "AppearanceView.g.cpp"
 #endif
 
+#include "Composition/UiThread.h"
 #include "Controls/ChoiceButton.h"
+#include "Controls/SettingsCard.h"
+#include "Controls/SwitchButton.h"
+#include "Controls/ValueSlider.h"
 #include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 
@@ -52,17 +56,28 @@ UIElement CreateSwatch(const skerry::ColorStyle& style, hstring const& styleName
 
 } // namespace
 
-AppearanceView::AppearanceView(skerry::ThemeService& themes, skerry::ErrorReporter& errors)
-    : m_themes{themes}, m_errors{errors}
+AppearanceView::AppearanceView(skerry::ThemeService& themes, com_ptr<skerry::BackgroundImage> background,
+                               const skerry::FileChooser& chooser, skerry::CollapsibleSections& sections,
+                               skerry::ErrorReporter& errors)
+    : m_themes{themes}, m_background{std::move(background)}, m_chooser{chooser}, m_sections{sections},
+      m_errors{errors}
 {
+}
+
+AppearanceView::~AppearanceView()
+{
+    m_background->Changed(m_backgroundChanged);
 }
 
 void AppearanceView::InitializeComponent()
 {
     AppearanceViewT::InitializeComponent();
     const skerry::Texts& texts = skerry::CurrentTexts();
-    StyleHeading().Text(texts.colorStyle());
-    ModeHeading().Text(texts.mode());
+    m_sections.Connect(StyleHeading(), texts.colorStyle(), L"settings.colorStyle", StyleContent());
+    m_sections.Connect(ModeHeading(), texts.mode(), L"settings.mode", AppearanceChoices());
+    RandomStyleHost().Child(
+        skerry::CreateSwitchButton(texts.randomStyle(), m_themes.IsStyleRandom(), m_errors,
+                                   [&themes = m_themes](bool isOn) { themes.IsStyleRandom(isOn); }));
     for (const skerry::ColorStyle& style : skerry::ColorStyles())
     {
         AddStyle(style, hstring{style.name});
@@ -77,6 +92,7 @@ void AppearanceView::InitializeComponent()
             name, box_value(name), appearance == m_themes.CurrentAppearance(), m_errors,
             [&themes = m_themes, appearance] { themes.Choose(appearance); }));
     }
+    ConnectImage();
 }
 
 void AppearanceView::AddStyle(const skerry::ColorStyle& style, hstring const& name)
@@ -98,10 +114,20 @@ void AppearanceView::ConnectCustomColors()
     CustomColorsHint().Text(texts.customColorsHint());
     ContrastWarningText().Text(texts.lowContrast());
     ResetColorsButton().Content(box_value(hstring{texts.resetColors()}));
-    AddColorButton(texts.primaryColor(), &skerry::CustomColors::primary);
-    AddColorButton(texts.secondaryColor(), &skerry::CustomColors::secondary);
-    AddColorButton(texts.textColor(), &skerry::CustomColors::text);
-    AddColorButton(texts.subtextColor(), &skerry::CustomColors::subtext);
+    using skerry::CustomColors;
+    const auto add = [this](const wchar_t* name, uint32_t CustomColors::* color) {
+        AddColorButton(
+            name, [color](const CustomColors& colors) { return colors.*color; },
+            [color](CustomColors& colors, uint32_t picked) { colors.*color = picked; });
+    };
+    add(texts.primaryColor(), &CustomColors::primary);
+    AddColorButton(
+        texts.secondAccentColor(),
+        [](const CustomColors& colors) { return colors.second.value_or(colors.primary); },
+        [](CustomColors& colors, uint32_t picked) { colors.second = picked; });
+    add(texts.secondaryColor(), &CustomColors::background);
+    add(texts.textColor(), &CustomColors::text);
+    add(texts.subtextColor(), &CustomColors::subtext);
     ResetColorsButton().Click(Guarded([](AppearanceView& self, auto&&, auto&&) {
         self.m_themes.PickColors(self.IsDark(), skerry::StandardCustomColors(self.IsDark()));
         self.ShowCustomColors();
@@ -110,46 +136,22 @@ void AppearanceView::ConnectCustomColors()
     Loaded(Guarded([](AppearanceView& self, auto&&, auto&&) { self.ShowCustomColors(); }));
 }
 
-void AppearanceView::AddColorButton(const wchar_t* name, uint32_t skerry::CustomColors::* color)
+void AppearanceView::AddColorButton(const wchar_t* name,
+                                    std::function<uint32_t(const skerry::CustomColors&)> read,
+                                    std::function<void(skerry::CustomColors&, uint32_t)> write)
 {
-    ColorPicker picker;
-    picker.IsMoreButtonVisible(false);
-    picker.IsColorChannelTextInputVisible(false);
-    picker.ColorChanged(Guarded([color](AppearanceView& self, auto&&, ColorChangedEventArgs const& args) {
-        if (self.m_isShowingColors)
-        {
-            return;
-        }
-        const auto picked = args.NewColor();
-        skerry::CustomColors colors = self.m_themes.PickedColors(self.IsDark());
-        colors.*color = static_cast<uint32_t>(picked.R << 16 | picked.G << 8 | picked.B);
-        self.m_themes.PickColors(self.IsDark(), colors);
-        self.ShowCustomColors();
-    }));
-    Flyout flyout;
-    flyout.FlyoutPresenterStyle(skerry::ThemeResource<Microsoft::UI::Xaml::Style>(L"PanelFlyoutStyle"));
-    flyout.Content(picker);
-
-    SolidColorBrush fill;
-    Shapes::Ellipse dot;
-    dot.Style(skerry::ThemeResource<Microsoft::UI::Xaml::Style>(L"ColorDotStyle"));
-    dot.Fill(fill);
-    TextBlock label;
-    label.Text(name);
-    label.VerticalAlignment(VerticalAlignment::Center);
-    StackPanel content;
-    content.Orientation(Orientation::Horizontal);
-    content.Spacing(skerry::ThemeResource<double>(L"ToolbarTextSpacing"));
-    content.Children().Append(dot);
-    content.Children().Append(label);
-
-    Button button;
-    button.Style(skerry::ThemeResource<Microsoft::UI::Xaml::Style>(L"ColorButtonStyle"));
-    button.Content(content);
-    button.Flyout(flyout);
-    Automation::AutomationProperties::SetName(button, name);
-    ColorButtons().Children().Append(button);
-    m_colorButtons.push_back({color, picker, fill});
+    skerry::ColorButton button{
+        name, m_errors, [weakSelf = get_weak(), write = std::move(write)](uint32_t picked) {
+            if (const auto self = weakSelf.get())
+            {
+                skerry::CustomColors colors = self->m_themes.PickedColors(self->IsDark());
+                write(colors, picked);
+                self->m_themes.PickColors(self->IsDark(), colors);
+                self->ShowCustomColors();
+            }
+        }};
+    ColorButtons().Children().Append(button.Element());
+    m_colorButtons.emplace_back(std::move(read), std::move(button));
 }
 
 void AppearanceView::ShowCustomColors()
@@ -157,18 +159,9 @@ void AppearanceView::ShowCustomColors()
     const bool isCustom = &m_themes.Style() == &m_themes.CustomStyle();
     CustomColorsPanel().Visibility(isCustom ? Visibility::Visible : Visibility::Collapsed);
     const skerry::CustomColors colors = m_themes.PickedColors(IsDark());
-    m_isShowingColors = true;
-    const auto finish = wil::scope_exit([&] { m_isShowingColors = false; });
-    for (const ColorButton& button : m_colorButtons)
+    for (const auto& [read, button] : m_colorButtons)
     {
-        const uint32_t rgb = colors.*button.color;
-        const Windows::UI::Color color{255, static_cast<uint8_t>(rgb >> 16), static_cast<uint8_t>(rgb >> 8),
-                                       static_cast<uint8_t>(rgb)};
-        button.fill.Color(color);
-        if (button.picker.Color() != color)
-        {
-            button.picker.Color(color);
-        }
+        button.Show(read(colors));
     }
     const skerry::ColorPalette palette = skerry::CreatePalette(colors);
     const bool isReadable =
@@ -177,6 +170,69 @@ void AppearanceView::ShowCustomColors()
                    skerry::Contrast(palette.textSecondary, background) >= skerry::TextContrast;
         });
     ContrastWarning().Visibility(isReadable ? Visibility::Collapsed : Visibility::Visible);
+}
+
+void AppearanceView::ConnectImage()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    m_sections.Connect(ImageHeading(), texts.backgroundImage(), L"settings.image", ImageContent());
+    ChooseImageButton().Content(box_value(hstring{texts.chooseImage()}));
+    RemoveImageButton().Content(box_value(hstring{texts.removeImage()}));
+    ChooseImageButton().Click(Guarded([](AppearanceView& self, auto&&, auto&&) {
+        self.m_chooser.Choose(skerry::ChoiceKind::Image, [background = make_weak(self.m_background),
+                                                          dispatcher = self.DispatcherQueue(),
+                                                          &errors = self.m_errors](std::wstring path) {
+            skerry::PostToUiThread(dispatcher, [background, &errors, path = std::move(path)] {
+                if (const auto target = background.get())
+                {
+                    errors.Guard(L"Background image", [&] { target->Path(path); });
+                }
+            });
+        });
+    }));
+    RemoveImageButton().Click(
+        Guarded([](AppearanceView& self, auto&&, auto&&) { self.m_background->Path({}); }));
+
+    constexpr double Percent = 100;
+    const skerry::ValueSlider opacity{
+        {.name = texts.imageOpacity(),
+         .unit = L"%",
+         .factor = Percent,
+         .minimum = skerry::BackgroundImage::LowestOpacity,
+         .maximum = 1,
+         .step = skerry::ThemeResource<double>(L"SizeSliderStep"),
+         .read = [background = m_background] { return background->Opacity(); },
+         .write = [background = m_background](double value) { background->Opacity(value); },
+         .reset = [background = m_background] { background->ResetOpacity(); }},
+        m_errors};
+    ImageOptions().Children().Append(opacity.Element());
+    std::vector<skerry::SettingChoice> areas;
+    for (const auto& [area, name] : {std::pair{skerry::ImageArea::Window, texts.wholeWindow()},
+                                     std::pair{skerry::ImageArea::Content, texts.onlyContent()}})
+    {
+        areas.push_back({name, m_background->Area() == area,
+                         [background = m_background, area] { background->Area(area); }});
+    }
+    skerry::AddChoices(ImageOptions(), texts.imageArea(), std::move(areas), m_errors);
+    m_backgroundChanged = m_background->Changed([weakSelf = get_weak()] {
+        if (const auto self = weakSelf.get())
+        {
+            self->m_errors.Guard(L"Background image", [&] { self->ShowImage(); });
+        }
+    });
+    ShowImage();
+}
+
+void AppearanceView::ShowImage()
+{
+    const std::wstring& path = m_background->Path();
+    const std::wstring& problem = m_background->Problem();
+    ImageText().Text(path.empty()      ? std::wstring{skerry::CurrentTexts().noImage()}
+                     : problem.empty() ? path
+                                       : path + L"\n" + problem);
+    const auto visibility = path.empty() ? Visibility::Collapsed : Visibility::Visible;
+    RemoveImageButton().Visibility(visibility);
+    ImageOptions().Visibility(visibility);
 }
 
 bool AppearanceView::IsDark()

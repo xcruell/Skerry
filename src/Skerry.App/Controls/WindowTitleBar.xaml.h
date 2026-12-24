@@ -14,6 +14,15 @@ struct WindowTitleBar : WindowTitleBarT<WindowTitleBar>
     hstring Title();
     void Title(hstring const& value);
 
+    Microsoft::UI::Xaml::Media::ImageSource Logo();
+    void Logo(Microsoft::UI::Xaml::Media::ImageSource const& value);
+
+    bool IsTitleVisible();
+    void IsTitleVisible(bool value);
+
+    double TitleWidth();
+    void TitleWidth(double value);
+
     bool IsWindowMaximized() const noexcept;
     void IsWindowMaximized(bool value);
 

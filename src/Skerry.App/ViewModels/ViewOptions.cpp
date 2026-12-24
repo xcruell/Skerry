@@ -6,57 +6,122 @@
 namespace skerry
 {
 
+namespace
+{
+
+// The same factor in both directions, so that one step back leads to the size before.
+constexpr double Step = 1.15;
+
+SizeLimits ReadLimits(const wchar_t* minimum, const wchar_t* standard, const wchar_t* maximum)
+{
+    return {ThemeResource<double>(minimum), ThemeResource<double>(standard), ThemeResource<double>(maximum)};
+}
+
+} // namespace
+
 ViewOptions::ViewOptions(UserSettings& settings)
-    : m_settings{settings}, m_standardTileSize{ThemeResource<double>(L"TilePreviewSize")},
-      m_minimumTileSize{ThemeResource<double>(L"TilePreviewMinSize")},
-      m_maximumTileSize{ThemeResource<double>(L"TilePreviewMaxSize")}
+    : m_settings{settings},
+      m_sizes{
+          {SizeKind::Tiles,
+           {&Settings::tileSize,
+            ReadLimits(L"TilePreviewMinSize", L"TilePreviewSize", L"TilePreviewMaxSize")}},
+          {SizeKind::Rows, {&Settings::rowScale, ReadLimits(L"RowMinScale", L"RowScale", L"RowMaxScale")}},
+          {SizeKind::RowSpacing,
+           {&Settings::rowSpacing, ReadLimits(L"RowMinSpacing", L"RowSpacing", L"RowMaxSpacing")}},
+          {SizeKind::Sidebar,
+           {&Settings::sidebarScale, ReadLimits(L"SidebarMinScale", L"SidebarScale", L"SidebarMaxScale")}},
+          {SizeKind::SidebarText,
+           {&Settings::sidebarTextScale,
+            ReadLimits(L"SidebarTextMinScale", L"SidebarScale", L"SidebarTextMaxScale")}},
+          {SizeKind::SidebarPadding,
+           {&Settings::sidebarPadding,
+            ReadLimits(L"SidebarMinPaddingScale", L"SidebarScale", L"SidebarMaxPaddingScale")}},
+          {SizeKind::SidebarSpacing,
+           {&Settings::sidebarSpacing,
+            ReadLimits(L"SidebarMinSpacing", L"SidebarSpacing", L"SidebarMaxSpacing")}},
+          {SizeKind::SidebarWidth,
+           {&Settings::sidebarWidth, ReadLimits(L"SidebarMinWidth", L"SidebarWidth", L"SidebarMaxWidth")}},
+          {SizeKind::Hub, {&Settings::hubScale, ReadLimits(L"HubMinScale", L"HubScale", L"HubMaxScale")}},
+      }
 {
 }
 
-ViewMode ViewOptions::Mode() const noexcept
+const SizeLimits& ViewOptions::Limits(SizeKind kind) const
 {
-    return m_settings.Current().viewMode;
+    return m_sizes.at(kind).limits;
 }
 
-void ViewOptions::Mode(ViewMode mode)
+double ViewOptions::Size(SizeKind kind) const
 {
-    if (mode != Mode())
-    {
-        m_settings.Change([mode](Settings& settings) { settings.viewMode = mode; });
-        m_changed();
-    }
-}
-
-double ViewOptions::TileSize() const noexcept
-{
+    const auto& [setting, limits] = m_sizes.at(kind);
     // The file may contain any number.
-    return std::clamp(m_settings.Current().tileSize.value_or(m_standardTileSize), m_minimumTileSize,
-                      m_maximumTileSize);
+    return std::clamp((m_settings.Current().*setting).value_or(StandardSize(kind)), limits.minimum,
+                      limits.maximum);
 }
 
-void ViewOptions::TileSize(double size)
+void ViewOptions::Size(SizeKind kind, double size)
 {
-    const double adjusted = std::clamp(size, m_minimumTileSize, m_maximumTileSize);
-    if (adjusted != TileSize())
+    // Converting to percent and back is not exact, and must not count as a change.
+    constexpr double Tolerance = 1e-6;
+    const auto& [setting, limits] = m_sizes.at(kind);
+    const double adjusted = std::clamp(size, limits.minimum, limits.maximum);
+    if (std::abs(adjusted - Size(kind)) > Tolerance)
     {
-        m_settings.Change([adjusted](Settings& settings) { settings.tileSize = adjusted; });
+        m_settings.Change([adjusted, member = setting](Settings& settings) { settings.*member = adjusted; });
         m_changed();
     }
 }
 
-double ViewOptions::MinimumTileSize() const noexcept
+void ViewOptions::Enlarge(SizeKind kind)
 {
-    return m_minimumTileSize;
+    Size(kind, Size(kind) * Step);
 }
 
-double ViewOptions::MaximumTileSize() const noexcept
+void ViewOptions::Shrink(SizeKind kind)
 {
-    return m_maximumTileSize;
+    Size(kind, Size(kind) / Step);
 }
 
-void ViewOptions::ResetTileSize()
+void ViewOptions::ResetSize(SizeKind kind)
 {
-    TileSize(m_standardTileSize);
+    const auto setting = m_sizes.at(kind).setting;
+    if (m_settings.Current().*setting)
+    {
+        m_settings.Change([setting](Settings& settings) { (settings.*setting).reset(); });
+        m_changed();
+    }
+}
+
+double ViewOptions::StandardSize(SizeKind kind) const
+{
+    // Small text is hard to read, so it changes only half as much as the icons.
+    constexpr double Share = 0.5;
+    const double standard = Limits(kind).standard;
+    return kind == SizeKind::SidebarText ? standard + Share * (Size(SizeKind::Sidebar) - standard) : standard;
+}
+
+bool ViewOptions::IsSidebarTextCoupled() const noexcept
+{
+    return !m_settings.Current().sidebarTextScale;
+}
+
+void ViewOptions::IsSidebarTextCoupled(bool isCoupled)
+{
+    if (isCoupled)
+    {
+        ResetSize(SizeKind::SidebarText);
+    }
+    else if (IsSidebarTextCoupled())
+    {
+        const double size = Size(SizeKind::SidebarText);
+        m_settings.Change([size](Settings& settings) { settings.sidebarTextScale = size; });
+        m_changed();
+    }
+}
+
+SizeKind EntrySizeIn(ViewMode mode) noexcept
+{
+    return mode == ViewMode::Tiles ? SizeKind::Tiles : SizeKind::Rows;
 }
 
 winrt::event_token ViewOptions::Changed(ChangedHandler const& handler)

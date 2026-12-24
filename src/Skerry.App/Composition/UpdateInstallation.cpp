@@ -37,7 +37,7 @@ std::wstring Describe(const InstallationFailure& failure)
 void InstallThisVersion(AppServices& services, StartOptions::Installation installation,
                         std::function<void()> finished)
 {
-    services.updateThread.Post(
+    services.internetThread.Post(
         [&services, installation = std::move(installation), finished = std::move(finished)] {
             const auto finish = wil::scope_exit([&] { finished(); });
             WaitForProcess(installation.processId);

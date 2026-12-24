@@ -5,7 +5,39 @@
 namespace skerry
 {
 
-// How the entries of a folder are arranged. Remembers it in the settings. Use it only on the UI thread.
+// What the user can make larger and smaller.
+enum class SizeKind
+{
+    // Longer side of a preview in the tiles, in device-independent pixels.
+    Tiles,
+    // Icon and text in the list and the details, 1 is normal.
+    Rows,
+    // What a row is higher than its icon, in device-independent pixels.
+    RowSpacing,
+    // Icons and tiles in the sidebar, 1 is normal.
+    Sidebar,
+    // Follows Sidebar until the user separates them.
+    SidebarText,
+    // The space inside of an entry, 1 is normal.
+    SidebarPadding,
+    // Between two entries, and of the whole sidebar, in device-independent pixels.
+    SidebarSpacing,
+    SidebarWidth,
+    // The cells of the hub, 1 is normal.
+    Hub,
+};
+
+// Which size belongs to the entries of a folder.
+[[nodiscard]] SizeKind EntrySizeIn(ViewMode mode) noexcept;
+
+struct SizeLimits
+{
+    double minimum;
+    double standard;
+    double maximum;
+};
+
+// The sizes of everything that can be scaled. Remembers them in the settings. Use it only on the UI thread.
 class ViewOptions
 {
 public:
@@ -15,25 +47,32 @@ public:
     ViewOptions(const ViewOptions&) = delete;
     ViewOptions& operator=(const ViewOptions&) = delete;
 
-    [[nodiscard]] ViewMode Mode() const noexcept;
-    void Mode(ViewMode mode);
-
-    // Longer side of a preview in the tiles, in device-independent pixels.
-    [[nodiscard]] double TileSize() const noexcept;
+    [[nodiscard]] const SizeLimits& Limits(SizeKind kind) const;
+    [[nodiscard]] double Size(SizeKind kind) const;
     // Sizes outside of the limits are adjusted to them.
-    void TileSize(double size);
-    [[nodiscard]] double MinimumTileSize() const noexcept;
-    [[nodiscard]] double MaximumTileSize() const noexcept;
-    void ResetTileSize();
+    void Size(SizeKind kind, double size);
+    // One step, for example of the mouse wheel.
+    void Enlarge(SizeKind kind);
+    void Shrink(SizeKind kind);
+    void ResetSize(SizeKind kind);
+
+    [[nodiscard]] bool IsSidebarTextCoupled() const noexcept;
+    void IsSidebarTextCoupled(bool isCoupled);
 
     winrt::event_token Changed(ChangedHandler const& handler);
     void Changed(winrt::event_token const& token) noexcept;
 
 private:
+    struct SizeOption
+    {
+        std::optional<double> Settings::* setting;
+        SizeLimits limits;
+    };
+
+    [[nodiscard]] double StandardSize(SizeKind kind) const;
+
     UserSettings& m_settings;
-    double m_standardTileSize;
-    double m_minimumTileSize;
-    double m_maximumTileSize;
+    std::map<SizeKind, SizeOption> m_sizes;
     winrt::event<ChangedHandler> m_changed;
 };
 

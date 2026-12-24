@@ -12,7 +12,7 @@ namespace winrt::Skerry::implementation
 
 struct TabStripView : TabStripViewT<TabStripView>
 {
-    TabStripView(com_ptr<skerry::FolderTabs> tabs, skerry::IconProvider& icons,
+    TabStripView(com_ptr<skerry::FolderTabs> tabs, skerry::IconProvider& icons, skerry::FolderLooks& looks,
                  skerry::ErrorReporter& errors);
     ~TabStripView();
 
@@ -25,6 +25,7 @@ private:
         Microsoft::UI::Xaml::FrameworkElement element{nullptr};
         Microsoft::UI::Xaml::Controls::Button button{nullptr};
         Microsoft::UI::Xaml::UIElement activePlate{nullptr};
+        Microsoft::UI::Xaml::Controls::Image icon{nullptr};
         Microsoft::UI::Xaml::Controls::TextBlock name{nullptr};
     };
 
@@ -37,9 +38,11 @@ private:
 
     com_ptr<skerry::FolderTabs> m_tabs;
     skerry::IconProvider& m_icons;
+    skerry::FolderLooks& m_looks;
     skerry::ErrorReporter& m_errors;
     std::vector<Header> m_headers;
     event_token m_tabsChanged;
+    event_token m_looksChanged;
 };
 
 } // namespace winrt::Skerry::implementation

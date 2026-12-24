@@ -24,6 +24,10 @@ public:
     void Choose(const ColorStyle& style);
     void Choose(Appearance appearance);
 
+    // Whether every start takes another color style. Light or dark stays as it is.
+    [[nodiscard]] bool IsStyleRandom() const noexcept;
+    void IsStyleRandom(bool isRandom);
+
     // The colors that the user has picked, separately for dark and light.
     [[nodiscard]] const ColorStyle& CustomStyle() const noexcept;
     [[nodiscard]] CustomColors PickedColors(bool isDark) const noexcept;
@@ -31,6 +35,7 @@ public:
 
 private:
     void ComposeCustomStyle();
+    void ChooseRandomStyle();
     void ApplyStyle() const;
     void ApplyAppearance() const;
 

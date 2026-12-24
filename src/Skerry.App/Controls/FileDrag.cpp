@@ -16,6 +16,7 @@ namespace
 {
 
 constexpr const wchar_t* ErrorContext = L"Drag and drop";
+constexpr const wchar_t* OwnFilesFormat = L"Skerry.Files";
 
 // The state of one area, shared by its event handlers.
 struct FileDrop
@@ -79,7 +80,28 @@ winrt::fire_and_forget ReadFiles(std::shared_ptr<FileDrop> drop, DragEventArgs a
     }
 }
 
+bool AreOwn(DragEventArgs const& args)
+{
+    return args.DataView().Contains(OwnFilesFormat);
+}
+
 } // namespace
+
+void MarkAsOwn(DataPackage const& data)
+{
+    data.SetData(OwnFilesFormat, winrt::box_value(true));
+}
+
+std::optional<DataPackageOperation> PermittedOperation(DragEventArgs const& args, DataPackageOperation wanted)
+{
+    if ((args.AllowedOperations() & wanted) != DataPackageOperation::None)
+    {
+        return wanted;
+    }
+    // Windows only accepts what the drag allows. Skerry does the work itself, so the difference does not
+    // matter.
+    return AreOwn(args) ? std::optional{args.AllowedOperations()} : std::nullopt;
+}
 
 std::optional<DropOffer> OfferFolder(DragEventArgs const& args, const DraggedFiles& files,
                                      const std::wstring& folder, std::wstring_view folderName,
@@ -90,21 +112,24 @@ std::optional<DropOffer> OfferFolder(DragEventArgs const& args, const DraggedFil
     const auto isDown = [&](DragDropModifiers key) {
         return (args.Modifiers() & key) != DragDropModifiers::None;
     };
-    const auto isAllowed = [&](DataPackageOperation operation) {
-        return (args.AllowedOperations() & operation) != DataPackageOperation::None;
-    };
     DropAction action = ChooseDropAction(files.paths, folder, isDown(DragDropModifiers::Control),
                                          isDown(DragDropModifiers::Shift));
-    if (action == DropAction::Move && !isAllowed(DataPackageOperation::Move))
-    {
-        action = DropAction::Copy;
-    }
-    if (action == DropAction::None || (action == DropAction::Copy && !isAllowed(DataPackageOperation::Copy)))
+    if (action == DropAction::None)
     {
         return std::nullopt;
     }
+    if (action == DropAction::Move && !PermittedOperation(args, DataPackageOperation::Move))
+    {
+        action = DropAction::Copy;
+    }
     const bool isMove = action == DropAction::Move;
-    return DropOffer{isMove ? DataPackageOperation::Move : DataPackageOperation::Copy,
+    const auto operation =
+        PermittedOperation(args, isMove ? DataPackageOperation::Move : DataPackageOperation::Copy);
+    if (!operation)
+    {
+        return std::nullopt;
+    }
+    return DropOffer{*operation,
                      isMove ? CurrentTexts().moveTo(folderName) : CurrentTexts().copyTo(folderName), target,
                      [operations = std::move(operations), paths = files.paths, folder, isMove] {
                          operations->Transfer(paths, folder, isMove);
@@ -141,6 +166,8 @@ void EnableFileDrop(UIElement const& area, FrameworkElement const& frame, ErrorR
             }
             args.AcceptedOperation(offer->operation);
             args.DragUIOverride().Caption(offer->caption);
+            // The symbol would show the reported operation, which can be another one for own files.
+            args.DragUIOverride().IsGlyphVisible(!AreOwn(args));
             ShowFrame(*drop, offer->target);
         });
     });

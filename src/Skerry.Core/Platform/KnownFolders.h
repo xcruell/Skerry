@@ -15,6 +15,9 @@ namespace skerry
 // %LOCALAPPDATA%\Skerry\updates of the current user, for downloaded versions. Exists only during an update.
 [[nodiscard]] std::filesystem::path UpdateDirectory();
 
+// %LOCALAPPDATA%\Skerry\icons of the current user, for icons that the user has added. May not exist yet.
+[[nodiscard]] std::filesystem::path IconDirectory();
+
 // %APPDATA%\Skerry\settings.json of the current user. May not exist yet.
 [[nodiscard]] std::filesystem::path SettingsFile();
 
@@ -25,6 +28,12 @@ namespace skerry
 
 // Where Windows stores the network locations of the current user. May not exist.
 [[nodiscard]] std::filesystem::path NetworkLocationsDirectory();
+
+// Where Windows stores shortcuts to recently used files.
+[[nodiscard]] std::filesystem::path RecentDirectory();
+
+// The desktop of the current user, and the one that all users share.
+[[nodiscard]] std::vector<std::filesystem::path> DesktopDirectories();
 
 enum class SpecialFolder
 {

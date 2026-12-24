@@ -46,6 +46,8 @@ std::optional<Icon> IconOf(CommandId id)
         return Icon::Paste;
     case CommandId::Rename:
         return Icon::Rename;
+    case CommandId::Preview:
+        return Icon::Pictures;
     case CommandId::Delete:
         return Icon::Delete;
     case CommandId::Undo:
@@ -63,6 +65,13 @@ std::optional<Icon> IconOf(CommandId id)
         return Icon::Pin;
     case CommandId::Unpin:
         return Icon::Unpin;
+    case CommandId::AddToHub:
+        return Icon::Hub;
+    case CommandId::ChangeLook:
+        return Icon::Look;
+    case CommandId::OpenBeside:
+    case CommandId::SplitView:
+        return Icon::Split;
     case CommandId::CopyPath:
         return Icon::Link;
     case CommandId::Properties:
@@ -103,7 +112,10 @@ CommandRegistry::CommandRegistry(winrt::com_ptr<FolderViewModel> folder,
     AddTargetActions();
     for (Command& command : m_commands)
     {
-        command.icon = IconOf(command.id);
+        if (command.id)
+        {
+            command.icon = IconOf(*command.id);
+        }
     }
 }
 
@@ -131,6 +143,11 @@ void CommandRegistry::AddNavigation()
     m_commands.push_back({CommandId::Back, texts.back(),
                           Shortcut{VirtualKey::Left, VirtualKeyModifiers::Menu},
                           [folder] { return folder->CanGoBack(); }, [folder] { folder->GoBack(); }, Never});
+    // In a text field, this key deletes a letter.
+    constexpr bool IsForFiles = true;
+    m_commands.push_back(
+        {CommandId::BackFromFiles, texts.back(), Shortcut{VirtualKey::Back, VirtualKeyModifiers::None},
+         [folder] { return folder->CanGoBack(); }, [folder] { folder->GoBack(); }, Never, IsForFiles});
     m_commands.push_back(
         {CommandId::Forward, texts.forward(), Shortcut{VirtualKey::Right, VirtualKeyModifiers::Menu},
          [folder] { return folder->CanGoForward(); }, [folder] { folder->GoForward(); }, Never});
@@ -145,9 +162,10 @@ void CommandRegistry::AddSorting()
 {
     const Texts& texts = CurrentTexts();
     const auto addKey = [this, folder = m_folder](CommandId id, const wchar_t* name, SortKey key) {
-        m_commands.push_back({id, name, std::nullopt, Always,
-                              [folder, key] { folder->Order({key, folder->Order().isDescending}); },
-                              [folder, key] { return folder->Order().key == key; }});
+        m_commands.push_back(
+            {id, name, std::nullopt, Always,
+             [folder, key] { folder->Order({key, folder->Arrangement().order.isDescending}); },
+             [folder, key] { return folder->Arrangement().order.key == key; }});
     };
     addKey(CommandId::SortByName, texts.name(), SortKey::Name);
     addKey(CommandId::SortByModified, texts.modified(), SortKey::Modified);
@@ -158,8 +176,8 @@ void CommandRegistry::AddSorting()
                                                         bool isDescending) {
         m_commands.push_back(
             {id, name, std::nullopt, Always,
-             [folder, isDescending] { folder->Order({folder->Order().key, isDescending}); },
-             [folder, isDescending] { return folder->Order().isDescending == isDescending; }});
+             [folder, isDescending] { folder->Order({folder->Arrangement().order.key, isDescending}); },
+             [folder, isDescending] { return folder->Arrangement().order.isDescending == isDescending; }});
     };
     addDirection(CommandId::SortAscending, texts.ascending(), false);
     addDirection(CommandId::SortDescending, texts.descending(), true);
@@ -168,31 +186,31 @@ void CommandRegistry::AddSorting()
 void CommandRegistry::AddViews()
 {
     const Texts& texts = CurrentTexts();
-    const auto addMode = [this, &options = m_options](CommandId id, const wchar_t* name, ViewMode mode,
-                                                      VirtualKey key) {
-        m_commands.push_back(
-            {id, name, Shortcut{key, VirtualKeyModifiers::Control | VirtualKeyModifiers::Shift}, Always,
-             [&options, mode] { options.Mode(mode); }, [&options, mode] { return options.Mode() == mode; }});
+    const auto addMode = [this, folder = m_folder](CommandId id, const wchar_t* name, ViewMode mode,
+                                                   VirtualKey key) {
+        m_commands.push_back({id, name,
+                              Shortcut{key, VirtualKeyModifiers::Control | VirtualKeyModifiers::Shift},
+                              Always, [folder, mode] { folder->Mode(mode); },
+                              [folder, mode] { return folder->Arrangement().mode == mode; }});
     };
     addMode(CommandId::ViewTiles, texts.tiles(), ViewMode::Tiles, VirtualKey::Number1);
     addMode(CommandId::ViewList, texts.list(), ViewMode::List, VirtualKey::Number2);
     addMode(CommandId::ViewDetails, texts.details(), ViewMode::Details, VirtualKey::Number3);
 
-    const auto addSize = [this, &options = m_options](CommandId id, const wchar_t* name, VirtualKey key,
-                                                      VirtualKey alternativeKey,
-                                                      std::function<void()> execute) {
-        m_commands.push_back({id, name, Shortcut{key, VirtualKeyModifiers::Control, {}, alternativeKey},
-                              [&options] { return options.Mode() == ViewMode::Tiles; }, std::move(execute),
-                              Never});
+    const auto addSize = [this, folder = m_folder, &options = m_options](
+                             CommandId id, const wchar_t* name, VirtualKey key, VirtualKey alternativeKey,
+                             void (ViewOptions::*change)(SizeKind)) {
+        m_commands.push_back(
+            {id, name, Shortcut{key, VirtualKeyModifiers::Control, {}, alternativeKey}, Always,
+             [folder, &options, change] { (options.*change)(EntrySizeIn(folder->Arrangement().mode)); },
+             Never});
     };
-    // The same factor in both directions, so that one step back leads to the size before.
-    constexpr double Step = 1.15;
-    addSize(CommandId::EnlargeTiles, texts.enlargeTiles(), static_cast<VirtualKey>(VK_OEM_PLUS),
-            VirtualKey::Add, [&options = m_options] { options.TileSize(options.TileSize() * Step); });
-    addSize(CommandId::ShrinkTiles, texts.shrinkTiles(), static_cast<VirtualKey>(VK_OEM_MINUS),
-            VirtualKey::Subtract, [&options = m_options] { options.TileSize(options.TileSize() / Step); });
-    addSize(CommandId::ResetTileSize, texts.resetTileSize(), VirtualKey::Number0, VirtualKey::NumberPad0,
-            [&options = m_options] { options.ResetTileSize(); });
+    addSize(CommandId::Enlarge, texts.enlarge(), static_cast<VirtualKey>(VK_OEM_PLUS), VirtualKey::Add,
+            &ViewOptions::Enlarge);
+    addSize(CommandId::Shrink, texts.shrink(), static_cast<VirtualKey>(VK_OEM_MINUS), VirtualKey::Subtract,
+            &ViewOptions::Shrink);
+    addSize(CommandId::ResetSize, texts.resetSize(), VirtualKey::Number0, VirtualKey::NumberPad0,
+            &ViewOptions::ResetSize);
 }
 
 void CommandRegistry::AddFileOperations()
@@ -214,10 +232,15 @@ void CommandRegistry::AddFileOperations()
     add(CommandId::Paste, texts.paste(), {VirtualKey::V, Control}, &Model::CanPaste, &Model::Paste);
     add(CommandId::Rename, texts.rename(), {VirtualKey::F2, VirtualKeyModifiers::None}, &Model::CanRename,
         &Model::BeginRename);
+    // The list handles the space bar, because it also belongs to names that the user types.
+    add(CommandId::Preview, texts.preview(), {VirtualKey::None, VirtualKeyModifiers::None, texts.spaceKey()},
+        &Model::CanPreview, &Model::Preview);
     add(CommandId::Delete, texts.recycle(), {VirtualKey::Delete, VirtualKeyModifiers::None},
         &Model::HasSelection, &Model::Recycle);
     add(CommandId::DeletePermanently, texts.deletePermanently(), {VirtualKey::Delete, Shift},
         &Model::HasSelection, &Model::DeletePermanently);
+    add(CommandId::InvertSelection, texts.invertSelection(), {VirtualKey::A, Control | Shift},
+        &Model::CanSelect, &Model::InvertSelection);
     add(CommandId::Undo, texts.undo(), {VirtualKey::Z, Control}, &Model::CanUndo, &Model::Undo);
 }
 
@@ -239,6 +262,24 @@ void CommandRegistry::AddTabs(FolderTabs& tabs)
         &FolderTabs::ActivateNext);
     add(CommandId::PreviousTab, texts.previousTab(), {VirtualKey::Tab, Control | Shift}, hasSeveral,
         &FolderTabs::ActivatePrevious);
+    add(
+        CommandId::ReopenTab, texts.reopenTab(), {VirtualKey::T, Control | Shift},
+        [&tabs] { return tabs.CanReopen(); }, &FolderTabs::ReopenClosed);
+    m_commands.push_back({CommandId::SplitView, texts.splitView(),
+                          Shortcut{VirtualKey::F9, VirtualKeyModifiers::None}, Always,
+                          [&tabs] { tabs.ToggleSplit(); }, [&tabs] { return tabs.Beside() != nullptr; }});
+    add(
+        CommandId::SwitchPane, texts.switchPane(), {VirtualKey::F6, VirtualKeyModifiers::None},
+        [&tabs] { return tabs.Beside() != nullptr; }, &FolderTabs::ActivateBeside);
+    constexpr int Keys = 9;
+    for (int number = 1; number <= Keys; ++number)
+    {
+        // As in browsers, the last key leads to the last tab.
+        const size_t index = number == Keys ? FolderTabs::Last : static_cast<size_t>(number) - 1;
+        const auto key = static_cast<VirtualKey>(static_cast<int>(VirtualKey::Number0) + number);
+        m_commands.push_back({std::nullopt, texts.goToTab(), Shortcut{key, Control}, hasSeveral,
+                              [&tabs, index] { tabs.ActivateAt(index); }, Never});
+    }
 }
 
 void CommandRegistry::AddTargetActions()
@@ -255,9 +296,14 @@ void CommandRegistry::AddTargetActions()
         {CommandId::OpenInNewTab, texts.openInNewTab(),
          Shortcut{VirtualKey::None, VirtualKeyModifiers::None, CurrentTexts().middleClick()},
          &Actions::CanOpenInNewTab, &Actions::OpenInNewTab},
+        {CommandId::OpenBeside, texts.openBeside(), std::nullopt, &Actions::CanOpenInNewTab,
+         &Actions::OpenBeside},
         {CommandId::OpenWith, texts.openWith(), std::nullopt, &Actions::CanOpenWith, &Actions::OpenWith},
-        {CommandId::Pin, texts.pin(), std::nullopt, &Actions::CanPin, &Actions::Pin},
+        {CommandId::Pin, texts.pin(), Shortcut{VirtualKey::D, Control}, &Actions::CanPin, &Actions::Pin},
         {CommandId::Unpin, texts.unpin(), std::nullopt, &Actions::CanUnpin, &Actions::Unpin},
+        {CommandId::AddToHub, texts.addToHub(), std::nullopt, &Actions::CanAddToHub, &Actions::AddToHub},
+        {CommandId::ChangeLook, texts.changeLook(), std::nullopt, &Actions::CanChangeLook,
+         &Actions::ChangeLook},
         {CommandId::CopyPath, texts.copyPath(), Shortcut{VirtualKey::C, Control | Shift}, &Actions::HasPaths,
          &Actions::CopyPath},
         {CommandId::Properties, texts.properties(), Shortcut{VirtualKey::Enter, VirtualKeyModifiers::Menu},

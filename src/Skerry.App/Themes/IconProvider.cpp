@@ -2,6 +2,16 @@
 #include "Themes/IconProvider.h"
 
 #include <array>
+#include <fstream>
+#include <iterator>
+
+#include <WinInet.h>
+#include <Shlwapi.h>
+#include <shcore.h>
+
+#include "Domain/FolderDrawing.h"
+#include "Platform/KnownFolders.h"
+#include "Themes/FolderChoices.h"
 
 namespace skerry
 {
@@ -13,6 +23,8 @@ const wchar_t* PathOf(Icon icon)
 {
     switch (icon)
     {
+    case Icon::Skerry:
+        return L"app/skerry";
     case Icon::Back:
         return L"custom/arrow-left";
     case Icon::Forward:
@@ -79,6 +91,48 @@ const wchar_t* PathOf(Icon icon)
         return L"custom/hard-drive";
     case Icon::NetworkDrive:
         return L"custom/network-drive";
+    case Icon::Website:
+        return L"fluent-color/globe";
+    case Icon::File:
+        return L"fluent-color/document";
+    case Icon::Hub:
+        return L"fluent-color/home";
+    case Icon::Heading:
+        return L"fluent-color/text-edit-style";
+    case Icon::Note:
+        return L"fluent-color/clipboard-text-edit";
+    case Icon::Clock:
+        return L"fluent-color/clock";
+    case Icon::Recent:
+        return L"fluent-color/history";
+    case Icon::Add:
+        return L"fluent-color/add-circle";
+    case Icon::Tiles:
+        return L"fluent-color/apps";
+    case Icon::Look:
+        return L"fluent-color/paint-brush";
+    case Icon::Split:
+        return L"fluent-color/content-view";
+    case Icon::Edit:
+        return L"fluent-color/edit";
+    case Icon::Save:
+        return L"fluent-color/checkmark-circle";
+    case Icon::Discard:
+        return L"fluent-color/dismiss-circle";
+    case Icon::Lock:
+        return L"fluent-color/lock-closed";
+    case Icon::Files:
+        return L"fluent-color/document-folder";
+    case Icon::Mouse:
+        return L"fluent-color/options";
+    case Icon::Keyboard:
+        return L"fluent-color/apps-list";
+    case Icon::Language:
+        return L"fluent-color/chat-multiple";
+    case Icon::Update:
+        return L"fluent-color/arrow-sync";
+    case Icon::Sidebar:
+        return L"fluent-color/list-bar";
     }
     FAIL_FAST();
 }
@@ -133,7 +187,29 @@ constexpr std::array FileTypes{
     FileType{L"file-types/document", L" .txt "},
 };
 
+// Empty if there is no such symbol, for example because the settings file is damaged.
+std::wstring PathOfSymbol(const std::wstring& symbol)
+{
+    return std::ranges::find(FolderSymbols, symbol) == FolderSymbols.end() ? std::wstring{}
+                                                                           : L"fluent-color/" + symbol;
+}
+
+// Small and next to the program, so it is read directly.
+std::string ReadDrawing(const std::wstring& path)
+{
+    const auto file = ProgramDirectory() / L"icons" / (path + L".svg");
+    std::ifstream stream{file, std::ios::binary};
+    std::string drawing{std::istreambuf_iterator<char>{stream}, {}};
+    THROW_HR_IF_MSG(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), drawing.empty(), "%ls", file.c_str());
+    return drawing;
+}
+
 } // namespace
+
+IconProvider::IconProvider(const IconStore& own, ErrorReporter& errors) noexcept
+    : m_own{own}, m_errors{errors}
+{
+}
 
 IconProvider::ImageSource IconProvider::Get(Icon icon)
 {
@@ -153,6 +229,67 @@ IconProvider::ImageSource IconProvider::ForFile(const FileItem& file)
         return candidate.extensions.find(extension) != std::wstring_view::npos;
     });
     return type == FileTypes.end() ? nullptr : Load(std::wstring{type->icon});
+}
+
+IconProvider::ImageSource IconProvider::ForSymbol(const std::wstring& symbol)
+{
+    return Load(PathOfSymbol(symbol));
+}
+
+IconProvider::ImageSource IconProvider::ForOwnImage(const std::wstring& name)
+{
+    if (!m_own.Contains(name))
+    {
+        return nullptr;
+    }
+    const std::wstring path = m_own.PathOf(name);
+    const auto loaded = m_loaded.find(path);
+    if (loaded != m_loaded.end())
+    {
+        return loaded->second;
+    }
+    std::array<wchar_t, INTERNET_MAX_URL_LENGTH> address{};
+    auto length = static_cast<DWORD>(address.size());
+    THROW_IF_FAILED(UrlCreateFromPathW(path.c_str(), address.data(), &length, 0));
+    const winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage image{
+        winrt::Windows::Foundation::Uri{address.data()}};
+    m_loaded.emplace(path, image);
+    return image;
+}
+
+IconProvider::ImageSource IconProvider::ForFolder(const FolderLook& look)
+{
+    if (const auto image = ForOwnImage(look.image))
+    {
+        return image;
+    }
+    const auto [folder, isNew] = m_folders.try_emplace({look.color, look.symbol}, nullptr);
+    if (isNew)
+    {
+        folder->second = Draw(look);
+    }
+    return folder->second;
+}
+
+IconProvider::ImageSource IconProvider::Draw(const FolderLook& look)
+{
+    const std::wstring symbol = PathOfSymbol(look.symbol);
+    const std::string drawing =
+        DrawFolder(ReadDrawing(PathOf(Icon::Folder)), look.color, symbol.empty() ? "" : ReadDrawing(symbol));
+    winrt::com_ptr<IStream> bytes;
+    bytes.attach(
+        SHCreateMemStream(reinterpret_cast<const BYTE*>(drawing.data()), static_cast<UINT>(drawing.size())));
+    THROW_IF_NULL_ALLOC(bytes);
+    winrt::Windows::Storage::Streams::IRandomAccessStream stream{nullptr};
+    THROW_IF_FAILED(CreateRandomAccessStreamOverStream(
+        bytes.get(), BSOS_DEFAULT, winrt::guid_of<decltype(stream)>(), winrt::put_abi(stream)));
+    using winrt::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource;
+    const SvgImageSource source;
+    source.OpenFailed([&errors = m_errors](auto&&, auto const& args) {
+        errors.Report(L"Folder icon", std::format(L"SVG status {}", static_cast<int>(args.Status())));
+    });
+    static_cast<void>(source.SetSourceAsync(stream));
+    return source;
 }
 
 IconProvider::ImageSource IconProvider::Load(const std::wstring& path)

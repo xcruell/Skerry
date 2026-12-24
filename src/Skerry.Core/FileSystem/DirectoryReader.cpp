@@ -8,6 +8,13 @@
 namespace skerry
 {
 
+bool HasLocalContent(uint32_t attributes) noexcept
+{
+    constexpr DWORD NotLocal =
+        FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    return WI_AreAllFlagsClear(attributes, NotLocal);
+}
+
 namespace
 {
 
@@ -18,14 +25,12 @@ uint64_t Combine(DWORD high, DWORD low)
 
 FileItem ToFileItem(const WIN32_FIND_DATAW& data)
 {
-    constexpr DWORD ContentNotLocal =
-        FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
     const bool isFolder = WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_DIRECTORY);
     return {
         .name = data.cFileName,
         .isFolder = isFolder,
         .isHidden = WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_HIDDEN),
-        .isContentLocal = WI_AreAllFlagsClear(data.dwFileAttributes, ContentNotLocal),
+        .isContentLocal = HasLocalContent(data.dwFileAttributes),
         .size = isFolder ? 0 : Combine(data.nFileSizeHigh, data.nFileSizeLow),
         .modified = Combine(data.ftLastWriteTime.dwHighDateTime, data.ftLastWriteTime.dwLowDateTime),
     };

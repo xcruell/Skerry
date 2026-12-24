@@ -34,6 +34,15 @@ Media::ImageSource PinnedFolderViewModel::Icon() const
     return m_icon;
 }
 
+void PinnedFolderViewModel::Icon(Media::ImageSource const& icon)
+{
+    if (m_icon != icon)
+    {
+        m_icon = icon;
+        m_propertyChanged(*this, Data::PropertyChangedEventArgs{L"Icon"});
+    }
+}
+
 bool PinnedFolderViewModel::IsCurrent() const noexcept
 {
     return m_isCurrent;

@@ -1,0 +1,37 @@
+#include "pch.h"
+#include "ViewModels/HiddenEntries.h"
+
+namespace skerry
+{
+
+HiddenEntries::HiddenEntries(UserSettings& settings, std::vector<std::wstring> Settings::* list) noexcept
+    : m_settings{settings}, m_list{list}
+{
+}
+
+bool HiddenEntries::Contains(std::wstring_view id) const
+{
+    const auto& hidden = m_settings.Current().*m_list;
+    return std::ranges::find(hidden, id) != hidden.end();
+}
+
+bool HiddenEntries::Hide(std::wstring_view id, bool isHidden)
+{
+    if (isHidden == Contains(id))
+    {
+        return false;
+    }
+    m_settings.Change([&](Settings& settings) {
+        if (isHidden)
+        {
+            (settings.*m_list).emplace_back(id);
+        }
+        else
+        {
+            std::erase(settings.*m_list, id);
+        }
+    });
+    return true;
+}
+
+} // namespace skerry

@@ -14,6 +14,7 @@ class FolderTabs;
 enum class CommandId
 {
     Back,
+    BackFromFiles,
     Forward,
     Up,
     Refresh,
@@ -26,26 +27,34 @@ enum class CommandId
     ViewTiles,
     ViewList,
     ViewDetails,
-    EnlargeTiles,
-    ShrinkTiles,
-    ResetTileSize,
+    Enlarge,
+    Shrink,
+    ResetSize,
     NewFolder,
     Cut,
     Copy,
     Paste,
     Rename,
+    Preview,
     Delete,
     DeletePermanently,
+    InvertSelection,
     Undo,
     NewTab,
     CloseTab,
     NextTab,
     PreviousTab,
+    ReopenTab,
+    SplitView,
+    SwitchPane,
     Open,
     OpenInNewTab,
+    OpenBeside,
     OpenWith,
     Pin,
     Unpin,
+    AddToHub,
+    ChangeLook,
     CopyPath,
     Properties,
     ClassicMenu,
@@ -67,7 +76,8 @@ struct Shortcut
 
 struct Command
 {
-    CommandId id;
+    // Empty for actions that only one view offers, and for those of which there are many of the same kind.
+    std::optional<CommandId> id;
     std::wstring name;
     std::optional<Shortcut> shortcut;
     std::function<bool()> canExecute;

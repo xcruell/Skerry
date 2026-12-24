@@ -1,0 +1,505 @@
+#include "pch.h"
+#include "Views/HubView.xaml.h"
+#if __has_include("HubView.g.cpp")
+#include "HubView.g.cpp"
+#endif
+
+#include "Composition/UiThread.h"
+#include "Controls/CommandMenu.h"
+#include "Controls/HubLayout.h"
+#include "Controls/PageClosing.h"
+#include "Controls/TileReordering.h"
+#include "Controls/WheelSizing.h"
+#include "Language/Language.h"
+#include "Views/HubItemDialog.h"
+#include "Websites/WebAddress.h"
+
+namespace winrt::Skerry::implementation
+{
+
+using namespace Microsoft::UI::Xaml;
+using skerry::Command;
+using skerry::HubItem;
+using skerry::HubItemKind;
+using skerry::HubPlacement;
+using skerry::HubSpan;
+using skerry::Icon;
+using Tile = skerry::HubViewModel::Tile;
+
+namespace
+{
+
+constexpr const wchar_t* ErrorContext = L"Hub";
+
+bool IsWidget(HubItemKind kind)
+{
+    return kind == HubItemKind::Note || kind == HubItemKind::Clock || kind == HubItemKind::Drives ||
+           kind == HubItemKind::Recent;
+}
+
+} // namespace
+
+HubView::HubView(Services services, com_ptr<skerry::HubViewModel> hub,
+                 com_ptr<skerry::SidebarViewModel> sidebar, com_ptr<skerry::FolderTabs> tabs,
+                 std::function<void()> closePage)
+    : m_services{services}, m_hub{std::move(hub)}, m_tabs{std::move(tabs)}, m_closePage{std::move(closePage)},
+      m_errors{services.tiles.errors}, m_tiles{services.tiles, m_hub, std::move(sidebar), TileActions()}
+{
+}
+
+HubView::~HubView()
+{
+    m_hub->Changed(m_hubChanged);
+    m_services.tiles.looks.Changed(m_looksChanged);
+    m_services.options.Changed(m_optionsChanged);
+    if (m_clock)
+    {
+        m_clock.Stop();
+    }
+}
+
+skerry::HubTiles::Actions HubView::TileActions()
+{
+    return {
+        .open =
+            [weakSelf = get_weak()](const HubItem& item) {
+                if (const auto self = weakSelf.get())
+                {
+                    self->Open(item);
+                }
+            },
+        .showMenu =
+            [weakSelf = get_weak()](const Tile& tile, FrameworkElement const& owner,
+                                    std::optional<Windows::Foundation::Point> position) {
+                if (const auto self = weakSelf.get())
+                {
+                    self->ShowTileMenu(tile, owner, position);
+                }
+            },
+        .openInBackground = [tabs = m_tabs](const std::wstring& folder) { tabs->OpenInBackground(folder); }};
+}
+
+void HubView::InitializeComponent()
+{
+    HubViewT::InitializeComponent();
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    PageHeading().Text(texts.hub());
+    HintText().Text(texts.hubHint());
+    skerry::EnablePageClosing(*this, CloseButton(), m_errors, m_closePage);
+    ConnectButtons();
+    m_services.tiles.scrolling.Enable(PageScroller());
+    ConnectTiles();
+
+    const auto guarded = [this](void (HubView::*action)()) {
+        return [weakSelf = get_weak(), action] {
+            if (const auto self = weakSelf.get())
+            {
+                self->m_errors.Guard(ErrorContext, [&] { ((*self).*action)(); });
+            }
+        };
+    };
+    m_hubChanged = m_hub->Changed(guarded(&HubView::Update));
+    m_optionsChanged = m_services.options.Changed(guarded(&HubView::FollowSize));
+    skerry::EnableWheelSizing(Root(), m_services.options, skerry::SizeKind::Hub, m_errors);
+    m_looksChanged = m_services.tiles.looks.Changed(guarded(&HubView::RecreateAll));
+    Loaded([load = guarded(&HubView::OnLoaded)](auto&&, auto&&) { load(); });
+}
+
+void HubView::ConnectButtons()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    auto& icons = m_services.tiles.icons;
+    AddIcon().Source(icons.Get(Icon::Add));
+    PlacementIcon().Source(icons.Get(Icon::Tiles));
+    DiscardIcon().Source(icons.Get(Icon::Discard));
+    const auto connect = [this](Controls::Button const& button, const wchar_t* name,
+                                void (HubView::*action)()) {
+        Automation::AutomationProperties::SetName(button, name);
+        Controls::ToolTipService::SetToolTip(button, box_value(hstring{name}));
+        button.Click(m_errors.Handler(get_weak(), ErrorContext,
+                                      [action](HubView& self, auto&&, auto&&) { (self.*action)(); }));
+    };
+    connect(AddButton(), texts.add(), &HubView::ShowAddMenu);
+    connect(PlacementButton(), texts.hubPlacement(), &HubView::ShowPlacementMenu);
+    EditButton().Click(m_errors.Handler(get_weak(), ErrorContext, [](HubView& self, auto&&, auto&&) {
+        self.m_hub->IsEditing() ? self.m_hub->SaveEditing() : self.m_hub->BeginEditing();
+    }));
+    Automation::AutomationProperties::SetName(DiscardButton(), texts.discardChanges());
+    Controls::ToolTipService::SetToolTip(DiscardButton(), box_value(hstring{texts.discardChanges()}));
+    DiscardButton().Click(m_errors.Handler(
+        get_weak(), ErrorContext, [](HubView& self, auto&&, auto&&) { self.m_hub->DiscardEditing(); }));
+    ShowEditing();
+}
+
+void HubView::ShowEditing()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const bool isEditing = m_hub->IsEditing();
+    const wchar_t* const name = isEditing ? texts.saveChanges() : texts.editHub();
+    EditIcon().Source(m_services.tiles.icons.Get(isEditing ? Icon::Save : Icon::Edit));
+    Automation::AutomationProperties::SetName(EditButton(), name);
+    Controls::ToolTipService::SetToolTip(EditButton(), box_value(hstring{name}));
+    for (const UIElement& button :
+         {UIElement{AddButton()}, UIElement{PlacementButton()}, UIElement{DiscardButton()}})
+    {
+        button.Visibility(isEditing ? Visibility::Visible : Visibility::Collapsed);
+    }
+}
+
+void HubView::FollowSize()
+{
+    if (m_scale != 0 && m_cellScale != m_services.options.Size(skerry::SizeKind::Hub))
+    {
+        RecreateAll();
+    }
+}
+
+void HubView::ShowPlacementMenu()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    skerry::CommandMenu menu{m_services.tiles.icons, m_errors};
+    for (const auto& [name, icon, placement] :
+         {std::tuple{texts.placeInOrder(), Icon::Sort, HubPlacement::InOrder},
+          std::tuple{texts.placeFreely(), Icon::Tiles, HubPlacement::Free}})
+    {
+        Command command =
+            Action(name, icon, [placement](HubView& self) { self.m_hub->Placement(placement); });
+        command.isChecked = [hub = m_hub, placement] { return hub->Placement() == placement; };
+        menu.Add(std::move(command));
+    }
+    menu.Show(PlacementButton(), std::nullopt);
+}
+
+void HubView::OnLoaded()
+{
+    // The tiles need the scale of the screen, which is known only now, and changes with the monitor.
+    const auto followScale = [](HubView& self, auto&&...) {
+        // XAML also reports every change of the window size.
+        if (const double scale = self.XamlRoot().RasterizationScale(); scale != self.m_scale)
+        {
+            self.m_scale = scale;
+            self.RecreateAll();
+        }
+    };
+    m_xamlRootChanged =
+        XamlRoot().Changed(auto_revoke, m_errors.Handler(get_weak(), ErrorContext, followScale));
+    followScale(*this);
+    if (!m_clock)
+    {
+        m_clock = DispatcherQueue().CreateTimer();
+        m_clock.IsRepeating(false);
+        m_clock.Tick(m_errors.Handler(get_weak(), ErrorContext,
+                                      [](HubView& self, auto&&, auto&&) { self.KeepTime(); }));
+        KeepTime();
+    }
+}
+
+void HubView::KeepTime()
+{
+    m_tiles.ShowTime();
+    // Once at the start of every minute.
+    using namespace std::chrono;
+    const auto now = system_clock::now();
+    m_clock.Interval(duration_cast<Windows::Foundation::TimeSpan>(ceil<minutes>(now) - now) + 50ms);
+    m_clock.Start();
+}
+
+void HubView::ConnectTiles()
+{
+    m_layout = make_self<skerry::HubLayout>([hub = m_hub, &options = m_services.options] {
+        skerry::HubLayout::Content content{.placement = hub->Placement(),
+                                           .scale = options.Size(skerry::SizeKind::Hub)};
+        for (const Tile& tile : hub->Tiles())
+        {
+            content.items.push_back({.kind = tile->kind, .span = tile->span, .place = tile->place});
+        }
+        return content;
+    });
+    m_editing =
+        std::make_shared<skerry::HubEditing>(m_hub, m_layout, m_services.tiles.icons, Outline(), m_errors);
+    Tiles().Layout(*m_layout);
+    Tiles().ItemsSource(m_elements);
+    skerry::EnableTileReordering(
+        Tiles(), m_errors,
+        [weakSelf = get_weak()](int32_t from, int32_t to) {
+            if (const auto self = weakSelf.get())
+            {
+                self->m_hub->Move(static_cast<size_t>(from), static_cast<size_t>(to));
+                const auto element = self->m_elements.GetAt(static_cast<uint32_t>(from));
+                self->m_elements.RemoveAt(static_cast<uint32_t>(from));
+                self->m_elements.InsertAt(static_cast<uint32_t>(to), element);
+            }
+        },
+        // The hub has already remembered every step.
+        [] {},
+        // Otherwise a tile would move by accident when the user only wants to open it.
+        [hub = m_hub](UIElement const& element) {
+            return !hub->IsEditing() || hub->Placement() == HubPlacement::Free ||
+                   skerry::HubEditing::IsGrip(element);
+        });
+    skerry::EnableFileDrop(
+        Root(), DropFrame(), m_errors,
+        [weakSelf = get_weak()](DragEventArgs const& args,
+                                const skerry::DraggedFiles& files) -> std::optional<skerry::DropOffer> {
+            using Windows::ApplicationModel::DataTransfer::DataPackageOperation;
+            const auto self = weakSelf.get();
+            const auto operation = skerry::PermittedOperation(args, DataPackageOperation::Link);
+            if (!self || !operation)
+            {
+                return std::nullopt;
+            }
+            return skerry::DropOffer{*operation, skerry::CurrentTexts().addToHub(), self->Root(),
+                                     [hub = self->m_hub, paths = files.paths] { hub->AddPaths(paths); }};
+        });
+}
+
+void HubView::RecreateAll()
+{
+    m_shown.clear();
+    Update();
+}
+
+HubView::ShownTile HubView::Reuse(const Tile& tile)
+{
+    const auto known = std::ranges::find(m_shown, tile, &ShownTile::tile);
+    HubItem state = *tile;
+    // The layout takes care of it, the element stays the same.
+    state.place.reset();
+    if (known != m_shown.end())
+    {
+        // The box of a note already shows what the user has typed.
+        const HubItem& before = known->state;
+        if (before == state || (state.kind == HubItemKind::Note && before.span == state.span))
+        {
+            return *known;
+        }
+    }
+    const auto content = m_tiles.Create(tile);
+    const auto element = m_isEditing ? m_editing->Wrap(tile, content) : content;
+    m_tiles.ConnectMenu(element, tile);
+    return {tile, std::move(state), element};
+}
+
+void HubView::Update()
+{
+    if (m_scale == 0)
+    {
+        // Not on the screen yet.
+        return;
+    }
+    m_cellScale = m_services.options.Size(skerry::SizeKind::Hub);
+    m_tiles.Measure(m_scale, m_layout->Step());
+    // The frames for moving depend on both.
+    if (m_isEditing != m_hub->IsEditing() || m_placement != m_hub->Placement())
+    {
+        m_isEditing = m_hub->IsEditing();
+        m_placement = m_hub->Placement();
+        m_shown.clear();
+        ShowEditing();
+    }
+    std::vector<ShownTile> shown;
+    for (const Tile& tile : m_hub->Tiles())
+    {
+        shown.push_back(Reuse(tile));
+    }
+    const auto isWanted = [&](IInspectable const& element) {
+        return std::ranges::any_of(shown, [&](const ShownTile& entry) { return entry.element == element; });
+    };
+    for (uint32_t index = m_elements.Size(); index-- > 0;)
+    {
+        if (!isWanted(m_elements.GetAt(index)))
+        {
+            m_elements.RemoveAt(index);
+        }
+    }
+    // Those that stay keep their order, unless the user has discarded another one.
+    for (uint32_t index = 0; index < shown.size(); ++index)
+    {
+        const auto& element = shown[index].element;
+        if (index < m_elements.Size() && m_elements.GetAt(index) == element)
+        {
+            continue;
+        }
+        if (uint32_t old = 0; m_elements.IndexOf(element, old))
+        {
+            m_elements.RemoveAt(old);
+        }
+        m_elements.InsertAt(index, element);
+    }
+    m_shown = std::move(shown);
+    Tiles().InvalidateMeasure();
+    HintText().Visibility(m_shown.empty() ? Visibility::Visible : Visibility::Collapsed);
+}
+
+void HubView::Open(const HubItem& item)
+{
+    NoticeBar().Visibility(Visibility::Collapsed);
+    if (item.kind == HubItemKind::Folder)
+    {
+        // Leads away from this page.
+        m_tabs->Active()->folder->GoTo(item.target);
+        return;
+    }
+    std::wstring target = item.target;
+    if (item.kind == HubItemKind::Website)
+    {
+        // The settings file may contain anything, such as the command line of a program.
+        const auto address = skerry::WebAddress::Parse(target);
+        if (!address)
+        {
+            ShowNotice(skerry::CurrentTexts().invalidWebsite());
+            return;
+        }
+        target = address->url;
+    }
+    m_services.launcher.Open(std::move(target), [weakSelf = get_weak(), dispatcher = DispatcherQueue(),
+                                                 name = item.name](const skerry::FileError& error) {
+        skerry::PostToUiThread(dispatcher, [weakSelf, name, message = error.Message()] {
+            if (const auto self = weakSelf.get())
+            {
+                self->m_errors.Guard(ErrorContext,
+                                     [&] { self->ShowNotice(std::format(L"{}: {}", name, message)); });
+            }
+        });
+    });
+}
+
+void HubView::ShowNotice(std::wstring_view text)
+{
+    NoticeText().Text(text);
+    NoticeBar().Visibility(Visibility::Visible);
+}
+
+Command HubView::Action(const wchar_t* name, Icon icon, std::function<void(HubView&)> run)
+{
+    return {.id = std::nullopt,
+            .name = name,
+            .shortcut = std::nullopt,
+            .canExecute = [] { return true; },
+            .execute =
+                [weakSelf = get_weak(), run = std::move(run)] {
+                    if (const auto self = weakSelf.get())
+                    {
+                        run(*self);
+                    }
+                },
+            .isChecked = [] { return false; },
+            .icon = icon};
+}
+
+void HubView::ShowAddMenu()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    skerry::CommandMenu menu{m_services.tiles.icons, m_errors};
+    const auto add = [&](const wchar_t* name, Icon icon, std::function<void(HubView&)> run) {
+        menu.Add(Action(name, icon, std::move(run)));
+    };
+    const auto addWidget = [&](const wchar_t* name, Icon icon, HubItemKind kind, HubSpan span) {
+        add(name, icon, [kind, span](HubView& self) { self.m_hub->Add({.kind = kind, .span = span}); });
+    };
+    add(texts.addFile(), Icon::File, [](HubView& self) { self.Choose(skerry::ChoiceKind::AnyFile); });
+    add(texts.addFolder(), Icon::Folder, [](HubView& self) { self.Choose(skerry::ChoiceKind::Folder); });
+    add(texts.addWebsite(), Icon::Website, [](HubView& self) { self.AddWithDialog(HubItemKind::Website); });
+    add(texts.addDesktop(), Icon::Desktop, [](HubView& self) { self.m_hub->AddDesktop(); });
+    menu.AddSeparator();
+    add(texts.heading(), Icon::Heading, [](HubView& self) { self.AddWithDialog(HubItemKind::Heading); });
+    addWidget(texts.note(), Icon::Note, HubItemKind::Note, {2, 1});
+    addWidget(texts.clock(), Icon::Clock, HubItemKind::Clock, {2, 1});
+    addWidget(texts.drives(), Icon::LocalDrive, HubItemKind::Drives, {2, 2});
+    addWidget(texts.recent(), Icon::Recent, HubItemKind::Recent, {2, 2});
+    menu.Show(AddButton(), std::nullopt);
+}
+
+void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
+                           std::optional<Windows::Foundation::Point> position)
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    skerry::CommandMenu menu{m_services.tiles.icons, m_errors};
+    const HubItemKind kind = tile->kind;
+    if (kind == HubItemKind::File || kind == HubItemKind::Folder || kind == HubItemKind::Website)
+    {
+        menu.Add(Action(texts.open(), Icon::Open, [tile](HubView& self) { self.Open(*tile); }));
+    }
+    if (kind == HubItemKind::Folder)
+    {
+        menu.Add(Action(texts.openInNewTab(), Icon::NewTab,
+                        [tile](HubView& self) { self.m_tabs->OpenInBackground(tile->target); }));
+        menu.Add(Action(texts.openBeside(), Icon::Split, [tile](HubView& self) {
+            const auto tabs = self.m_tabs;
+            const std::wstring folder = tile->target;
+            self.m_closePage();
+            tabs->OpenBeside(folder);
+        }));
+    }
+    menu.AddSeparator();
+    if (kind != HubItemKind::Heading)
+    {
+        std::vector<Command> sizes;
+        for (const auto& [name, span] :
+             {std::pair{texts.smallTile(), HubSpan{1, 1}}, std::pair{texts.wideTile(), HubSpan{2, 1}},
+              std::pair{texts.largeTile(), HubSpan{2, 2}}})
+        {
+            // A list would not fit into a small tile.
+            if (skerry::PermittedSpan(kind, span) == span)
+            {
+                Command command = Action(name, Icon::Tiles, [tile, span](HubView& self) {
+                    self.m_hub->Resize(tile, span, self.m_layout->Grid());
+                });
+                command.isChecked = [isCurrent = tile->span == span] { return isCurrent; };
+                sizes.push_back(std::move(command));
+            }
+        }
+        menu.AddOptions(texts.size(), Icon::Tiles, {sizes});
+    }
+    if (!IsWidget(kind))
+    {
+        menu.Add(Action(texts.edit(), Icon::Rename, [tile](HubView& self) { self.Edit(tile); }));
+    }
+    if (kind == HubItemKind::Folder)
+    {
+        menu.Add(Action(texts.changeLook(), Icon::Look,
+                        [tile](HubView& self) { self.m_services.tiles.looks.Ask(tile->target); }));
+    }
+    if (kind == HubItemKind::Website)
+    {
+        menu.Add(Action(texts.reloadIcon(), Icon::Refresh,
+                        [tile](HubView& self) { self.m_hub->ReloadIcon(tile); }));
+    }
+    menu.AddSeparator();
+    // Only the tile, never what it opens.
+    menu.Add(Action(texts.remove(), Icon::Unpin, [tile](HubView& self) { self.m_hub->Remove(tile); }));
+    menu.Show(owner, position);
+}
+
+void HubView::Choose(skerry::ChoiceKind kind)
+{
+    m_services.chooser.Choose(kind, [hub = make_weak(m_hub), dispatcher = DispatcherQueue(),
+                                     &errors = m_errors](std::wstring path) {
+        skerry::PostToUiThread(dispatcher, [hub, &errors, path = std::move(path)] {
+            if (const auto target = hub.get())
+            {
+                errors.Guard(ErrorContext, [&] { target->AddPaths({path}); });
+            }
+        });
+    });
+}
+
+void HubView::Edit(const Tile& tile)
+{
+    skerry::AskForHubItem(*this, *tile, m_hub, m_services.dialogs, m_errors,
+                          [hub = m_hub, tile](const HubItem& changed) {
+                              // Its icon may have arrived while the user was typing.
+                              HubItem result = changed;
+                              result.icon = tile->icon;
+                              hub->Edit(tile, result);
+                          });
+}
+
+void HubView::AddWithDialog(HubItemKind kind)
+{
+    skerry::AskForHubItem(*this, {.kind = kind, .span = skerry::PermittedSpan(kind, {})}, m_hub,
+                          m_services.dialogs, m_errors,
+                          [hub = m_hub](HubItem item) { hub->Add(std::move(item)); });
+}
+
+} // namespace winrt::Skerry::implementation

@@ -23,6 +23,10 @@ std::wstring NameOf(VirtualKey key)
         return texts.rightKey();
     case VK_UP:
         return texts.upKey();
+    case VK_HOME:
+        return texts.homeKey();
+    case VK_BACK:
+        return texts.backspaceKey();
     case VK_DELETE:
         return texts.deleteKey();
     case VK_RETURN:

@@ -52,8 +52,12 @@ void AddressBarView::InitializeComponent()
 
 void AddressBarView::ConnectAddressBox()
 {
-    AddressBox().GotFocus(
-        Guarded([](AddressBarView& self, auto&&, auto&&) { self.AddressBox().SelectAll(); }));
+    AddressBox().GotFocus(Guarded([](AddressBarView& self, auto&&, auto&&) {
+        self.AddressBox().SelectAll();
+        self.RefreshButton().Visibility(Visibility::Collapsed);
+    }));
+    AddressBox().LostFocus(Guarded(
+        [](AddressBarView& self, auto&&, auto&&) { self.RefreshButton().Visibility(Visibility::Visible); }));
     AddressBox().KeyDown(Guarded([](AddressBarView& self, auto&&, KeyRoutedEventArgs const& args) {
         if (args.Key() == VirtualKey::Enter)
         {

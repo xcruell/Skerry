@@ -32,7 +32,9 @@ struct Language
 // are already on the screen do not change.
 void UseLanguage(const Language& language);
 
-// The texts in the language of UseLanguage, before that in English.
+// The language of UseLanguage, before that English.
+[[nodiscard]] const Language& CurrentLanguage() noexcept;
+
 [[nodiscard]] const Texts& CurrentTexts() noexcept;
 
 } // namespace skerry

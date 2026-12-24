@@ -40,10 +40,12 @@ const FileItem& FileOf(const IInspectable& item)
 } // namespace
 
 FolderViewModel::FolderViewModel(FolderPath start, const DirectoryReader& reader,
-                                 ThumbnailService& thumbnails, FileLauncher& launcher, IconProvider& icons,
+                                 ThumbnailService& thumbnails, FileLauncher& launcher,
+                                 FolderArrangements& arrangements, FolderLooks& looks, IconProvider& icons,
                                  ErrorReporter& errors)
-    : m_reader{reader}, m_thumbnails{thumbnails}, m_launcher{launcher}, m_icons{icons}, m_errors{errors},
-      m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_history{std::move(start)},
+    : m_reader{reader}, m_thumbnails{thumbnails}, m_launcher{launcher}, m_arrangements{arrangements},
+      m_looks{looks}, m_icons{icons}, m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()},
+      m_history{std::move(start)}, m_arrangement{m_arrangements.Of(m_history.Current())},
       m_items{winrt::single_threaded_observable_vector<IInspectable>()},
       m_touchedTimer{m_dispatcher.CreateTimer()}, m_previewTimer{m_dispatcher.CreateTimer()}
 {
@@ -55,10 +57,16 @@ FolderViewModel::FolderViewModel(FolderPath start, const DirectoryReader& reader
     m_previewTimer.IsRepeating(false);
     m_previewTimer.Tick(
         [this](auto&&, auto&&) { m_errors.Guard(L"Previews", [&] { RequestVisibleThumbnails(); }); });
+    m_arrangementsChanged =
+        m_arrangements.Changed([this] { m_errors.Guard(L"View", [&] { FollowArrangement(); }); });
+    m_looksChanged =
+        m_looks.Changed([this] { m_errors.Guard(L"Icons", [&] { RequestVisibleThumbnails(); }); });
 }
 
 FolderViewModel::~FolderViewModel()
 {
+    m_arrangements.Changed(m_arrangementsChanged);
+    m_looks.Changed(m_looksChanged);
     m_loading.request_stop();
     m_previewTimer.Stop();
     m_touchedTimer.Stop();
@@ -77,6 +85,17 @@ FolderState FolderViewModel::State() const noexcept
 FolderViewModel::ItemList FolderViewModel::Items() const
 {
     return m_items;
+}
+
+std::vector<FileItem> FolderViewModel::AllEntries() const
+{
+    std::vector<FileItem> entries;
+    for (const auto& item : m_content.items)
+    {
+        entries.push_back(
+            winrt::get_self<ItemImplementation>(item.as<winrt::Skerry::FileItemViewModel>())->Item());
+    }
+    return entries;
 }
 
 const std::wstring& FolderViewModel::Status() const noexcept
@@ -204,17 +223,36 @@ std::function<void()> FolderViewModel::ReloadAfterwards()
     };
 }
 
-SortOrder FolderViewModel::Order() const noexcept
+const FolderArrangement& FolderViewModel::Arrangement() const noexcept
 {
-    return m_order;
+    return m_arrangement;
+}
+
+void FolderViewModel::Mode(ViewMode mode)
+{
+    m_arrangements.Change(Folder(), {mode, m_arrangement.order});
 }
 
 void FolderViewModel::Order(SortOrder order)
 {
-    if (order != m_order)
+    m_arrangements.Change(Folder(), {m_arrangement.mode, order});
+}
+
+void FolderViewModel::UseArrangementForAll()
+{
+    m_arrangements.UseForAll(m_arrangement);
+}
+
+void FolderViewModel::FollowArrangement()
+{
+    const FolderArrangement previous = std::exchange(m_arrangement, m_arrangements.Of(Folder()));
+    if (previous.order != m_arrangement.order)
     {
-        m_order = order;
         Load();
+    }
+    else if (previous != m_arrangement)
+    {
+        m_changed();
     }
 }
 
@@ -229,6 +267,7 @@ void FolderViewModel::Load()
 {
     m_loading.request_stop();
     m_loading = {};
+    m_arrangement = m_arrangements.Of(Folder());
     m_state = FolderState::Loading;
     // The old entries must not stay clickable, because they belong to another folder.
     m_items = winrt::single_threaded_observable_vector<IInspectable>();
@@ -236,8 +275,8 @@ void FolderViewModel::Load()
     m_notice.clear();
     m_selectionRequest = {};
     m_isReloading = false;
-    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_order, m_loading.get_token(), false,
-                     !m_isPaused);
+    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_arrangement.order, m_loading.get_token(),
+                     false, !m_isPaused);
     m_changed();
 }
 
@@ -259,8 +298,8 @@ void FolderViewModel::Reload(SelectionRequest selection)
     m_isReloading = true;
     m_loading.request_stop();
     m_loading = {};
-    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_order, m_loading.get_token(), true,
-                     !m_isPaused && !m_watcher);
+    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_arrangement.order, m_loading.get_token(),
+                     true, !m_isPaused && !m_watcher);
 }
 
 void FolderViewModel::Pause()
@@ -454,7 +493,7 @@ bool FolderViewModel::CanUpdateInPlace(const FileItem& shown, const FileItem& cu
 {
     // Sorted by date or size, the entry may belong to another place now.
     return shown.name == current.name && shown.isFolder == current.isFolder &&
-           (m_order.key == SortKey::Name || m_order.key == SortKey::Type);
+           (m_arrangement.order.key == SortKey::Name || m_arrangement.order.key == SortKey::Type);
 }
 
 bool FolderViewModel::ChangesList(const Content& content) const
@@ -606,11 +645,17 @@ void FolderViewModel::HideThumbnail(winrt::Skerry::FileItemViewModel const& item
     winrt::get_self<ItemImplementation>(item)->ClearThumbnail();
 }
 
+IconProvider::ImageSource FolderViewModel::FolderIcon(const FileItem& folder) const
+{
+    const auto own = m_looks.OwnIcon(Folder().PathOf(folder.name));
+    return own ? own : m_icons.Get(Icon::Folder);
+}
+
 void FolderViewModel::RequestThumbnail(winrt::Skerry::FileItemViewModel const& item)
 {
     const auto implementation = winrt::get_self<ItemImplementation>(item);
     const FileItem& file = implementation->Item();
-    if (const auto icon = file.isFolder ? m_icons.Get(Icon::Folder) : m_icons.ForFile(file))
+    if (const auto icon = file.isFolder ? FolderIcon(file) : m_icons.ForFile(file))
     {
         implementation->ShowIcon(icon, m_iconSize);
         return;

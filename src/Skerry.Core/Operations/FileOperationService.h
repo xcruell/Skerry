@@ -48,6 +48,12 @@ struct FileOperationOutcome
     std::optional<FileError> error;
 };
 
+struct Renaming
+{
+    std::wstring path;
+    std::wstring newName;
+};
+
 enum class WindowsDialogs
 {
     // Progress, name conflicts, errors and missing rights.
@@ -67,7 +73,8 @@ public:
     void Copy(std::vector<std::wstring> paths, std::wstring folder, NameConflict conflict,
               Completion completed);
     void Move(std::vector<std::wstring> paths, std::wstring folder, Completion completed);
-    void Rename(std::wstring path, std::wstring newName, Completion completed);
+    // All entries have to lie in the same folder. They get their names in this order.
+    void Rename(std::vector<Renaming> renamings, Completion completed);
     // Chooses another name if this one is taken.
     void CreateFolder(std::wstring folder, std::wstring name, Completion completed);
     void Recycle(std::vector<std::wstring> paths, Completion completed);

@@ -239,14 +239,26 @@ public:
         Assert::AreEqual("a", ReadFile(source / L"a.txt").c_str());
     }
 
+    TEST_METHOD(AFolderWithBackslashAtTheEndCountsAsTarget)
+    {
+        // Like the root of a drive.
+        const TestFolder folder;
+        Operations operations;
+        const auto outcome = operations.Run(&FileOperationService::CreateFolder,
+                                            folder.Path().wstring() + L"\\", std::wstring{L"Neu"});
+        AssertSucceeded(outcome);
+        Assert::IsTrue(outcome.created == Paths{folder.Path() / L"Neu"});
+    }
+
     TEST_METHOD(RenameCanBeUndone)
     {
         const TestFolder folder;
         WriteFile(folder.Path() / L"alt.txt", "a");
 
         Operations operations;
-        const auto outcome = operations.Run(&FileOperationService::Rename,
-                                            (folder.Path() / L"alt.txt").wstring(), std::wstring{L"neu.md"});
+        const auto outcome =
+            operations.Run(&FileOperationService::Rename,
+                           std::vector<Renaming>{{(folder.Path() / L"alt.txt").wstring(), L"neu.md"}});
         AssertSucceeded(outcome);
         Assert::IsTrue(outcome.created == Paths{folder.Path() / L"neu.md"});
         Assert::AreEqual("a", ReadFile(folder.Path() / L"neu.md").c_str());
@@ -262,11 +274,46 @@ public:
         WriteFile(folder.Path() / L"name.txt", "a");
         Operations operations;
         const auto outcome =
-            operations.Run(&FileOperationService::Rename, (folder.Path() / L"name.txt").wstring(),
-                           std::wstring{L"Name.txt"});
+            operations.Run(&FileOperationService::Rename,
+                           std::vector<Renaming>{{(folder.Path() / L"name.txt").wstring(), L"Name.txt"}});
         AssertSucceeded(outcome);
         Assert::AreEqual(L"Name.txt", fs::directory_iterator{folder.Path()}->path().filename().c_str());
         Assert::AreEqual(size_t{1}, outcome.undo.size());
+    }
+
+    TEST_METHOD(NamesCanMoveOnToTheNextEntry)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"1.txt", "a");
+        WriteFile(folder.Path() / L"2.txt", "b");
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::Rename,
+                           std::vector<Renaming>{{(folder.Path() / L"2.txt").wstring(), L"3.txt"},
+                                                 {(folder.Path() / L"1.txt").wstring(), L"2.txt"}});
+        AssertSucceeded(outcome);
+        Assert::AreEqual("b", ReadFile(folder.Path() / L"3.txt").c_str());
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"2.txt").c_str());
+
+        operations.Undo(outcome);
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"1.txt").c_str());
+        Assert::AreEqual("b", ReadFile(folder.Path() / L"2.txt").c_str());
+        Assert::IsFalse(fs::exists(folder.Path() / L"3.txt"));
+    }
+
+    TEST_METHOD(NothingIsRenamedIfOneNameIsInvalid)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"1.txt", "a");
+        WriteFile(folder.Path() / L"2.txt", "b");
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::Rename,
+                           std::vector<Renaming>{{(folder.Path() / L"1.txt").wstring(), L"3.txt"},
+                                                 {(folder.Path() / L"2.txt").wstring(), L"a?.txt"}});
+        Assert::IsTrue(outcome.error.has_value());
+        Assert::IsTrue(fs::exists(folder.Path() / L"1.txt"));
+        Assert::IsTrue(fs::exists(folder.Path() / L"2.txt"));
     }
 
     TEST_METHOD(RenameRefusesInvalidAndTakenNames)
@@ -278,8 +325,9 @@ public:
         Operations operations;
         for (const wchar_t* name : {L"Ordner\\a.txt", L"..\\a.txt", L"", L"b.txt"})
         {
-            const auto outcome = operations.Run(&FileOperationService::Rename,
-                                                (folder.Path() / L"a.txt").wstring(), std::wstring{name});
+            const auto outcome =
+                operations.Run(&FileOperationService::Rename,
+                               std::vector<Renaming>{{(folder.Path() / L"a.txt").wstring(), name}});
             Assert::IsTrue(outcome.error.has_value(), name);
             Assert::IsTrue(outcome.undo.empty(), name);
             Assert::AreEqual("a", ReadFile(folder.Path() / L"a.txt").c_str());

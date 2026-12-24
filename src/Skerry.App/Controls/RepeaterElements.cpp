@@ -41,43 +41,20 @@ int32_t FindIndexAt(ItemsRepeater const& repeater, winrt::Windows::Foundation::P
     return -1;
 }
 
-EntryGrid MeasureGrid(ItemsRepeater const& repeater)
+UIElement BringIntoView(ItemsView const& list, int32_t index, BringIntoViewOptions const& options)
 {
-    // Measured at the visible entries, because the layout rounds the distances from the resources.
-    EntryGrid grid;
-    std::set<float> columnPositions;
-    int lastIndex = -1;
-    float lastTop = 0;
-    const int32_t childCount = Media::VisualTreeHelper::GetChildrenCount(repeater);
-    for (int32_t child = 0; child < childCount; ++child)
+    list.UpdateLayout();
+    const auto repeater = list.ScrollView().Content().as<ItemsRepeater>();
+    const auto items = repeater.ItemsSourceView();
+    if (!items || index < 0 || index >= items.Count())
     {
-        const auto element = Media::VisualTreeHelper::GetChild(repeater, child).as<FrameworkElement>();
-        // The repeater keeps unused elements.
-        if (!element.Tag())
-        {
-            continue;
-        }
-        const auto position = element.ActualOffset();
-        columnPositions.insert(position.x);
-        if (const int index = repeater.GetElementIndex(element); index > lastIndex)
-        {
-            lastIndex = index;
-            lastTop = position.y;
-            grid.width = element.ActualWidth();
-            grid.height = element.ActualHeight();
-        }
+        return nullptr;
     }
-    if (lastIndex < 0)
-    {
-        return grid;
-    }
-    grid.count = static_cast<int>(repeater.ItemsSourceView().Count());
-    grid.columns = static_cast<int>(columnPositions.size());
-    const int lastRow = lastIndex / grid.columns;
-    grid.columnStep = grid.columns > 1 ? *columnPositions.rbegin() / (grid.columns - 1) : grid.width;
-    // Over many rows, even a small error would add up. The last row has the most exact average.
-    grid.rowStep = lastRow > 0 ? static_cast<double>(lastTop) / lastRow : grid.height;
-    return grid;
+    const auto element = repeater.GetOrCreateElement(index);
+    // Only this gives a new element its place.
+    list.UpdateLayout();
+    element.StartBringIntoView(options);
+    return element;
 }
 
 void SelectOnly(ItemsView const& list, int32_t index)

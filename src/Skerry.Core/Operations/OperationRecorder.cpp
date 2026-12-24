@@ -121,7 +121,12 @@ bool OperationRecorder::NoteResult(HRESULT result, IShellItem* item)
 
 void OperationRecorder::NoteCreated(const std::wstring& path)
 {
-    if (IsSamePath(FolderOf(path), m_targetFolder))
+    // Drives and shares end with a backslash, other folders do not.
+    const auto withoutBackslash = [](std::wstring_view folder) {
+        return folder.ends_with(L'\\') ? folder.substr(0, folder.size() - 1) : folder;
+    };
+    const std::wstring folder = FolderOf(path);
+    if (IsSamePath(withoutBackslash(folder), withoutBackslash(m_targetFolder)))
     {
         m_outcome.created.push_back(path);
     }

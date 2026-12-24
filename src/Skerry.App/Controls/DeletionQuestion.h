@@ -1,14 +1,14 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Controls/Dialog.h"
 
 namespace skerry
 {
 
 // Warns that files will be gone for good. confirmed runs only if the user agrees. description is, for
 // example, "“Text.txt”" or "3 items".
-winrt::fire_and_forget AskForPermanentDeletion(winrt::Microsoft::UI::Xaml::FrameworkElement owner,
-                                               std::wstring description, ErrorReporter& errors,
-                                               std::function<void()> confirmed);
+void AskForPermanentDeletion(winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
+                             std::wstring_view description, DialogQueue& dialogs,
+                             std::function<void()> confirmed);
 
 } // namespace skerry

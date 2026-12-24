@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // The page with tiles for programs, folders, websites and widgets.
+    [default_interface]
+    runtimeclass HubView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

@@ -7,6 +7,7 @@
 #include "FileSystem/DriveReader.h"
 #include "Shell/QuickAccessService.h"
 #include "Themes/IconProvider.h"
+#include "ViewModels/FolderLooks.h"
 
 namespace skerry
 {
@@ -19,8 +20,9 @@ public:
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::Windows::Foundation::IInspectable>;
     using ChangedHandler = winrt::delegate<>;
 
-    SidebarViewModel(QuickAccessService& windowsQuickAccess, IconProvider& icons, UserSettings& settings,
-                     ErrorReporter& errors);
+    SidebarViewModel(QuickAccessService& windowsQuickAccess, IconProvider& icons, FolderLooks& looks,
+                     UserSettings& settings, ErrorReporter& errors);
+    ~SidebarViewModel();
 
     // The lists report their changes themselves.
     [[nodiscard]] ItemList PinnedFolders() const;
@@ -42,10 +44,6 @@ public:
     // Folders that are pinned in Windows, but not in Skerry. found runs later, and not at all if that fails.
     void FindImportableFolders(std::function<void(ItemList folders)> found);
 
-    // section is an id that the view chooses.
-    [[nodiscard]] bool IsExpanded(const std::wstring& section) const;
-    void IsExpanded(const std::wstring& section, bool isExpanded);
-
     [[nodiscard]] QuickAccessLayout Layout() const noexcept;
     void Layout(QuickAccessLayout layout);
     winrt::event_token LayoutChanged(ChangedHandler const& handler);
@@ -54,7 +52,7 @@ public:
 private:
     void ReadFromWindows(std::function<void(const std::vector<PinnedFolder>&)> completed);
     [[nodiscard]] winrt::Windows::Foundation::IInspectable CreateEntry(const PinnedFolder& folder);
-    [[nodiscard]] IconProvider::ImageSource IconFor(const PinnedFolder& folder);
+    void ShowLooks();
 
     void RefreshDrives();
     static winrt::fire_and_forget ReadSpaceInBackground(
@@ -64,6 +62,8 @@ private:
 
     QuickAccessService& m_windowsQuickAccess;
     IconProvider& m_icons;
+    FolderLooks& m_looks;
+    winrt::event_token m_looksChanged;
     UserSettings& m_settings;
     ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
@@ -72,6 +72,7 @@ private:
     ItemList m_computerFolders;
     ItemList m_drives;
     std::vector<Drive> m_shownDrives;
+    bool m_isDriveErrorReported{};
     std::wstring m_currentPath;
     bool m_isTakingOver{};
     winrt::event<ChangedHandler> m_layoutChanged;

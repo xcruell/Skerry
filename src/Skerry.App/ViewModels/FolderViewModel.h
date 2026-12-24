@@ -10,6 +10,8 @@
 #include "Shell/FileLauncher.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
+#include "ViewModels/FolderArrangements.h"
+#include "ViewModels/FolderLooks.h"
 
 namespace skerry
 {
@@ -31,13 +33,16 @@ public:
     using ChangedHandler = winrt::delegate<>;
 
     FolderViewModel(FolderPath start, const DirectoryReader& reader, ThumbnailService& thumbnails,
-                    FileLauncher& launcher, IconProvider& icons, ErrorReporter& errors);
+                    FileLauncher& launcher, FolderArrangements& arrangements, FolderLooks& looks,
+                    IconProvider& icons, ErrorReporter& errors);
     ~FolderViewModel();
 
     [[nodiscard]] const FolderPath& Folder() const noexcept;
     [[nodiscard]] FolderState State() const noexcept;
     // Reports small changes itself. Replaced as a whole for another folder and after big changes.
     [[nodiscard]] ItemList Items() const;
+    // Of everything that is visible in the folder, even if the search hides it at the moment.
+    [[nodiscard]] std::vector<FileItem> AllEntries() const;
     // "12 items", or why the folder cannot be shown.
     [[nodiscard]] const std::wstring& Status() const noexcept;
     // Why the last action failed, while the folder itself is fine. Empty if there is nothing to say.
@@ -86,8 +91,12 @@ public:
     void Open(winrt::Skerry::FileItemViewModel const& item);
     void OpenFile(const std::wstring& path);
 
-    [[nodiscard]] SortOrder Order() const noexcept;
+    // View and sort order. Every folder may have its own.
+    [[nodiscard]] const FolderArrangement& Arrangement() const noexcept;
+    void Mode(ViewMode mode);
     void Order(SortOrder order);
+    // Shows all other folders like this one.
+    void UseArrangementForAll();
 
     // Entries on the screen have a thumbnail or icon, all others do not. Both sizes are in device-independent
     // pixels.
@@ -114,6 +123,7 @@ private:
 
     void Visit(FolderPath folder);
     void Load();
+    void FollowArrangement();
     void ShowContent();
     [[nodiscard]] std::vector<winrt::Windows::Foundation::IInspectable> FindMatches(
         const Content& content) const;
@@ -138,16 +148,19 @@ private:
     void KeepWatcher(Outcome& outcome);
     void RequestVisibleThumbnails();
     void RequestThumbnail(winrt::Skerry::FileItemViewModel const& item);
+    [[nodiscard]] IconProvider::ImageSource FolderIcon(const FileItem& folder) const;
 
     const DirectoryReader& m_reader;
     ThumbnailService& m_thumbnails;
     FileLauncher& m_launcher;
+    FolderArrangements& m_arrangements;
+    FolderLooks& m_looks;
     IconProvider& m_icons;
     ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
 
     NavigationHistory m_history;
-    SortOrder m_order;
+    FolderArrangement m_arrangement;
     FolderState m_state{FolderState::Loading};
     // Everything in the folder. m_items has only what the search finds.
     Content m_content;
@@ -170,6 +183,8 @@ private:
     double m_scale{1.0};
     // Runs while the size of the previews is still changing.
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_previewTimer{nullptr};
+    winrt::event_token m_arrangementsChanged;
+    winrt::event_token m_looksChanged;
     winrt::event<ChangedHandler> m_changed;
 };
 

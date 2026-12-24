@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Domain/EntryGrid.h"
-
 namespace skerry
 {
 
@@ -14,8 +12,11 @@ namespace skerry
 [[nodiscard]] int32_t FindIndexAt(winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const& repeater,
                                   winrt::Windows::Foundation::Point position);
 
-// Where the entries lie. Expects all of them to have the same size. Empty if none is visible.
-[[nodiscard]] EntryGrid MeasureGrid(winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const& repeater);
+// Scrolls to an entry and returns its element, which has its final place afterwards. Null if index does not
+// exist. Replaces ItemsView::StartBringItemIntoView, which searches without end while the layout is outdated.
+winrt::Microsoft::UI::Xaml::UIElement BringIntoView(
+    winrt::Microsoft::UI::Xaml::Controls::ItemsView const& list, int32_t index,
+    winrt::Microsoft::UI::Xaml::BringIntoViewOptions const& options);
 
 void SelectOnly(winrt::Microsoft::UI::Xaml::Controls::ItemsView const& list, int32_t index);
 

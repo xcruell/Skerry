@@ -1,9 +1,16 @@
 #include <Windows.h>
 #include <CppUnitTest.h>
 
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <limits>
+
 #include "Domain/DropAction.h"
 #include "Domain/EntryGrid.h"
 #include "Domain/FileName.h"
+#include "Domain/PathMap.h"
+#include "Domain/TypeAhead.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -61,6 +68,143 @@ public:
         Assert::AreEqual(110.0, bounds.left);
         Assert::AreEqual(60.0, bounds.top);
         Assert::IsTrue(Tiles.IndexAt(bounds.left, bounds.top) == 4);
+    }
+
+    TEST_METHOD(ArrangesAsManyColumnsAsFit)
+    {
+        const GridMeasures measures{.minWidth = 100, .height = 50, .columnSpacing = 10, .rowSpacing = 6};
+        const auto grid = EntryGrid::Arrange(7, 325, measures, 1);
+        Assert::AreEqual(3, grid.columns);
+        Assert::AreEqual(100.0, grid.width);
+        Assert::AreEqual(320.0, grid.TotalWidth());
+        Assert::AreEqual(2 * 56.0 + 50, grid.TotalHeight());
+        Assert::AreEqual(2, EntryGrid::Arrange(7, 319, measures, 1).columns);
+    }
+
+    TEST_METHOD(EntriesCanFillTheWidth)
+    {
+        GridMeasures measures{.minWidth = 100, .height = 50, .columnSpacing = 10, .fillsWidth = true};
+        Assert::AreEqual(101.0, EntryGrid::Arrange(7, 325, measures, 1).width);
+        measures.isSingleColumn = true;
+        const auto rows = EntryGrid::Arrange(7, 325, measures, 1);
+        Assert::AreEqual(1, rows.columns);
+        Assert::AreEqual(325.0, rows.width);
+    }
+
+    // Whatever the scale and the size: the entries lie on whole pixels and never need more than the width.
+    TEST_METHOD(ArrangesOnWholePixels)
+    {
+        for (const double scale : {1.0, 1.25, 1.5, 1.75, 2.0})
+        {
+            for (double size = 20; size < 300; size *= 1.15)
+            {
+                for (const bool fillsWidth : {false, true})
+                {
+                    const auto grid = EntryGrid::Arrange(1000, 1057.6,
+                                                         {.minWidth = size,
+                                                          .height = size * 1.3,
+                                                          .columnSpacing = 6,
+                                                          .rowSpacing = 6,
+                                                          .fillsWidth = fillsWidth},
+                                                         scale);
+                    for (const double length : {grid.width, grid.height, grid.columnStep, grid.rowStep})
+                    {
+                        Assert::AreEqual(std::round(length * scale), length * scale, 1e-6);
+                    }
+                    Assert::IsTrue(grid.TotalWidth() <= 1057.6 + 1e-6);
+                    Assert::IsTrue(grid.IndexAt(grid.BoundsOf(999).left, grid.BoundsOf(999).top) == 999);
+                }
+            }
+        }
+    }
+
+    TEST_METHOD(ArrangesWithoutSpaceOrEntries)
+    {
+        const GridMeasures measures{.minWidth = 100, .height = 50, .columnSpacing = 10};
+        Assert::AreEqual(1, EntryGrid::Arrange(3, 0, measures, 1.25).columns);
+        Assert::AreEqual(1,
+                         EntryGrid::Arrange(3, std::numeric_limits<double>::infinity(), measures, 1).columns);
+        Assert::AreEqual(0.0, EntryGrid::Arrange(0, 500, measures, 1).TotalHeight());
+        // Nothing has been arranged yet.
+        const EntryGrid unknown{.count = 5};
+        Assert::IsFalse(unknown.IndexAt(0, 0).has_value());
+        Assert::IsTrue(unknown.EntriesIn({0, 0, 10, 10}).empty());
+    }
+};
+
+TEST_CLASS(PathMapTests)
+{
+public:
+    TEST_METHOD(IgnoresCase)
+    {
+        PathMap<int> values{{L"C:\\Music", 1}};
+        Assert::IsTrue(values.contains(L"c:\\MUSIC"));
+        Assert::IsFalse(values.contains(L"C:\\Musical"));
+    }
+
+    TEST_METHOD(KnowsWhatLiesInside)
+    {
+        Assert::IsTrue(IsInside(L"C:\\Music", L"c:\\music"));
+        Assert::IsTrue(IsInside(L"C:\\Music\\a\\b", L"C:\\Music"));
+        Assert::IsTrue(IsInside(L"C:\\Music", L"C:\\"));
+        Assert::IsFalse(IsInside(L"C:\\Musical", L"C:\\Music"));
+        Assert::IsFalse(IsInside(L"C:\\Mu", L"C:\\Music"));
+    }
+
+    TEST_METHOD(ValuesFollowARenamedFolder)
+    {
+        PathMap<int> values{{L"C:\\a", 1}, {L"C:\\a\\b", 2}, {L"C:\\ab", 3}, {L"C:\\new", 4}};
+        Assert::IsTrue(FollowRename(values, L"C:\\A", L"C:\\new"));
+        Assert::IsTrue(values == PathMap<int>{{L"C:\\new", 1}, {L"C:\\new\\b", 2}, {L"C:\\ab", 3}});
+        Assert::IsFalse(FollowRename(values, L"C:\\nothing", L"C:\\x"));
+        // Only the case changes.
+        Assert::IsTrue(FollowRename(values, L"C:\\new", L"C:\\New"));
+        Assert::AreEqual(size_t{3}, values.size());
+    }
+};
+
+TEST_CLASS(TypeAheadTests)
+{
+public:
+    static constexpr std::array Names{L"Apfel", L"Banane", L"Beere", L"birne", L"Öl"};
+
+    TypeAhead typing;
+    TypeAhead::Time now{};
+
+    std::optional<int> Type(wchar_t letter, int current)
+    {
+        return typing.Find(letter, now, current, static_cast<int>(Names.size()),
+                           [](int index) { return std::wstring{Names.at(static_cast<size_t>(index))}; });
+    }
+
+    TEST_METHOD(FindsNamesThatBeginWithTheText)
+    {
+        Assert::IsTrue(Type(L'b', -1) == 1);
+        Assert::IsTrue(Type(L'i', 1) == 3);
+        Assert::IsFalse(Type(L'x', 3).has_value());
+    }
+
+    TEST_METHOD(TheSameLetterLeadsThroughAllNames)
+    {
+        Assert::IsTrue(Type(L'b', -1) == 1);
+        Assert::IsTrue(Type(L'b', 1) == 2);
+        Assert::IsTrue(Type(L'b', 2) == 3);
+        Assert::IsTrue(Type(L'b', 3) == 1);
+    }
+
+    TEST_METHOD(BeginsANewWordAfterAPause)
+    {
+        Assert::IsTrue(Type(L'b', -1) == 1);
+        Assert::IsTrue(typing.IsTyping(now));
+        now += TypeAhead::Pause + std::chrono::milliseconds{1};
+        Assert::IsFalse(typing.IsTyping(now));
+        Assert::IsTrue(Type(L'a', 1) == 0);
+    }
+
+    TEST_METHOD(IgnoresAccentsAndEmptyLists)
+    {
+        Assert::IsTrue(Type(L'o', -1) == 4);
+        Assert::IsFalse(typing.Find(L'a', now, -1, 0, [](int) { return std::wstring{}; }).has_value());
     }
 };
 

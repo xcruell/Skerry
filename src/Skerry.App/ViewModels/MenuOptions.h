@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Composition/UserSettings.h"
 #include "Language/Texts.h"
+#include "ViewModels/HiddenEntries.h"
 
 namespace skerry
 {
@@ -9,10 +9,14 @@ namespace skerry
 // Entries of the context menu that the user can hide. All others are always there.
 enum class MenuEntry
 {
+    Preview,
     OpenInNewTab,
+    OpenBeside,
     OpenWith,
     // Pins or unpins, depending on the folder.
     Pin,
+    AddToHub,
+    ChangeLook,
     CopyPath,
     Properties,
     Undo,
@@ -44,7 +48,7 @@ public:
     void Show(MenuEntry entry, bool isVisible);
 
 private:
-    UserSettings& m_settings;
+    HiddenEntries m_hidden;
 };
 
 } // namespace skerry

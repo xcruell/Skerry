@@ -1,0 +1,9 @@
+namespace Skerry
+{
+    // How a drive looks, in the sidebar and on the hub.
+    [default_interface]
+    runtimeclass DriveTemplates : Microsoft.UI.Xaml.ResourceDictionary
+    {
+        DriveTemplates();
+    }
+}

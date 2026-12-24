@@ -49,8 +49,8 @@ struct ColorStyle
 // All styles in the order in which they are offered. The first one is the standard.
 [[nodiscard]] std::span<const ColorStyle> ColorStyles() noexcept;
 
-// Works out all other colors from the ones the user has picked: primary for the accent, secondary for the
-// background.
+// Works out all other colors from the ones the user has picked: primary for the accent and one of the two
+// lights, second for the other light.
 [[nodiscard]] ColorPalette CreatePalette(const CustomColors& colors) noexcept;
 // What the user starts with, the colors of the standard style.
 [[nodiscard]] CustomColors StandardCustomColors(bool isDark) noexcept;

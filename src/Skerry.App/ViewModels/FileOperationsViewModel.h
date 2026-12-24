@@ -20,13 +20,24 @@ class FileOperationsViewModel
 public:
     using Item = winrt::Skerry::FileItemViewModel;
     using ChangedHandler = winrt::delegate<>;
-    using RenameHandler = winrt::delegate<Item>;
+    using ItemHandler = winrt::delegate<Item>;
+    struct RenameBatch
+    {
+        FolderPath folder;
+        // The selected entries in the order of the view, and the names of all others.
+        std::vector<FileItem> items;
+        std::vector<std::wstring> others;
+    };
+    using RenameBatchHandler = winrt::delegate<RenameBatch>;
     // Receives what will be lost, for example "“Text.txt”", and has to call the function if the user agrees.
     using DeletionHandler = winrt::delegate<std::wstring, std::function<void()>>;
 
+    // Runs after an entry got a new name.
+    using RenameFollower = std::function<void(const std::wstring& oldPath, const std::wstring& newPath)>;
+
     FileOperationsViewModel(winrt::com_ptr<FolderViewModel> folder, FileOperationService& operations,
                             FileClipboard& clipboard, std::shared_ptr<UndoHistory> undo,
-                            ErrorReporter& errors);
+                            RenameFollower renamed, ErrorReporter& errors);
     ~FileOperationsViewModel();
 
     void Select(std::vector<Item> items);
@@ -47,17 +58,28 @@ public:
     // Copies or moves files from anywhere into a folder.
     void Transfer(std::vector<std::wstring> paths, std::wstring folder, bool isMove,
                   std::function<void(const FileOperationOutcome&)> finished = {});
-    // Asks the view for the new name.
+    // Asks the view for the new name, or for those of all selected entries.
     void BeginRename();
     void Rename(Item const& item, std::wstring newName);
+    // One after the other, all in folder.
+    void Rename(const FolderPath& folder, std::vector<Renaming> renamings);
+    [[nodiscard]] bool CanPreview() const;
+    // Asks the view to do it.
+    void Preview();
     void CreateFolder();
     void Recycle();
     void DeletePermanently();
     void Undo();
+    // Asks the view to do it.
+    [[nodiscard]] bool CanSelect() const;
+    void InvertSelection();
 
     winrt::event_token Changed(ChangedHandler const& handler);
     void Changed(winrt::event_token const& token) noexcept;
-    winrt::event_token RenameRequested(RenameHandler const& handler);
+    winrt::event_token RenameRequested(ItemHandler const& handler);
+    winrt::event_token BatchRenameRequested(RenameBatchHandler const& handler);
+    winrt::event_token PreviewRequested(ItemHandler const& handler);
+    winrt::event_token InversionRequested(ChangedHandler const& handler);
     winrt::event_token PermanentDeletionRequested(DeletionHandler const& handler);
 
 private:
@@ -72,6 +94,7 @@ private:
     };
 
     [[nodiscard]] std::vector<std::wstring> SelectedPaths() const;
+    [[nodiscard]] RenameBatch SelectedBatch() const;
     void WriteClipboard(bool isCut);
     void ReadClipboard();
     void ShowClipboard(const Result<ClipboardFiles>& files);
@@ -95,11 +118,15 @@ private:
     ClipboardFiles m_clipboardFiles;
     FolderViewModel::ItemList m_markedItems{nullptr};
     std::shared_ptr<UndoHistory> m_undo;
+    RenameFollower m_renamed;
 
     winrt::event_token m_folderChanged;
     winrt::event_token m_clipboardChanged;
     winrt::event<ChangedHandler> m_changed;
-    winrt::event<RenameHandler> m_renameRequested;
+    winrt::event<ItemHandler> m_renameRequested;
+    winrt::event<RenameBatchHandler> m_batchRenameRequested;
+    winrt::event<ItemHandler> m_previewRequested;
+    winrt::event<ChangedHandler> m_inversionRequested;
     winrt::event<DeletionHandler> m_permanentDeletionRequested;
 };
 

@@ -75,6 +75,12 @@
         <Setter Property="Padding" Value="{StaticResource ToolbarButtonInset}" />
     </Style>
 
+    <Style x:Key="AddressButtonStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource AddressButtonWidth}" />
+        <Setter Property="Height" Value="{StaticResource AddressButtonHeight}" />
+        <Setter Property="Padding" Value="{StaticResource AddressButtonInset}" />
+    </Style>
+
     <Style x:Key="TabCloseButtonStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
         <Setter Property="Width" Value="{StaticResource TabCloseButtonSize}" />
         <Setter Property="Height" Value="{StaticResource TabCloseButtonSize}" />

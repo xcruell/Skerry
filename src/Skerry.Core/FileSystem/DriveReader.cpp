@@ -19,22 +19,25 @@ namespace
 {
 
 // Where a shortcut leads, without looking for the target. Empty if that is not a file path.
-std::wstring ReadShortcut(const std::filesystem::path& shortcut)
+Result<std::wstring> ReadShortcut(const std::filesystem::path& shortcut)
 {
     const auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink, CLSCTX_INPROC_SERVER);
-    THROW_IF_FAILED(link.query<IPersistFile>()->Load(shortcut.c_str(), STGM_READ));
+    if (const HRESULT result = link.query<IPersistFile>()->Load(shortcut.c_str(), STGM_READ); FAILED(result))
+    {
+        return FileError::FromHresult(result, shortcut);
+    }
     // Shortcuts cannot store longer paths.
     wchar_t path[MAX_PATH]{};
     // S_FALSE for targets such as FTP servers.
     THROW_IF_FAILED(link->GetPath(path, ARRAYSIZE(path), nullptr, SLGP_RAWPATH));
-    return path;
+    return std::wstring{path};
 }
 
 } // namespace
 
-std::vector<Drive> ListNetworkLocations(const std::filesystem::path& folder)
+DriveList ListNetworkLocations(const std::filesystem::path& folder)
 {
-    std::vector<Drive> locations;
+    DriveList locations;
     if (!std::filesystem::exists(folder))
     {
         return locations;
@@ -47,20 +50,30 @@ std::vector<Drive> ListNetworkLocations(const std::filesystem::path& folder)
         {
             continue;
         }
-        std::wstring root = ReadShortcut(shortcut);
+        const auto target = ReadShortcut(shortcut);
+        if (!target.HasValue())
+        {
+            // One damaged shortcut must not hide all other drives.
+            if (!locations.error)
+            {
+                locations.error = target.Error();
+            }
+            continue;
+        }
+        std::wstring root = target.Value();
         if (root.starts_with(L"\\\\"))
         {
             if (!root.ends_with(L'\\'))
             {
                 root += L'\\';
             }
-            locations.push_back({std::move(root), DriveKind::Network, entry.path().filename()});
+            locations.drives.push_back({std::move(root), DriveKind::Network, entry.path().filename()});
         }
     }
     return locations;
 }
 
-std::vector<Drive> ListDrives()
+DriveList ListDrives()
 {
     const DWORD letters = GetLogicalDrives();
     THROW_LAST_ERROR_IF(letters == 0);
@@ -75,8 +88,9 @@ std::vector<Drive> ListDrives()
             drives.push_back({std::move(root), kind, {}});
         }
     }
-    std::ranges::move(ListNetworkLocations(NetworkLocationsDirectory()), std::back_inserter(drives));
-    return drives;
+    DriveList locations = ListNetworkLocations(NetworkLocationsDirectory());
+    std::ranges::move(locations.drives, std::back_inserter(drives));
+    return {std::move(drives), std::move(locations.error)};
 }
 
 Result<DriveSpace> ReadDriveSpace(const Drive& drive)
