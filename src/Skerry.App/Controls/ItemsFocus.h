@@ -12,7 +12,6 @@ public:
     ItemsFocus(winrt::Microsoft::UI::Xaml::Controls::Control const& view,
                winrt::Microsoft::UI::Xaml::Controls::ItemsView list);
 
-    // Whether an entry has the focus.
     [[nodiscard]] bool IsInList() const;
     // The index of the entry with the focus, if the user can see it. -1 otherwise.
     [[nodiscard]] int32_t VisibleIndex() const;
@@ -21,7 +20,6 @@ public:
     void Park() const;
     // Moves the focus from the view to the entries, if there are any.
     void Return() const;
-    // Scrolls to an entry and gives it the focus.
     void MoveTo(int32_t index) const;
 
     // Runs change as soon as no entry has the focus. The repeater keeps the focused element, and would show
@@ -36,7 +34,6 @@ private:
 
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::Control> m_view;
     winrt::Microsoft::UI::Xaml::Controls::ItemsView m_list;
-    // Empty if nothing is waiting.
     std::function<void()> m_waitingChange;
 };
 

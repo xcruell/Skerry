@@ -2,6 +2,7 @@
 #include "Views/ContextMenu.h"
 
 #include "Controls/CommandMenu.h"
+#include "Language/Language.h"
 
 namespace skerry
 {
@@ -49,12 +50,12 @@ void ShowContextMenu(ContextMenuKind kind, const MenuOptions& options, const Com
         if (options.IsVisible(MenuEntry::View))
         {
             menu.AddOptions(
-                L"Ansicht", Icon::View,
+                CurrentTexts().view(), Icon::View,
                 {{find(CommandId::ViewTiles), find(CommandId::ViewList), find(CommandId::ViewDetails)}});
         }
         if (options.IsVisible(MenuEntry::Sort))
         {
-            menu.AddOptions(L"Sortieren", Icon::Sort,
+            menu.AddOptions(CurrentTexts().sort(), Icon::Sort,
                             {{find(CommandId::SortByName), find(CommandId::SortByModified),
                               find(CommandId::SortByType), find(CommandId::SortBySize)},
                              {find(CommandId::SortAscending), find(CommandId::SortDescending)}});
@@ -82,27 +83,6 @@ void ShowContextMenu(ContextMenuKind kind, const MenuOptions& options, const Com
     menu.AddSeparator();
     menu.Add(forTarget(CommandId::ClassicMenu));
     menu.Show(owner, position);
-}
-
-void ShowFileActions(const CommandRegistry& commands, IconProvider& icons, ErrorReporter& errors,
-                     winrt::Microsoft::UI::Xaml::Controls::Button const& button)
-{
-    CommandMenu menu{icons, errors};
-    const std::initializer_list<std::initializer_list<CommandId>> groups = {
-        {CommandId::NewFolder, CommandId::Paste},
-        {CommandId::Cut, CommandId::Copy, CommandId::Rename, CommandId::Delete},
-        {CommandId::Undo},
-        {CommandId::NewTab},
-    };
-    for (const auto& group : groups)
-    {
-        menu.AddSeparator();
-        for (const CommandId id : group)
-        {
-            menu.Add(commands.Find(id));
-        }
-    }
-    menu.ShowBelowButton(button);
 }
 
 } // namespace skerry

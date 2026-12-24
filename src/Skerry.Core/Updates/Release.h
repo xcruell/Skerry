@@ -10,7 +10,6 @@
 namespace skerry
 {
 
-// A published version of Skerry.
 struct Release
 {
     VersionNumber version;

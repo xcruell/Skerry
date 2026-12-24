@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "ViewModels/FolderTabs.h"
 
+#include "Composition/UiThread.h"
+
 namespace skerry
 {
 
@@ -94,7 +96,7 @@ void FolderTabs::Close(Tab tab)
     m_changed();
     // One of its own commands may be closing the tab, so it has to exist until that has returned. False only
     // if the window is closing, which destroys the tab as well.
-    static_cast<void>(m_dispatcher.TryEnqueue([closed = std::move(tab)] {}));
+    PostToUiThread(m_dispatcher, [closed = std::move(tab)] {});
 }
 
 void FolderTabs::CloseActive()

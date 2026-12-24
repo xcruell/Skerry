@@ -1,13 +1,10 @@
 #include "QuickAccessService.h"
 
-#include <algorithm>
-#include <iterator>
 #include <utility>
 
 #include <Windows.h>
 #include <ShObjIdl_core.h>
 #include <propsys.h>
-#include <shellapi.h>
 #include <shlobj_core.h>
 #include <wil/com.h>
 #include <wil/resource.h>
@@ -36,18 +33,7 @@ bool IsPinned(IShellItem2& item, const PROPERTYKEY& isPinnedKey)
     return isPinned != FALSE;
 }
 
-struct PinnedItem
-{
-    PinnedFolder folder;
-    wil::com_ptr<IShellItem> item;
-};
-
-bool IsSameFolder(const PinnedFolder& folder, const std::wstring& path)
-{
-    return CompareStringOrdinal(folder.path.c_str(), -1, path.c_str(), -1, TRUE) == CSTR_EQUAL;
-}
-
-Result<std::vector<PinnedItem>> ReadPinnedItems()
+Result<std::vector<PinnedFolder>> ReadFolders()
 {
     PROPERTYKEY isPinnedKey{};
     THROW_IF_FAILED(PSGetPropertyKeyFromName(L"System.Home.IsPinned", &isPinnedKey));
@@ -64,7 +50,7 @@ Result<std::vector<PinnedItem>> ReadPinnedItems()
         return FileError::FromHresult(result, QuickAccessPath);
     }
 
-    std::vector<PinnedItem> folders;
+    std::vector<PinnedFolder> folders;
     wil::com_ptr<IShellItem> entry;
     while ((result = entries->Next(1, entry.put(), nullptr)) == S_OK)
     {
@@ -75,97 +61,20 @@ Result<std::vector<PinnedItem>> ReadPinnedItems()
         {
             wil::unique_cotaskmem_string name;
             THROW_IF_FAILED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &name));
-            folders.push_back({{name.get(), path.get()}, entry});
+            folders.push_back({name.get(), path.get()});
         }
     }
     THROW_IF_FAILED(result);
     return folders;
 }
 
-std::optional<FileError> InvokeVerb(IShellItem& item, const char* verb, const std::wstring& path)
-{
-    wil::com_ptr<IContextMenu> menu;
-    THROW_IF_FAILED(item.BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&menu)));
-    const wil::unique_hmenu commands{CreatePopupMenu()};
-    THROW_LAST_ERROR_IF_NULL(commands);
-    // The menu knows its commands only after this.
-    THROW_IF_FAILED(menu->QueryContextMenu(commands.get(), 0, 1, 0x7FFF, CMF_NORMAL));
-    CMINVOKECOMMANDINFO command{
-        .cbSize = sizeof(command), .fMask = CMIC_MASK_FLAG_NO_UI, .lpVerb = verb, .nShow = SW_SHOWNORMAL};
-    if (const HRESULT result = menu->InvokeCommand(&command); FAILED(result))
-    {
-        return FileError::FromHresult(result, path);
-    }
-    return std::nullopt;
-}
-
 } // namespace
-
-std::vector<PinnedFolder> Arrange(std::vector<PinnedFolder> folders, const std::vector<std::wstring>& order)
-{
-    const auto position = [&order](const PinnedFolder& folder) {
-        return std::ranges::find_if(order, [&](const std::wstring& path) {
-            return CompareStringOrdinal(path.c_str(), -1, folder.path.c_str(), -1, TRUE) == CSTR_EQUAL;
-        });
-    };
-    std::ranges::stable_sort(folders, {}, position);
-    return folders;
-}
 
 QuickAccessService::QuickAccessService(ShellThread& thread) noexcept : m_thread{thread} {}
 
 void QuickAccessService::ReadPinnedFolders(Completion completed)
 {
-    m_thread.Post([completed = std::move(completed)] {
-        const auto items = ReadPinnedItems();
-        if (!items.HasValue())
-        {
-            completed(items.Error());
-            return;
-        }
-        std::vector<PinnedFolder> folders;
-        std::ranges::transform(items.Value(), std::back_inserter(folders), &PinnedItem::folder);
-        completed(std::move(folders));
-    });
-}
-
-void QuickAccessService::Pin(std::wstring path, ChangeCompletion completed)
-{
-    m_thread.Post([path = std::move(path), completed = std::move(completed)] {
-        const auto items = ReadPinnedItems();
-        if (!items.HasValue())
-        {
-            completed(items.Error());
-            return;
-        }
-        // For a pinned folder, the command would remove the pin.
-        if (std::ranges::any_of(items.Value(),
-                                [&](const PinnedItem& item) { return IsSameFolder(item.folder, path); }))
-        {
-            completed(std::nullopt);
-            return;
-        }
-        const auto item = FindShellItem(path);
-        completed(item.HasValue() ? InvokeVerb(*item.Value(), "pintohome", path)
-                                  : std::optional{item.Error()});
-    });
-}
-
-void QuickAccessService::Unpin(std::wstring path, ChangeCompletion completed)
-{
-    m_thread.Post([path = std::move(path), completed = std::move(completed)] {
-        const auto items = ReadPinnedItems();
-        if (!items.HasValue())
-        {
-            completed(items.Error());
-            return;
-        }
-        // The entry of the quick access, not the folder itself, which may not exist any more.
-        const auto pinned = std::ranges::find_if(
-            items.Value(), [&](const PinnedItem& item) { return IsSameFolder(item.folder, path); });
-        completed(pinned == items.Value().end() ? std::nullopt
-                                                : InvokeVerb(*pinned->item, "unpinfromhome", path));
-    });
+    m_thread.Post([completed = std::move(completed)] { completed(ReadFolders()); });
 }
 
 } // namespace skerry

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Controls/DeletionQuestion.h"
 
+#include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 
 namespace skerry
@@ -12,7 +13,7 @@ using namespace winrt::Microsoft::UI::Xaml::Controls;
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Endgültig löschen";
+constexpr const wchar_t* ErrorContext = L"Delete permanently";
 
 } // namespace
 
@@ -21,17 +22,17 @@ winrt::fire_and_forget AskForPermanentDeletion(FrameworkElement owner, std::wstr
 {
     try
     {
+        const Texts& texts = CurrentTexts();
         ContentDialog dialog;
         dialog.XamlRoot(owner.XamlRoot());
         dialog.RequestedTheme(owner.ActualTheme());
         dialog.Style(ThemeResource<Style>(L"DialogStyle"));
-        dialog.Title(winrt::box_value(std::format(L"{} endgültig löschen?", description)));
-        dialog.Content(
-            winrt::box_value(L"Das lässt sich nicht rückgängig machen. Im Papierkorb landet nichts."));
+        dialog.Title(winrt::box_value(texts.deleteQuestion(description)));
+        dialog.Content(winrt::box_value(winrt::hstring{texts.deleteWarning()}));
         // The first button gets the focus, so Enter must not delete anything.
-        dialog.PrimaryButtonText(L"Abbrechen");
+        dialog.PrimaryButtonText(texts.cancel());
         dialog.PrimaryButtonStyle(ThemeResource<Style>(L"DialogButtonStyle"));
-        dialog.SecondaryButtonText(L"Endgültig löschen");
+        dialog.SecondaryButtonText(texts.deletePermanently());
         dialog.SecondaryButtonStyle(ThemeResource<Style>(L"DangerButtonStyle"));
         if (co_await dialog.ShowAsync() == ContentDialogResult::Secondary)
         {

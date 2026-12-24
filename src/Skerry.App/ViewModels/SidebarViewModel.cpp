@@ -1,6 +1,9 @@
 #include "pch.h"
 #include "ViewModels/SidebarViewModel.h"
 
+#include "Composition/UiThread.h"
+#include "Domain/FolderPath.h"
+#include "Language/Language.h"
 #include "Platform/KnownFolders.h"
 #include "ViewModels/DriveViewModel.h"
 #include "ViewModels/PinnedFolderViewModel.h"
@@ -16,22 +19,67 @@ using FolderImplementation = winrt::Skerry::implementation::PinnedFolderViewMode
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Seitenleiste";
+constexpr const wchar_t* ErrorContext = L"Sidebar";
+
+const PinnedFolder& FolderOf(const IInspectable& entry)
+{
+    return winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>())->Folder();
+}
+
+const wchar_t* NameOf(SpecialFolder folder)
+{
+    const Texts& texts = CurrentTexts();
+    switch (folder)
+    {
+    case SpecialFolder::Desktop:
+        return texts.desktop();
+    case SpecialFolder::Documents:
+        return texts.documents();
+    case SpecialFolder::Downloads:
+        return texts.downloads();
+    case SpecialFolder::Music:
+        return texts.music();
+    case SpecialFolder::Pictures:
+        return texts.pictures();
+    case SpecialFolder::Videos:
+        return texts.videos();
+    case SpecialFolder::Home:
+        break; // Not one of the folders of the computer.
+    }
+    FAIL_FAST();
+}
 
 } // namespace
 
-SidebarViewModel::SidebarViewModel(QuickAccessService& quickAccess, IconProvider& icons,
+SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconProvider& icons,
                                    UserSettings& settings, ErrorReporter& errors)
-    : m_quickAccess{quickAccess}, m_icons{icons}, m_settings{settings}, m_errors{errors},
+    : m_windowsQuickAccess{windowsQuickAccess}, m_icons{icons}, m_settings{settings}, m_errors{errors},
       m_dispatcher{DispatcherQueue::GetForCurrentThread()},
       m_pinnedFolders{winrt::single_threaded_observable_vector<IInspectable>()},
+      m_computerFolders{winrt::single_threaded_observable_vector<IInspectable>()},
       m_drives{winrt::single_threaded_observable_vector<IInspectable>()}
 {
+    if (const auto& folders = m_settings.Current().pinnedFolders)
+    {
+        for (const PinnedFolder& folder : *folders)
+        {
+            m_pinnedFolders.Append(CreateEntry(folder));
+        }
+    }
+    for (const auto& [folder, path] : skerry::ComputerFolders())
+    {
+        m_computerFolders.Append(CreateEntry({NameOf(folder), path.wstring()}));
+    }
 }
 
 SidebarViewModel::ItemList SidebarViewModel::PinnedFolders() const
 {
     return m_pinnedFolders;
+}
+
+SidebarViewModel::ItemList SidebarViewModel::ComputerFolders() const
+{
+    return m_computerFolders;
 }
 
 SidebarViewModel::ItemList SidebarViewModel::Drives() const
@@ -41,7 +89,10 @@ SidebarViewModel::ItemList SidebarViewModel::Drives() const
 
 void SidebarViewModel::Refresh()
 {
-    RefreshPinnedFolders();
+    if (!m_settings.Current().pinnedFolders && !std::exchange(m_isTakingOver, true))
+    {
+        ReadFromWindows([this](const std::vector<PinnedFolder>& folders) { PinFolders(folders); });
+    }
     RefreshDrives();
 }
 
@@ -50,108 +101,142 @@ void SidebarViewModel::MovePinnedFolder(uint32_t from, uint32_t to)
     const auto entry = m_pinnedFolders.GetAt(from);
     m_pinnedFolders.RemoveAt(from);
     m_pinnedFolders.InsertAt(to, entry);
-
-    PinnedFolder folder = std::move(m_shownFolders.at(from));
-    m_shownFolders.erase(m_shownFolders.begin() + from);
-    m_shownFolders.insert(m_shownFolders.begin() + to, std::move(folder));
 }
 
-void SidebarViewModel::SavePinnedFolderOrder()
+void SidebarViewModel::SavePinnedFolders()
 {
-    std::vector<std::wstring> order;
-    for (const PinnedFolder& folder : m_shownFolders)
+    std::vector<PinnedFolder> folders;
+    std::ranges::transform(m_pinnedFolders, std::back_inserter(folders), FolderOf);
+    m_settings.Change([&folders](Settings& settings) { settings.pinnedFolders = std::move(folders); });
+}
+
+void SidebarViewModel::PinFolder(const std::wstring& path)
+{
+    PinFolders({{FolderPath::Parse(path).Value().Name(), path}});
+}
+
+void SidebarViewModel::PinFolders(const std::vector<PinnedFolder>& folders)
+{
+    for (const PinnedFolder& folder : folders)
     {
-        order.push_back(folder.path);
+        if (!IsPinned(folder.path))
+        {
+            m_pinnedFolders.Append(CreateEntry(folder));
+        }
     }
-    m_settings.Change([&order](Settings& settings) { settings.pinnedFolderOrder = std::move(order); });
+    SavePinnedFolders();
+    ShowCurrentFolder(m_currentPath);
 }
 
-void SidebarViewModel::PinFolder(std::wstring path)
+void SidebarViewModel::UnpinFolder(const std::wstring& path)
 {
-    m_quickAccess.Pin(std::move(path), RefreshAfterChange());
-}
-
-void SidebarViewModel::UnpinFolder(std::wstring path)
-{
-    m_quickAccess.Unpin(std::move(path), RefreshAfterChange());
+    for (uint32_t index = m_pinnedFolders.Size(); index-- > 0;)
+    {
+        if (IsSamePath(FolderOf(m_pinnedFolders.GetAt(index)).path, path))
+        {
+            m_pinnedFolders.RemoveAt(index);
+        }
+    }
+    SavePinnedFolders();
 }
 
 bool SidebarViewModel::IsPinned(const std::wstring& path) const
 {
-    return std::ranges::any_of(m_shownFolders, [&](const PinnedFolder& folder) {
-        return CompareStringOrdinal(folder.path.c_str(), -1, path.c_str(), -1, TRUE) == CSTR_EQUAL;
+    return std::ranges::any_of(
+        m_pinnedFolders, [&](const IInspectable& entry) { return IsSamePath(FolderOf(entry).path, path); });
+}
+
+void SidebarViewModel::FindImportableFolders(std::function<void(ItemList folders)> found)
+{
+    ReadFromWindows([this, found = std::move(found)](const std::vector<PinnedFolder>& folders) {
+        const auto importable = winrt::single_threaded_observable_vector<IInspectable>();
+        for (const PinnedFolder& folder : folders)
+        {
+            if (!IsPinned(folder.path))
+            {
+                importable.Append(CreateEntry(folder));
+            }
+        }
+        found(importable);
     });
 }
 
-QuickAccessService::ChangeCompletion SidebarViewModel::RefreshAfterChange()
+void SidebarViewModel::ReadFromWindows(std::function<void(const std::vector<PinnedFolder>&)> completed)
 {
-    return [weakSelf = get_weak(), dispatcher = m_dispatcher](std::optional<FileError> error) {
-        // False only if the window has been closed in the meantime.
-        static_cast<void>(dispatcher.TryEnqueue([weakSelf, error] {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(ErrorContext, [&] {
-                    if (error)
-                    {
-                        self->m_errors.Report(ErrorContext, error->Message());
-                    }
-                    self->RefreshPinnedFolders();
-                });
-            }
-        }));
-    };
+    m_windowsQuickAccess.ReadPinnedFolders(
+        [weakSelf = get_weak(), dispatcher = m_dispatcher,
+         completed = std::move(completed)](Result<std::vector<PinnedFolder>> result) {
+            PostToUiThread(dispatcher, [weakSelf, completed, result = std::move(result)] {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_errors.Guard(ErrorContext, [&] {
+                        if (!result.HasValue())
+                        {
+                            self->m_errors.Report(ErrorContext, result.Error().Message());
+                            return;
+                        }
+                        completed(result.Value());
+                    });
+                }
+            });
+        });
+}
+
+bool SidebarViewModel::IsExpanded(const std::wstring& section) const
+{
+    const auto& collapsed = m_settings.Current().collapsedSections;
+    return std::ranges::find(collapsed, section) == collapsed.end();
+}
+
+void SidebarViewModel::IsExpanded(const std::wstring& section, bool isExpanded)
+{
+    m_settings.Change([&](Settings& settings) {
+        std::erase(settings.collapsedSections, section);
+        if (!isExpanded)
+        {
+            settings.collapsedSections.push_back(section);
+        }
+    });
+}
+
+QuickAccessLayout SidebarViewModel::Layout() const noexcept
+{
+    return m_settings.Current().quickAccessLayout;
+}
+
+void SidebarViewModel::Layout(QuickAccessLayout layout)
+{
+    m_settings.Change([layout](Settings& settings) { settings.quickAccessLayout = layout; });
+    m_layoutChanged();
+}
+
+winrt::event_token SidebarViewModel::LayoutChanged(ChangedHandler const& handler)
+{
+    return m_layoutChanged.add(handler);
+}
+
+void SidebarViewModel::LayoutChanged(winrt::event_token const& token) noexcept
+{
+    m_layoutChanged.remove(token);
 }
 
 void SidebarViewModel::ShowCurrentFolder(const std::wstring& path)
 {
     m_currentPath = path;
-    for (const auto& entry : m_pinnedFolders)
+    for (const ItemList& folders : {m_pinnedFolders, m_computerFolders})
     {
-        const auto folder =
-            winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>());
-        folder->IsCurrent(CompareStringOrdinal(folder->Path().c_str(), -1, path.c_str(), -1, TRUE) ==
-                          CSTR_EQUAL);
+        for (const auto& entry : folders)
+        {
+            const auto folder =
+                winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>());
+            folder->IsCurrent(IsSamePath(folder->Path(), path));
+        }
     }
 }
 
-void SidebarViewModel::RefreshPinnedFolders()
+IInspectable SidebarViewModel::CreateEntry(const PinnedFolder& folder)
 {
-    if (std::exchange(m_isReadingFolders, true))
-    {
-        return;
-    }
-    m_quickAccess.ReadPinnedFolders(
-        [weakSelf = get_weak(), dispatcher = m_dispatcher](PinnedFoldersResult result) {
-            // False only if the window has been closed in the meantime.
-            static_cast<void>(dispatcher.TryEnqueue([weakSelf, result = std::move(result)] {
-                if (const auto self = weakSelf.get())
-                {
-                    self->m_errors.Guard(ErrorContext, [&] { self->ShowPinnedFolders(result); });
-                }
-            }));
-        });
-}
-
-void SidebarViewModel::ShowPinnedFolders(const PinnedFoldersResult& result)
-{
-    m_isReadingFolders = false;
-    if (!result.HasValue())
-    {
-        m_errors.Report(ErrorContext, result.Error().Message());
-        return;
-    }
-    auto folders = Arrange(result.Value(), m_settings.Current().pinnedFolderOrder);
-    if (folders == m_shownFolders)
-    {
-        return;
-    }
-    m_shownFolders = std::move(folders);
-    m_pinnedFolders.Clear();
-    for (const PinnedFolder& folder : m_shownFolders)
-    {
-        m_pinnedFolders.Append(winrt::make<FolderImplementation>(folder, IconFor(folder)));
-    }
-    ShowCurrentFolder(m_currentPath);
+    return winrt::make<FolderImplementation>(folder, IconFor(folder));
 }
 
 IconProvider::ImageSource SidebarViewModel::IconFor(const PinnedFolder& folder)
@@ -217,11 +302,9 @@ winrt::fire_and_forget SidebarViewModel::ReadSpaceInBackground(winrt::weak_ref<S
     }
     catch (...)
     {
-        // Reported on the UI thread, by the guard below.
         unexpectedError = std::current_exception();
     }
-    // False only if the window has been closed in the meantime.
-    static_cast<void>(dispatcher.TryEnqueue([weakSelf, drive, space, unexpectedError] {
+    PostToUiThread(dispatcher, [weakSelf, drive, space, unexpectedError] {
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(ErrorContext, [&] {
@@ -233,7 +316,7 @@ winrt::fire_and_forget SidebarViewModel::ReadSpaceInBackground(winrt::weak_ref<S
                 self->ShowSpace(drive, space.value());
             });
         }
-    }));
+    });
 }
 
 void SidebarViewModel::ShowSpace(const Drive& drive, const Result<DriveSpace>& space)

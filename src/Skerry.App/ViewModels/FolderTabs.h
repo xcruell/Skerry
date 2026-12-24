@@ -29,7 +29,6 @@ public:
     [[nodiscard]] const Tab& Active() const noexcept;
     [[nodiscard]] bool HasSeveral() const noexcept;
 
-    // Opens a tab and shows it.
     void OpenHome();
     // Opens a tab, but stays at the active one.
     void OpenInBackground(const std::wstring& folder);

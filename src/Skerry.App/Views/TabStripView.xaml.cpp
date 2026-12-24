@@ -5,6 +5,7 @@
 #endif
 
 #include "Controls/MiddleClick.h"
+#include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 
 namespace winrt::Skerry::implementation
@@ -43,7 +44,7 @@ void TabStripView::InitializeComponent()
     NewTabButton().Content(icon);
     Automation::AutomationProperties::SetName(NewTabButton(), newTab.name);
     ToolTipService::SetToolTip(NewTabButton(),
-                               box_value(std::format(L"{} ({})", newTab.name, newTab.shortcut->text)));
+                               box_value(std::format(L"{} ({})", newTab.name, newTab.shortcut->Text())));
     // Not connected to the command itself, because that belongs to a tab that may be closed.
     NewTabButton().Click([tabs = m_tabs, &errors = m_errors](auto&&, auto&&) {
         errors.Guard(ErrorContext, [&] { tabs->OpenHome(); });
@@ -80,8 +81,9 @@ void TabStripView::Update()
             header.name.Text(name);
             ToolTipService::SetToolTip(header.button, box_value(folder.Text()));
         }
-        Automation::AutomationProperties::SetName(header.button,
-                                                  isActive ? name + L", aktiver Tab" : name + L", Tab");
+        const skerry::Texts& texts = skerry::CurrentTexts();
+        Automation::AutomationProperties::SetName(header.button, isActive ? texts.activeTab(folder.Name())
+                                                                          : texts.tab(folder.Name()));
         header.activePlate.Visibility(isActive ? Visibility::Visible : Visibility::Collapsed);
     }
 }
@@ -120,6 +122,7 @@ TabStripView::Header TabStripView::CreateHeader(const skerry::FolderTabs::Tab& t
     // The structure of TabTemplate.
     const auto button = element.Children().GetAt(0).as<Button>();
     const auto closeButton = element.Children().GetAt(1).as<Button>();
+    Automation::AutomationProperties::SetName(closeButton, skerry::CurrentTexts().closeTab());
     const auto content = button.Content().as<Grid>().Children();
     const auto label = content.GetAt(1).as<Grid>().Children();
     label.GetAt(0).as<Image>().Source(m_icons.Get(skerry::Icon::Folder));

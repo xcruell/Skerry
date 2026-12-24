@@ -115,6 +115,16 @@ std::vector<std::wstring> ReadTexts(IJsonObject* object, const wchar_t* name)
     return texts;
 }
 
+JsonObject ReadChild(IJsonObject* object, const wchar_t* name)
+{
+    JsonObject child;
+    if (const auto value = FindValue(object, name, JsonValueType_Object))
+    {
+        THROW_IF_FAILED(value->GetObject(&child));
+    }
+    return child;
+}
+
 std::vector<JsonObject> ReadObjects(IJsonObject* object, const wchar_t* name)
 {
     std::vector<JsonObject> objects;

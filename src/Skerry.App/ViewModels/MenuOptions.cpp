@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "ViewModels/MenuOptions.h"
 
+#include "Language/Language.h"
+
 namespace skerry
 {
 
@@ -8,15 +10,15 @@ namespace
 {
 
 constexpr MenuOptions::Description Entries[]{
-    {MenuEntry::OpenInNewTab, L"openInNewTab", L"In neuem Tab öffnen"},
-    {MenuEntry::OpenWith, L"openWith", L"Öffnen mit …"},
-    {MenuEntry::Pin, L"pin", L"An Schnellzugriff anheften und lösen"},
-    {MenuEntry::CopyPath, L"copyPath", L"Pfad kopieren"},
-    {MenuEntry::Properties, L"properties", L"Eigenschaften"},
-    {MenuEntry::Undo, L"undo", L"Rückgängig"},
-    {MenuEntry::View, L"view", L"Ansicht"},
-    {MenuEntry::Sort, L"sort", L"Sortieren"},
-    {MenuEntry::Refresh, L"refresh", L"Aktualisieren"},
+    {MenuEntry::OpenInNewTab, L"openInNewTab", &Texts::openInNewTab},
+    {MenuEntry::OpenWith, L"openWith", &Texts::openWith},
+    {MenuEntry::Pin, L"pin", &Texts::pinAndUnpin},
+    {MenuEntry::CopyPath, L"copyPath", &Texts::copyPath},
+    {MenuEntry::Properties, L"properties", &Texts::properties},
+    {MenuEntry::Undo, L"undo", &Texts::undo},
+    {MenuEntry::View, L"view", &Texts::view},
+    {MenuEntry::Sort, L"sort", &Texts::sort},
+    {MenuEntry::Refresh, L"refresh", &Texts::refresh},
 };
 
 const wchar_t* IdOf(MenuEntry entry)
@@ -27,6 +29,11 @@ const wchar_t* IdOf(MenuEntry entry)
 }
 
 } // namespace
+
+const wchar_t* MenuOptions::Description::Name() const
+{
+    return (CurrentTexts().*text)();
+}
 
 MenuOptions::MenuOptions(UserSettings& settings) : m_settings{settings} {}
 

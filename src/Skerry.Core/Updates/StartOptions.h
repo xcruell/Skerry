@@ -14,7 +14,7 @@ struct StartOptions
     // The new version was started from its download folder and replaces the old one.
     struct Installation
     {
-        // Skerry.exe of the old version.
+        // The outer Skerry.exe of the old version.
         std::filesystem::path program;
         // The old version, which has to end first.
         unsigned long processId{};

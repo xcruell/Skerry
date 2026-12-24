@@ -144,7 +144,7 @@ TEST_CLASS(FileItemFormatterTests)
 public:
     TEST_METHOD(DescribesFoldersFilesAndImages)
     {
-        Assert::AreEqual(L"Ordner", DescribeItem({.isFolder = true}, {}).c_str());
+        Assert::AreEqual(L"Folder", DescribeItem({.isFolder = true}, {}).c_str());
         const std::wstring size = DescribeItem({.size = 1536}, {});
         Assert::IsTrue(size.ends_with(L"KB"), size.c_str());
         Assert::AreEqual((L"16 × 32 · " + size).c_str(),
@@ -166,11 +166,18 @@ public:
 
     TEST_METHOD(TypeHasANameEvenIfWindowsKnowsNone)
     {
-        Assert::AreEqual(L"Ordner", DescribeType({.name = L"a.txt", .isFolder = true}).c_str());
+        Assert::AreEqual(L"Folder", DescribeType({.name = L"a.txt", .isFolder = true}).c_str());
+        Assert::IsTrue(DescribeSelection(0, 0, 0).empty());
+        Assert::AreEqual(L"2 selected", DescribeSelection(0, 2, 0).c_str());
+        const std::wstring size = FormatSize(1536);
+        Assert::AreEqual(L"3 selected · " + size, DescribeSelection(3, 0, 1536));
+        Assert::AreEqual(L"3 selected · " + size + L" without folders", DescribeSelection(2, 1, 1536));
         Assert::IsFalse(DescribeType({.name = L"a.txt"}).empty());
-        Assert::AreEqual(L"SKERRYUNBEKANNT-Datei", DescribeType({.name = L"a.skerryunbekannt"}).c_str());
-        Assert::AreEqual(L"Datei", DescribeType({.name = L"ohne"}).c_str());
-        Assert::AreEqual(L"Datei", DescribeType({.name = L"punkt."}).c_str());
+        // The rest of the text comes from Windows, in its language.
+        Assert::IsTrue(DescribeType({.name = L"a.skerryunbekannt"}).find(L"SKERRYUNBEKANNT") !=
+                       std::wstring::npos);
+        Assert::AreEqual(L"File", DescribeType({.name = L"ohne"}).c_str());
+        Assert::AreEqual(L"File", DescribeType({.name = L"punkt."}).c_str());
     }
 };
 

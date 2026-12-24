@@ -1,7 +1,9 @@
 #include "pch.h"
 #include "Views/EntryDragging.h"
 
+#include "Composition/UiThread.h"
 #include "Controls/RepeaterElements.h"
+#include "Language/Language.h"
 #include "Shell/FileDragging.h"
 
 namespace skerry
@@ -52,7 +54,7 @@ void EntryDragging::Prepare(ItemsRepeater const& entries, ViewMode mode,
 
 void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& args) const
 {
-    m_errors.Guard(L"Ziehen", [&] {
+    m_errors.Guard(L"Dragging", [&] {
         const auto item = entry.as<FrameworkElement>().Tag().try_as<winrt::Skerry::FileItemViewModel>();
         // A double click opens the folder while the button is still down. Moving the mouse then drags an
         // entry that is no longer shown.
@@ -71,16 +73,16 @@ void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& a
         args.Cancel(true);
         entry.ReleasePointerCaptures();
         // False only if the window is closing.
-        static_cast<void>(m_list.DispatcherQueue().TryEnqueue(
-            [folder = m_tab->folder, paths = m_tab->files->Target().paths, &errors = m_errors] {
-                errors.Guard(L"Ziehen", [&] {
-                    if (const auto error = DragFiles(paths))
-                    {
-                        folder->ShowNotice(
-                            std::format(L"Die Dateien lassen sich nicht ziehen. {}", error->Message()));
-                    }
-                });
-            }));
+        PostToUiThread(m_list.DispatcherQueue(),
+                       [folder = m_tab->folder, paths = m_tab->files->Target().paths, &errors = m_errors] {
+                           errors.Guard(L"Dragging", [&] {
+                               if (const auto error = DragFiles(paths))
+                               {
+                                   folder->ShowNotice(std::format(L"{} {}", CurrentTexts().draggingFailed(),
+                                                                  error->Message()));
+                               }
+                           });
+                       });
     });
 }
 

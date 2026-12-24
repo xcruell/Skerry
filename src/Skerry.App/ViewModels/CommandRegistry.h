@@ -53,13 +53,16 @@ enum class CommandId
 
 struct Shortcut
 {
-    // None if the key is handled elsewhere, and only shown to the user.
+    // None if the key is handled elsewhere.
     winrt::Windows::System::VirtualKey key;
     winrt::Windows::System::VirtualKeyModifiers modifiers{};
-    // As shown to the user.
-    std::wstring text;
+    // What the user sees in that case.
+    std::wstring handledElsewhere;
     // Another key for the same, for example on the number pad.
     winrt::Windows::System::VirtualKey alternativeKey{winrt::Windows::System::VirtualKey::None};
+
+    // As shown to the user.
+    [[nodiscard]] std::wstring Text() const;
 };
 
 struct Command

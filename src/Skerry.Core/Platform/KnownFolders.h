@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <optional>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace skerry
 {
@@ -19,7 +21,6 @@ namespace skerry
 // The folder of the current user, for example C:\Users\Name.
 [[nodiscard]] std::filesystem::path UserDirectory();
 
-// The folder that contains the running program.
 [[nodiscard]] std::filesystem::path ProgramDirectory();
 
 // Where Windows stores the network locations of the current user. May not exist.
@@ -38,5 +39,8 @@ enum class SpecialFolder
 
 // Which folder of the user this is, wherever they moved it. Empty for all other folders.
 [[nodiscard]] std::optional<SpecialFolder> IdentifySpecialFolder(std::wstring_view path);
+
+// The folders that Windows shows under "This PC", in the same order. They may not exist.
+[[nodiscard]] std::vector<std::pair<SpecialFolder, std::filesystem::path>> ComputerFolders();
 
 } // namespace skerry

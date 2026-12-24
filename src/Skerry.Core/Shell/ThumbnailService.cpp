@@ -1,6 +1,7 @@
 #include "ThumbnailService.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <utility>
 
 #include <objbase.h>
@@ -13,19 +14,26 @@ namespace skerry
 namespace
 {
 
-constexpr int ThreadCount = 3;
-// About 60 MB with tiles of 120 x 120 pixels.
-constexpr size_t CacheCapacity = 1000;
+constexpr int QuickThreadCount = 3;
+constexpr int SlowThreadCount = 4;
+constexpr size_t MaximumTypeIcons = 100;
+// Enough for about 1700 previews of 120 x 120 pixels, or 240 of the largest at 125 %.
+constexpr size_t CacheCapacity = 96 * 1024 * 1024;
 
 } // namespace
 
 ThumbnailService::ThumbnailService(UnexpectedErrorHandler onUnexpectedError)
     : m_onUnexpectedError{std::move(onUnexpectedError)}
 {
-    for (int i = 0; i < ThreadCount; ++i)
-    {
-        m_threads.emplace_back([this](std::stop_token stop) { Run(std::move(stop)); });
-    }
+    const auto start = [this](int count, Lane& lane, Work serve) {
+        for (int i = 0; i < count; ++i)
+        {
+            m_threads.emplace_back(
+                [this, &lane, serve](std::stop_token stop) { Run(lane, serve, std::move(stop)); });
+        }
+    };
+    start(QuickThreadCount, m_quickLane, &ThumbnailService::ServeQuickly);
+    start(SlowThreadCount, m_slowLane, &ThumbnailService::ServeSlowly);
 }
 
 ThumbnailService::~ThumbnailService()
@@ -39,16 +47,22 @@ ThumbnailService::~ThumbnailService()
 
 void ThumbnailService::Request(ThumbnailRequest request, std::stop_token stop, Completion completed)
 {
+    Add(m_quickLane, {std::move(request), std::move(stop), std::move(completed)});
+}
+
+void ThumbnailService::Add(Lane& lane, PendingRequest request)
+{
     {
         const std::scoped_lock lock{m_mutex};
         // Fast scrolling leaves many abandoned requests behind.
-        std::erase_if(m_pending, [](const PendingRequest& pending) { return pending.stop.stop_requested(); });
-        m_pending.push_back({std::move(request), std::move(stop), std::move(completed)});
+        std::erase_if(lane.pending,
+                      [](const PendingRequest& waiting) { return waiting.stop.stop_requested(); });
+        lane.pending.push_back(std::move(request));
     }
-    m_requestAdded.notify_one();
+    lane.requestAdded.notify_one();
 }
 
-void ThumbnailService::Run(std::stop_token stop)
+void ThumbnailService::Run(Lane& lane, Work serve, std::stop_token stop)
 {
     try
     {
@@ -56,19 +70,22 @@ void ThumbnailService::Run(std::stop_token stop)
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         while (true)
         {
-            PendingRequest pending;
+            PendingRequest request;
             {
                 std::unique_lock lock{m_mutex};
-                if (!m_requestAdded.wait(lock, stop, [this] { return !m_pending.empty(); }))
+                if (!lane.requestAdded.wait(lock, stop, [&lane] { return !lane.pending.empty(); }))
                 {
                     return;
                 }
-                pending = std::move(m_pending.back());
-                m_pending.pop_back();
+                request = std::move(lane.pending.back());
+                lane.pending.pop_back();
             }
             try
             {
-                Serve(pending);
+                if (!request.stop.stop_requested())
+                {
+                    (this->*serve)(request);
+                }
             }
             catch (...)
             {
@@ -83,31 +100,87 @@ void ThumbnailService::Run(std::stop_token stop)
     }
 }
 
-void ThumbnailService::Serve(const PendingRequest& pending)
+void ThumbnailService::ServeQuickly(PendingRequest& request)
 {
-    if (pending.stop.stop_requested())
+    if (auto known = FindInCache(request.request))
     {
+        Complete(request, std::move(known));
         return;
     }
-    auto thumbnail = FindInCache(pending.request);
-    if (!thumbnail)
+    if (!request.request.mayReadContent)
     {
-        auto result = LoadThumbnail(pending.request);
-        if (!result.HasValue())
+        Complete(request, TypeIcon(request.request));
+        return;
+    }
+    if (IsImageFile(request.request.path))
+    {
+        Complete(request, LoadAndKeep(request.request));
+        return;
+    }
+    if (auto stored = FindStoredThumbnail(request.request))
+    {
+        AddToCache(request.request, stored);
+        Complete(request, std::move(stored));
+        return;
+    }
+    const auto icon = TypeIcon(request.request);
+    if (!icon.HasValue())
+    {
+        Complete(request, icon);
+        return;
+    }
+    Thumbnail placeholder = *icon.Value();
+    placeholder.isPlaceholder = true;
+    Complete(request, std::make_shared<const Thumbnail>(std::move(placeholder)));
+    Add(m_slowLane, std::move(request));
+}
+
+void ThumbnailService::ServeSlowly(PendingRequest& request)
+{
+    Complete(request, LoadAndKeep(request.request));
+}
+
+void ThumbnailService::Complete(const PendingRequest& request,
+                                Result<std::shared_ptr<const Thumbnail>> result)
+{
+    if (!request.stop.stop_requested())
+    {
+        request.completed(std::move(result));
+    }
+}
+
+Result<std::shared_ptr<const Thumbnail>> ThumbnailService::LoadAndKeep(const ThumbnailRequest& request)
+{
+    auto result = LoadThumbnail(request);
+    if (result.HasValue())
+    {
+        AddToCache(request, result.Value());
+    }
+    return result;
+}
+
+Result<std::shared_ptr<const Thumbnail>> ThumbnailService::TypeIcon(const ThumbnailRequest& request)
+{
+    const std::pair key{std::filesystem::path{request.path}.extension().wstring(), request.pixelSize};
+    {
+        const std::scoped_lock lock{m_mutex};
+        if (const auto known = m_typeIcons.find(key); known != m_typeIcons.end())
         {
-            if (!pending.stop.stop_requested())
-            {
-                pending.completed(std::move(result));
-            }
-            return;
+            return known->second;
         }
-        thumbnail = std::move(result).Value();
-        AddToCache(pending.request, thumbnail);
     }
-    if (!pending.stop.stop_requested())
+    auto icon = LoadTypeIcon(key.first, key.second);
+    if (icon.HasValue())
     {
-        pending.completed(std::move(thumbnail));
+        const std::scoped_lock lock{m_mutex};
+        // Resizing tiles asks for many sizes. Loading an icon again takes only milliseconds.
+        if (m_typeIcons.size() >= MaximumTypeIcons)
+        {
+            m_typeIcons.clear();
+        }
+        m_typeIcons.insert_or_assign(key, icon.Value());
     }
+    return icon;
 }
 
 std::shared_ptr<const Thumbnail> ThumbnailService::FindInCache(const ThumbnailRequest& request)
@@ -125,9 +198,11 @@ std::shared_ptr<const Thumbnail> ThumbnailService::FindInCache(const ThumbnailRe
 void ThumbnailService::AddToCache(const ThumbnailRequest& request, std::shared_ptr<const Thumbnail> thumbnail)
 {
     const std::scoped_lock lock{m_mutex};
+    m_cacheSize += thumbnail->pixels.size();
     m_cache.push_front({request, std::move(thumbnail)});
-    if (m_cache.size() > CacheCapacity)
+    while (m_cacheSize > CacheCapacity)
     {
+        m_cacheSize -= m_cache.back().thumbnail->pixels.size();
         m_cache.pop_back();
     }
 }

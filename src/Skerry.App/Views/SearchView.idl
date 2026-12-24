@@ -1,6 +1,6 @@
 namespace Skerry
 {
-    // The search field. Has no constructor here, because MainWindow creates it with the objects it needs.
+    // The search field.
     [default_interface]
     runtimeclass SearchView : Microsoft.UI.Xaml.Controls.UserControl
     {

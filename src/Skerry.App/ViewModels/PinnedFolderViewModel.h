@@ -2,7 +2,7 @@
 
 #include "PinnedFolderViewModel.g.h"
 
-#include "Shell/QuickAccessService.h"
+#include "Domain/PinnedFolder.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -10,6 +10,8 @@ namespace winrt::Skerry::implementation
 struct PinnedFolderViewModel : PinnedFolderViewModelT<PinnedFolderViewModel>
 {
     PinnedFolderViewModel(skerry::PinnedFolder folder, Microsoft::UI::Xaml::Media::ImageSource icon);
+
+    const skerry::PinnedFolder& Folder() const noexcept;
 
     hstring Name() const;
     hstring Path() const;

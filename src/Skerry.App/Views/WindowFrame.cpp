@@ -14,7 +14,7 @@ using winrt::Windows::Graphics::RectInt32;
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Fenster";
+constexpr const wchar_t* ErrorContext = L"Window";
 
 // Width of the invisible strip at the window edge that resizes the window, as in Windows itself.
 int ResizeBorderThickness(HWND hwnd)
@@ -104,6 +104,7 @@ WindowFrame::WindowFrame(Window const& window, Controls::Grid const& surface,
 {
     m_hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(m_appWindow.Id());
 
+    HideUntilDrawn();
     ShowIcon();
     RemoveSystemFrame();
     MakeBackgroundTransparent();
@@ -123,6 +124,33 @@ WindowFrame::~WindowFrame()
     {
         m_errors.Guard(ErrorContext, [&] { Disconnect(); });
     }
+}
+
+void WindowFrame::HideUntilDrawn()
+{
+    // Without this, Windows shows its own title bar on a transparent window until the content is there. A
+    // cloaked window is drawn like any other, but does not appear on the screen.
+    const BOOL isCloaked = TRUE;
+    THROW_IF_FAILED(DwmSetWindowAttribute(m_hwnd, DWMWA_CLOAK, &isCloaked, sizeof(isCloaked)));
+    m_isHidden = true;
+    m_rendering = Media::CompositionTarget::Rendering(winrt::auto_revoke, [this](auto&&, auto&&) {
+        m_errors.Guard(ErrorContext, [&] {
+            // Raised before a frame is drawn. With the second one, the first is complete.
+            if (m_titleBar.IsLoaded() && ++m_drawnFrames == 2)
+            {
+                Reveal();
+            }
+        });
+    });
+}
+
+void WindowFrame::Reveal()
+{
+    m_rendering.revoke();
+    m_isHidden = false;
+    const BOOL isCloaked = FALSE;
+    THROW_IF_FAILED(DwmSetWindowAttribute(m_hwnd, DWMWA_CLOAK, &isCloaked, sizeof(isCloaked)));
+    UpdateShape();
 }
 
 void WindowFrame::ShowIcon()
@@ -341,7 +369,7 @@ void WindowFrame::UpdateShape()
         m_shapeRadius = radius;
         ClipCorners();
     }
-    if (IsWindowVisible(m_hwnd) && !IsZoomed(m_hwnd))
+    if (IsWindowVisible(m_hwnd) && !m_isHidden && !IsZoomed(m_hwnd))
     {
         m_shadow->Update(radius);
     }

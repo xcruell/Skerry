@@ -18,16 +18,21 @@ struct SidebarView : SidebarViewT<SidebarView>
                 const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
                 skerry::IconProvider& icons, skerry::ErrorReporter& errors);
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
+    ~SidebarView();
+
     void InitializeComponent();
 
 private:
+    // Shows content only while the section is open. id is its name in the settings.
+    void ConnectSection(Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& heading,
+                        const wchar_t* name, const wchar_t* id,
+                        Microsoft::UI::Xaml::UIElement const& content);
+    void ApplyLayout();
     void ShowMenu(Microsoft::UI::Xaml::FrameworkElement const& tile,
                   Microsoft::UI::Xaml::Input::ContextRequestedEventArgs const& args);
     [[nodiscard]] std::optional<skerry::DropOffer> OfferDrop(Microsoft::UI::Xaml::DragEventArgs const& args,
                                                              const skerry::DraggedFiles& files);
-    void ConnectTiles(Microsoft::UI::Xaml::Controls::ItemsRepeater const& tiles,
-                      skerry::SidebarViewModel::ItemList items);
+    void ConnectTiles(Microsoft::UI::Xaml::Controls::ItemsRepeater const& tiles);
 
     com_ptr<skerry::SidebarViewModel> m_sidebar;
     com_ptr<skerry::FolderTabs> m_tabs;
@@ -35,6 +40,8 @@ private:
     skerry::WheelScrolling& m_scrolling;
     skerry::IconProvider& m_icons;
     skerry::ErrorReporter& m_errors;
+    double m_folderIconSize{};
+    event_token m_layoutChanged;
 };
 
 } // namespace winrt::Skerry::implementation

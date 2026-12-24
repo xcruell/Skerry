@@ -11,9 +11,10 @@ A modern file manager for Windows 10 and 11 with its own design, written in C++ 
 - Copy, move, rename, delete to the recycle bin and undo, with a clipboard shared with the Windows Explorer
 - Tabs, and folders that stay up to date when other programs change them
 - Drag and drop within Skerry and to and from other programs, a selection rectangle, and search in the open folder
-- A sidebar with pinned folders as a grid that you can rearrange, and drives with their free space
-- Six color styles, each in light and dark
-- A settings page for colors, scroll speed and the entries of the context menu
+- A sidebar with your own quick access as tiles, list or icons, which can import the folders pinned in Windows, the folders of this PC, and drives with their free space
+- Six color styles, each in light and dark, and one with colors of your choice
+- A settings page for colors, language, scroll speed and the entries of the context menu
+- English, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean
 - Updates from GitHub, only when you ask for them
 - Its own context menu, with the classic Windows menu one click away
 
@@ -25,7 +26,7 @@ Requires Windows 10 22H2 or later and Visual Studio 2026 with the workload **Win
 powershell -ExecutionPolicy Bypass -File run.ps1
 ```
 
-To create a program folder and a zip file that run on other computers, use `package.ps1`. Both end up in `build\Package`.
+To create a program folder and a zip file that run on other computers, use `package.ps1`. Both end up in `build\Package`. Start `Skerry.exe`; everything else is in the folder `app` next to it.
 
 ## Credits
 

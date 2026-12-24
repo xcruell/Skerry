@@ -9,6 +9,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Skerry.App", "src\Skerry.Ap
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Skerry.Core.Tests", "tests\Skerry.Core.Tests\Skerry.Core.Tests.vcxproj", "{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C03}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Skerry.Launcher", "src\Skerry.Launcher\Skerry.Launcher.vcxproj", "{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C04}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -27,5 +29,9 @@ Global
 		{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C03}.Debug|x64.Build.0 = Debug|x64
 		{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C03}.Release|x64.ActiveCfg = Release|x64
 		{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C03}.Release|x64.Build.0 = Release|x64
+		{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C04}.Debug|x64.ActiveCfg = Debug|x64
+		{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C04}.Debug|x64.Build.0 = Debug|x64
+		{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C04}.Release|x64.ActiveCfg = Release|x64
+		{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C04}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 EndGlobal

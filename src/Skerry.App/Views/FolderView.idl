@@ -1,7 +1,6 @@
 namespace Skerry
 {
-    // Address, content and footer of a folder. Has no constructor here, because MainWindow creates it with
-    // the objects it needs.
+    // Address, content and footer of a folder.
     [default_interface]
     runtimeclass FolderView : Microsoft.UI.Xaml.Controls.UserControl
     {

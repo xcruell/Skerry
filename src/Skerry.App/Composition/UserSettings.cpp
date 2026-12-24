@@ -1,13 +1,15 @@
 #include "pch.h"
 #include "Composition/UserSettings.h"
 
+#include "Language/Language.h"
+
 namespace skerry
 {
 
 namespace
 {
 
-constexpr std::wstring_view ErrorContext = L"Einstellungen";
+constexpr std::wstring_view ErrorContext = L"Settings";
 constexpr std::chrono::milliseconds SaveDelay{400};
 
 } // namespace
@@ -23,9 +25,7 @@ UserSettings::UserSettings(SettingsStore store, ErrorReporter& errors)
     else
     {
         m_errors.Report(ErrorContext,
-                        L"Die Einstellungen konnten nicht gelesen werden. Skerry startet mit den "
-                        L"Standardwerten.\n" +
-                            settings.Error().Message());
+                        std::format(L"{}\n{}", CurrentTexts().settingsNotRead(), settings.Error().Message()));
     }
     m_saveTimer = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer();
     m_saveTimer.Interval(SaveDelay);
@@ -56,7 +56,7 @@ void UserSettings::SaveNow()
     if (const std::optional<FileError> error = m_store.Save(m_settings))
     {
         m_errors.Report(ErrorContext,
-                        L"Die Einstellungen konnten nicht gespeichert werden.\n" + error->Message());
+                        std::format(L"{}\n{}", CurrentTexts().settingsNotSaved(), error->Message()));
     }
 }
 

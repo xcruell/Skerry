@@ -124,7 +124,7 @@ const std::wstring& FolderPath::Text() const noexcept
 
 std::wstring FolderPath::Name() const
 {
-    return Parent() ? m_text.substr(m_text.rfind(L'\\') + 1) : m_text;
+    return Parent() ? NameIn(m_text) : m_text;
 }
 
 std::optional<FolderPath> FolderPath::Parent() const
@@ -151,6 +151,17 @@ std::wstring FolderPath::PathOf(std::wstring_view entryName) const
 FolderPath FolderPath::Child(std::wstring_view folderName) const
 {
     return FolderPath{PathOf(folderName)};
+}
+
+std::wstring NameIn(const std::wstring& path)
+{
+    return path.substr(path.rfind(L'\\') + 1);
+}
+
+bool IsSamePath(std::wstring_view left, std::wstring_view right) noexcept
+{
+    return CompareStringOrdinal(left.data(), static_cast<int>(left.size()), right.data(),
+                                static_cast<int>(right.size()), TRUE) == CSTR_EQUAL;
 }
 
 std::wstring_view RootOf(std::wstring_view path)

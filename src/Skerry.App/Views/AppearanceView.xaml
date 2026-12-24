@@ -3,10 +3,46 @@
     x:Class="Skerry.AppearanceView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel>
-        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Farbstil" />
-        <VariableSizedWrapGrid x:Name="StyleChoices" MaximumRowsOrColumns="6" Orientation="Horizontal" />
-        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Modus" />
-        <StackPanel x:Name="AppearanceChoices" Orientation="Horizontal" />
+    <StackPanel Spacing="{StaticResource SettingsCardSpacing}">
+        <Border Style="{StaticResource SettingsCardStyle}">
+            <StackPanel>
+                <TextBlock x:Name="StyleHeading" Style="{StaticResource SectionHeadingStyle}" />
+                <VariableSizedWrapGrid
+                    x:Name="StyleChoices"
+                    ItemHeight="{StaticResource StyleChoiceHeight}"
+                    MaximumRowsOrColumns="7"
+                    Orientation="Horizontal" />
+                <StackPanel x:Name="CustomColorsPanel" Visibility="Collapsed">
+                    <TextBlock x:Name="CustomColorsHint" Style="{StaticResource SettingsTextStyle}" />
+                    <VariableSizedWrapGrid x:Name="ColorButtons" MaximumRowsOrColumns="2" Orientation="Horizontal" />
+                    <!-- Has colors of its own, because the picked ones may be unreadable. -->
+                    <Border
+                        x:Name="ContrastWarning"
+                        Margin="{StaticResource SettingsTextMargin}"
+                        Padding="{StaticResource NoticePadding}"
+                        Background="{ThemeResource Danger}"
+                        CornerRadius="{StaticResource ControlRadius}">
+                        <TextBlock
+                            x:Name="ContrastWarningText"
+                            AutomationProperties.LiveSetting="Polite"
+                            FontFamily="{StaticResource AppFont}"
+                            FontSize="{StaticResource BodyFontSize}"
+                            Foreground="{ThemeResource OnDanger}"
+                            TextWrapping="Wrap" />
+                    </Border>
+                    <Button
+                        x:Name="ResetColorsButton"
+                        Margin="{StaticResource SettingsTextMargin}"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource DialogButtonStyle}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCardStyle}">
+            <StackPanel>
+                <TextBlock x:Name="ModeHeading" Style="{StaticResource SectionHeadingStyle}" />
+                <StackPanel x:Name="AppearanceChoices" Orientation="Horizontal" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>

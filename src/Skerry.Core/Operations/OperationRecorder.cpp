@@ -22,11 +22,6 @@ std::wstring PathOf(IShellItem* item)
     return path.get();
 }
 
-std::wstring NameIn(const std::wstring& path)
-{
-    return path.substr(path.rfind(L'\\') + 1);
-}
-
 std::wstring FolderOf(const std::wstring& path)
 {
     std::wstring folder = path.substr(0, path.rfind(L'\\'));
@@ -37,17 +32,6 @@ std::wstring FolderOf(const std::wstring& path)
 std::wstring Join(const std::wstring& folder, const std::wstring& name)
 {
     return folder.ends_with(L'\\') ? folder + name : folder + L'\\' + name;
-}
-
-bool IsSamePath(const std::wstring& left, const std::wstring& right)
-{
-    return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_EQUAL;
-}
-
-bool IsInside(const std::wstring& path, const std::wstring& folder)
-{
-    return path.size() > folder.size() && path[folder.size()] == L'\\' &&
-           IsSamePath(path.substr(0, folder.size()), folder);
 }
 
 bool Exists(const std::wstring& path)
@@ -63,6 +47,12 @@ bool IsFolder(const std::wstring& path)
 
 } // namespace
 
+bool OperationRecorder::PathOrder::operator()(const std::wstring& left,
+                                              const std::wstring& right) const noexcept
+{
+    return CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+}
+
 OperationRecorder::OperationRecorder(std::wstring targetFolder, bool isPermanentDeletionAllowed,
                                      bool areConflictsRefused)
     : m_targetFolder{std::move(targetFolder)}, m_isPermanentDeletionAllowed{isPermanentDeletionAllowed},
@@ -73,10 +63,21 @@ OperationRecorder::OperationRecorder(std::wstring targetFolder, bool isPermanent
 FileOperationOutcome OperationRecorder::TakeOutcome()
 {
     // Windows also reports the content of folders. Taking back the folder takes back everything inside.
-    const std::vector<UndoStep> all = m_outcome.undo;
+    PathSet all;
+    for (const UndoStep& step : m_outcome.undo)
+    {
+        all.insert(step.path);
+    }
     std::erase_if(m_outcome.undo, [&all](const UndoStep& step) {
-        return std::ranges::any_of(
-            all, [&step](const UndoStep& other) { return IsInside(step.path, other.path); });
+        for (size_t end = step.path.rfind(L'\\'); end != std::wstring::npos && end > 0;
+             end = step.path.rfind(L'\\', end - 1))
+        {
+            if (all.contains(step.path.substr(0, end)))
+            {
+                return true;
+            }
+        }
+        return false;
     });
     return std::move(m_outcome);
 }
@@ -89,7 +90,7 @@ HRESULT OperationRecorder::NoteTarget(IShellItem* item, IShellItem* folder, PCWS
     // Changing only the case of a name finds the entry itself.
     if (!IsSamePath(source, target) && Exists(target))
     {
-        m_existingTargets.push_back(target);
+        m_existingTargets.insert(target);
         if (m_areConflictsRefused && !(IsFolder(source) && IsFolder(target)))
         {
             m_outcome.error = FileError::FromWin32(ERROR_ALREADY_EXISTS, target);
@@ -97,12 +98,6 @@ HRESULT OperationRecorder::NoteTarget(IShellItem* item, IShellItem* folder, PCWS
         }
     }
     return S_OK;
-}
-
-bool OperationRecorder::HasReplacedTarget(const std::wstring& createdPath) const
-{
-    return std::ranges::any_of(
-        m_existingTargets, [&](const std::wstring& existing) { return IsSamePath(existing, createdPath); });
 }
 
 bool OperationRecorder::NoteResult(HRESULT result, IShellItem* item)
@@ -132,6 +127,20 @@ void OperationRecorder::NoteCreated(const std::wstring& path)
     }
 }
 
+void OperationRecorder::NoteMoved(HRESULT result, IShellItem* item, IShellItem* created)
+{
+    if (NoteResult(result, item) && created)
+    {
+        const std::wstring path = PathOf(created);
+        const std::wstring source = PathOf(item);
+        NoteCreated(path);
+        if (!m_existingTargets.contains(path))
+        {
+            m_outcome.undo.push_back({UndoStep::Kind::MoveBack, path, FolderOf(source), NameIn(source)});
+        }
+    }
+}
+
 IFACEMETHODIMP OperationRecorder::PreRenameItem(DWORD, IShellItem* item, PCWSTR newName) noexcept
 try
 {
@@ -143,16 +152,7 @@ IFACEMETHODIMP OperationRecorder::PostRenameItem(DWORD, IShellItem* item, PCWSTR
                                                  IShellItem* created) noexcept
 try
 {
-    if (NoteResult(result, item) && created)
-    {
-        const std::wstring path = PathOf(created);
-        const std::wstring source = PathOf(item);
-        NoteCreated(path);
-        if (!HasReplacedTarget(path))
-        {
-            m_outcome.undo.push_back({UndoStep::Kind::MoveBack, path, FolderOf(source), NameIn(source)});
-        }
-    }
+    NoteMoved(result, item, created);
     return S_OK;
 }
 CATCH_RETURN();
@@ -169,16 +169,7 @@ IFACEMETHODIMP OperationRecorder::PostMoveItem(DWORD, IShellItem* item, IShellIt
                                                IShellItem* created) noexcept
 try
 {
-    if (NoteResult(result, item) && created)
-    {
-        const std::wstring path = PathOf(created);
-        const std::wstring source = PathOf(item);
-        NoteCreated(path);
-        if (!HasReplacedTarget(path))
-        {
-            m_outcome.undo.push_back({UndoStep::Kind::MoveBack, path, FolderOf(source), NameIn(source)});
-        }
-    }
+    NoteMoved(result, item, created);
     return S_OK;
 }
 CATCH_RETURN();
@@ -199,7 +190,7 @@ try
     {
         const std::wstring path = PathOf(created);
         NoteCreated(path);
-        if (!HasReplacedTarget(path))
+        if (!m_existingTargets.contains(path))
         {
             m_outcome.undo.push_back({UndoStep::Kind::Recycle, path, {}, {}});
         }

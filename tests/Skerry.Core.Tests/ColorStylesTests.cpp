@@ -1,5 +1,3 @@
-#include <algorithm>
-#include <cmath>
 #include <format>
 #include <set>
 #include <string>
@@ -17,32 +15,8 @@ namespace skerry::tests
 namespace
 {
 
-// WCAG 2: text has to reach 4.5, parts of controls 3.
-constexpr double TextContrast = 4.5;
+// Parts of controls need less contrast than text.
 constexpr double ControlContrast = 3.0;
-
-double Luminance(ColorValue color)
-{
-    const auto linear = [](uint8_t channel) {
-        const double value = channel / 255.0;
-        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue);
-}
-
-double Contrast(ColorValue first, ColorValue second)
-{
-    const auto [darker, lighter] = std::minmax({Luminance(first), Luminance(second)});
-    return (lighter + 0.05) / (darker + 0.05);
-}
-
-ColorValue Blend(ColorValue top, ColorValue bottom)
-{
-    const auto mix = [&](uint8_t above, uint8_t below) {
-        return static_cast<uint8_t>(std::lround((above * top.alpha + below * (255 - top.alpha)) / 255.0));
-    };
-    return {255, mix(top.red, bottom.red), mix(top.green, bottom.green), mix(top.blue, bottom.blue)};
-}
 
 template <typename Check> void ForEachPalette(Check&& check)
 {
@@ -51,6 +25,8 @@ template <typename Check> void ForEachPalette(Check&& check)
         check(style.dark, std::format(L"{} dark", style.name));
         check(style.light, std::format(L"{} light", style.name));
     }
+    check(CreatePalette(StandardCustomColors(true)), L"Custom dark");
+    check(CreatePalette(StandardCustomColors(false)), L"Custom light");
 }
 
 void AssertContrast(ColorValue first, ColorValue second, double minimum, const std::wstring& description)
@@ -93,22 +69,32 @@ public:
     TEST_METHOD(TextIsReadableOnEveryBackground)
     {
         ForEachPalette([](const ColorPalette& palette, const std::wstring& name) {
-            const std::pair<const wchar_t*, ColorValue> backgrounds[]{
-                {L"window", palette.windowBackground},
-                {L"window with glow", Blend(palette.windowGlow, palette.windowBackground)},
-                {L"surface", palette.surface},
-                {L"surface with glow", Blend(palette.cornerGlow, palette.surface)},
-                {L"hover", palette.surfaceHover},
-                {L"selection", palette.selection},
-            };
-            for (const auto& [place, background] : backgrounds)
+            for (const ColorValue background : TextBackgrounds(palette))
             {
-                AssertContrast(palette.textPrimary, background, TextContrast, name + L", text on " + place);
+                const std::wstring place =
+                    std::format(L" on {:02X}{:02X}{:02X}", background.red, background.green, background.blue);
+                AssertContrast(palette.textPrimary, background, TextContrast, name + L", text" + place);
                 AssertContrast(palette.textSecondary, background, TextContrast,
-                               name + L", secondary text on " + place);
+                               name + L", secondary text" + place);
             }
             AssertContrast(palette.onDanger, palette.danger, TextContrast, name + L", text on danger");
         });
+    }
+
+    TEST_METHOD(CustomColorsAreUsedAsPicked)
+    {
+        const ColorPalette palette = CreatePalette({0xFF8000, 0x102030, 0xFFFFFF, 0xC0C0C0});
+        Assert::IsTrue(palette.accent.red == 0xFF && palette.accent.green == 0x80 &&
+                       palette.accent.blue == 0);
+        Assert::AreEqual(1.0, Contrast(palette.windowBackground, {255, 0x10, 0x20, 0x30}));
+        Assert::AreEqual(1.0, Contrast(palette.textPrimary, {255, 255, 255, 255}));
+        Assert::AreEqual(1.0, Contrast(palette.textSecondary, {255, 0xC0, 0xC0, 0xC0}));
+    }
+
+    TEST_METHOD(ContrastFollowsTheDefinition)
+    {
+        Assert::AreEqual(21.0, Contrast({255, 0, 0, 0}, {255, 255, 255, 255}), 0.001);
+        Assert::AreEqual(4.54, Contrast({255, 0x76, 0x76, 0x76}, {255, 255, 255, 255}), 0.01);
     }
 
     TEST_METHOD(TheAccentIsVisible)

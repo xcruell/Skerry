@@ -5,6 +5,7 @@
 #endif
 
 #include "Controls/CommandButton.h"
+#include "Language/Language.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -29,6 +30,7 @@ AddressBarView::~AddressBarView()
 void AddressBarView::InitializeComponent()
 {
     AddressBarViewT::InitializeComponent();
+    Automation::AutomationProperties::SetName(AddressBox(), skerry::CurrentTexts().address());
     const auto connect = [this](Controls::Button const& button, CommandId id) {
         m_commandUpdates.push_back(
             skerry::ConnectCommandButton(button, m_commands.Find(id), m_icons, m_errors));
@@ -42,7 +44,7 @@ void AddressBarView::InitializeComponent()
     m_folderChanged = m_folder->Changed([weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
-            self->m_errors.Guard(L"Adressleiste", [&] { self->Update(); });
+            self->m_errors.Guard(L"Address bar", [&] { self->Update(); });
         }
     });
     Update();

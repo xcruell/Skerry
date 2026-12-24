@@ -6,48 +6,15 @@
     xmlns:skerry="using:Skerry"
     KeyboardAcceleratorPlacementMode="Hidden">
     <!-- Transparent instead of empty, so that the back button of the mouse works everywhere. -->
-    <Grid x:Name="Root" Background="Transparent">
+    <Grid x:Name="Root" Padding="{StaticResource FolderViewPadding}" Background="Transparent">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Padding="{StaticResource FileToolbarPadding}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Border x:Name="AddressHost" Margin="{StaticResource AddressMargin}" />
-            <Button
-                x:Name="FileActionsButton"
-                Grid.Column="1"
-                AutomationProperties.Name="Dateien bearbeiten"
-                Style="{StaticResource ToolbarButtonStyle}"
-                ToolTipService.ToolTip="Dateien bearbeiten">
-                <Image x:Name="FileActionsIcon" Width="{StaticResource ToolbarIconSize}" Height="{StaticResource ToolbarIconSize}" />
-            </Button>
-            <Button
-                x:Name="ViewButton"
-                Grid.Column="2"
-                AutomationProperties.Name="Ansicht"
-                Style="{StaticResource ToolbarButtonStyle}"
-                ToolTipService.ToolTip="Ansicht">
-                <Button.Flyout>
-                    <Flyout
-                        x:Name="ViewFlyout"
-                        FlyoutPresenterStyle="{StaticResource PanelFlyoutStyle}"
-                        Placement="BottomEdgeAlignedRight" />
-                </Button.Flyout>
-                <Image x:Name="ViewIcon" Width="{StaticResource ToolbarIconSize}" Height="{StaticResource ToolbarIconSize}" />
-            </Button>
-        </Grid>
-
         <Border
             x:Name="NoticeBar"
-            Grid.Row="1"
             Margin="{StaticResource NoticeMargin}"
             Padding="{StaticResource NoticePadding}"
             Background="{ThemeResource Danger}"
@@ -62,12 +29,12 @@
                 TextWrapping="Wrap" />
         </Border>
 
-        <Border x:Name="ItemsHost" Grid.Row="2" />
+        <Border x:Name="ItemsHost" Grid.Row="1" />
 
         <!-- Loading, empty folder, or why the folder cannot be shown. -->
         <TextBlock
             x:Name="PlaceholderText"
-            Grid.Row="2"
+            Grid.Row="1"
             MaxWidth="{StaticResource PlaceholderMaxWidth}"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
@@ -81,7 +48,7 @@
 
         <TextBlock
             x:Name="StatusText"
-            Grid.Row="3"
+            Grid.Row="2"
             Margin="{StaticResource FooterMargin}"
             FontFamily="{StaticResource AppFont}"
             FontSize="{StaticResource CaptionFontSize}"

@@ -6,15 +6,10 @@
 #include <Shlwapi.h>
 #include <wil/result.h>
 
+#include "Language/Language.h"
+
 namespace skerry
 {
-
-namespace
-{
-
-constexpr const wchar_t* FolderType = L"Ordner";
-
-} // namespace
 
 std::wstring FormatSize(uint64_t bytes)
 {
@@ -46,34 +41,51 @@ std::wstring DescribeType(const FileItem& item)
 {
     if (item.isFolder)
     {
-        return FolderType;
+        return CurrentTexts().folder();
     }
     const wchar_t* const extension = PathFindExtensionW(item.name.c_str());
+    if (*extension == L'\0' || extension[1] == L'\0')
+    {
+        return CurrentTexts().file();
+    }
     wchar_t name[256]{};
     DWORD length = ARRAYSIZE(name);
-    // Fails for unknown types, and then the extension says more than an error.
-    if (*extension != L'\0' && AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_FRIENDLYDOCNAME,
-                                                 extension, nullptr, name, &length) == S_OK)
+    // Windows usually names unknown types as well, but does not guarantee it.
+    if (AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_FRIENDLYDOCNAME, extension, nullptr, name,
+                          &length) == S_OK)
     {
         return name;
     }
-    if (*extension == L'\0' || extension[1] == L'\0')
-    {
-        return L"Datei";
-    }
     std::wstring type{extension + 1};
     CharUpperBuffW(type.data(), static_cast<DWORD>(type.size()));
-    return type + L"-Datei";
+    return CurrentTexts().fileOfType(type);
 }
 
 std::wstring DescribeItem(const FileItem& item, std::optional<PixelSize> imageSize)
 {
     if (item.isFolder)
     {
-        return FolderType;
+        return CurrentTexts().folder();
     }
     const std::wstring size = FormatSize(item.size);
     return imageSize ? std::format(L"{} × {} · {}", imageSize->width, imageSize->height, size) : size;
+}
+
+std::wstring DescribeSelection(size_t files, size_t folders, uint64_t bytes)
+{
+    if (files + folders == 0)
+    {
+        return {};
+    }
+    const Texts& texts = CurrentTexts();
+    const std::wstring count = texts.selected(files + folders);
+    if (files == 0)
+    {
+        return count;
+    }
+    // Adding up everything inside of the folders could take minutes.
+    const std::wstring size = FormatSize(bytes);
+    return std::format(L"{} · {}", count, folders == 0 ? size : texts.sizeWithoutFolders(size));
 }
 
 } // namespace skerry

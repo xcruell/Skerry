@@ -14,7 +14,7 @@ using winrt::Windows::Foundation::Point;
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Auswahlrahmen";
+constexpr const wchar_t* ErrorContext = L"Selection rectangle";
 constexpr std::chrono::milliseconds ScrollInterval{16};
 
 // The state of one list, shared by its event handlers. The list is passed in, because owning it here would

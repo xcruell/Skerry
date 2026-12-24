@@ -18,7 +18,6 @@ struct DropOffer
     winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation operation;
     // Shown next to the mouse pointer.
     std::wstring caption;
-    // Where the files go.
     winrt::Microsoft::UI::Xaml::FrameworkElement target{nullptr};
     std::function<void()> accept;
 };

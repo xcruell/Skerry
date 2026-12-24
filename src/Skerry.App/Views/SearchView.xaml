@@ -3,15 +3,13 @@
     x:Class="Skerry.SearchView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    MaxWidth="{StaticResource SearchMaxWidth}"
     KeyboardAcceleratorPlacementMode="Hidden">
     <TextBox
         x:Name="SearchBox"
         VerticalAlignment="Center"
-        AutomationProperties.Name="In diesem Ordner suchen"
+        Background="{ThemeResource Surface}"
         CornerRadius="{StaticResource ControlRadius}"
         FontFamily="{StaticResource AppFont}"
         FontSize="{StaticResource BodyFontSize}"
-        IsSpellCheckEnabled="False"
-        PlaceholderText="In diesem Ordner suchen (Strg+F)" />
+        IsSpellCheckEnabled="False" />
 </UserControl>

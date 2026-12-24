@@ -1,8 +1,11 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
+
+#include "Settings/SettingsStore.h"
 
 namespace skerry
 {
@@ -45,5 +48,17 @@ struct ColorStyle
 
 // All styles in the order in which they are offered. The first one is the standard.
 [[nodiscard]] std::span<const ColorStyle> ColorStyles() noexcept;
+
+// Works out all other colors from the ones the user has picked: primary for the accent, secondary for the
+// background.
+[[nodiscard]] ColorPalette CreatePalette(const CustomColors& colors) noexcept;
+// What the user starts with, the colors of the standard style.
+[[nodiscard]] CustomColors StandardCustomColors(bool isDark) noexcept;
+
+// Everything that text can lie on, including the brightest points of the two lights.
+[[nodiscard]] std::array<ColorValue, 6> TextBackgrounds(const ColorPalette& palette) noexcept;
+// From 1 to 21, as defined by WCAG 2. Text should reach 4.5.
+[[nodiscard]] double Contrast(ColorValue first, ColorValue second) noexcept;
+constexpr double TextContrast = 4.5;
 
 } // namespace skerry

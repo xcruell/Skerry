@@ -207,7 +207,6 @@
             x:Name="ItemsList"
             Grid.Row="1"
             Padding="{StaticResource ItemsPadding}"
-            AutomationProperties.Name="Ordnerinhalt"
             IsItemInvokedEnabled="True"
             SelectionMode="Extended" />
 

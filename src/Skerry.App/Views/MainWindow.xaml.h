@@ -15,12 +15,12 @@ struct MainWindow : MainWindowT<MainWindow>
 {
     explicit MainWindow(skerry::AppServices& services);
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
     void InitializeComponent();
 
 private:
     [[nodiscard]] static skerry::FolderTabs::CreateTab TabCreator(skerry::AppServices& services,
                                                                   com_ptr<skerry::SidebarViewModel> sidebar);
+    void ConnectViewButton();
     void ConnectSettings();
     void ShowSettings();
     void CloseSettings();
@@ -35,13 +35,13 @@ private:
     com_ptr<skerry::FolderTabs> m_tabs;
     // Created when the tab becomes active for the first time.
     std::vector<std::pair<skerry::FolderTabs::Tab, com_ptr<FolderView>>> m_views;
-    // The tab that is on the screen.
     skerry::FolderTabs::Tab m_shownTab;
     // What was open before the settings. Empty while they are closed.
     struct Place
     {
         std::wstring folder;
         std::wstring search;
+        std::wstring notice;
         bool isLoaded;
     };
     std::optional<Place> m_placeBeforeSettings;

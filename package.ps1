@@ -9,12 +9,29 @@ $output = "$PSScriptRoot\build\$flavor"
 foreach ($old in $output, "$PSScriptRoot\build\obj\$flavor") {
     if (Test-Path $old) { Remove-Item -Recurse -Force $old }
 }
-Invoke-MSBuild -Project "$PSScriptRoot\src\Skerry.App\Skerry.App.vcxproj" -Configuration 'Release' -Properties "-p:SkerryFlavor=$flavor"
+foreach ($name in 'Skerry.App', 'Skerry.Launcher') {
+    Invoke-MSBuild -Project "$PSScriptRoot\src\$name\$name.vcxproj" -Configuration 'Release' -Properties "-p:SkerryFlavor=$flavor"
+}
 
-$folder = "$output\Skerry"
+# The program folder contains only a small Skerry.exe and the folder app with everything else.
+$root = "$output\Skerry"
+$folder = "$root\app"
+New-Item -ItemType Directory $root | Out-Null
+Copy-Item "$output\Skerry.Launcher\Skerry.exe" $root
 Copy-Item -Recurse "$output\Skerry.App" $folder
 # Only needed for linking and debugging.
 Remove-Item "$folder\*" -Include '*.pdb', '*.lib', '*.exp', '*.ilk'
+# Belongs to a restart function of the Windows App SDK that Skerry does not use.
+Remove-Item "$folder\RestartAgent.exe"
+# WinUI brings its own texts in more than 80 languages, each in a folder that Windows expects right here. Only
+# those that Skerry speaks are needed, see Language.cpp. The names are also the tags there.
+$languages = 'de-DE', 'en-us', 'es-ES', 'fr-FR', 'it-IT', 'ja-JP', 'ko-KR', 'pt-BR', 'ru-RU', 'zh-CN'
+foreach ($language in $languages) {
+    if (-not (Test-Path "$folder\$language\*.dll.mui")) { throw "WinUI has no texts for $language." }
+}
+Get-ChildItem $folder -Directory |
+    Where-Object { $_.Name -notin $languages -and (Test-Path "$($_.FullName)\*.dll.mui") } |
+    Remove-Item -Recurse
 
 # Other computers may lack the C++ runtime.
 $runtime = @(Get-ChildItem "$(Get-VisualStudioPath)\VC\Redist\MSVC\*\x64\Microsoft.VC145.CRT" -Directory | Sort-Object FullName)
@@ -37,9 +54,9 @@ foreach ($license in $licenses.GetEnumerator()) {
     Copy-Item $source[-1].FullName "$folder\licenses\$($license.Value)"
 }
 
-# The names of everything that belongs to Skerry. An update replaces these files and leaves all others alone.
+# The names of everything in the program folder that belongs to Skerry. An update replaces these files and leaves all others alone.
 $list = "$folder\package-contents.txt"
-$names = @(Get-ChildItem $folder -Force | ForEach-Object Name) + 'package-contents.txt'
+$names = @(Get-ChildItem $root -Force | ForEach-Object Name)
 # UTF-8 without BOM, unlike Set-Content.
 [System.IO.File]::WriteAllLines($list, $names)
 
@@ -48,5 +65,5 @@ $zip = "$output\Skerry-$version-x64.zip"
 # Not Compress-Archive: it writes backslashes into the paths, which violates the zip format.
 & "$env:SystemRoot\System32\tar.exe" -a -cf $zip -C $output 'Skerry'
 if ($LASTEXITCODE -ne 0) { throw "Creating the zip file failed (exit code $LASTEXITCODE)." }
-Write-Host "Program folder: $folder" -ForegroundColor Green
+Write-Host "Program folder: $root" -ForegroundColor Green
 Write-Host "Zip file:       $zip" -ForegroundColor Green

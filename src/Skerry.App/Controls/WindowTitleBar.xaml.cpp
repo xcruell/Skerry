@@ -4,10 +4,21 @@
 #include "WindowTitleBar.g.cpp"
 #endif
 
+#include "Language/Language.h"
+
 namespace winrt::Skerry::implementation
 {
 
 using namespace Microsoft::UI::Xaml;
+
+void WindowTitleBar::InitializeComponent()
+{
+    WindowTitleBarT::InitializeComponent();
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    Automation::AutomationProperties::SetName(MinimizeButton(), texts.minimize());
+    Automation::AutomationProperties::SetName(MaximizeButton(), texts.maximize());
+    Automation::AutomationProperties::SetName(CloseButton(), texts.close());
+}
 
 hstring WindowTitleBar::Title()
 {
@@ -49,7 +60,8 @@ void WindowTitleBar::IsWindowMaximized(bool value)
     m_isWindowMaximized = value;
     MaximizeGlyph().Visibility(value ? Visibility::Collapsed : Visibility::Visible);
     RestoreGlyph().Visibility(value ? Visibility::Visible : Visibility::Collapsed);
-    Automation::AutomationProperties::SetName(MaximizeButton(), value ? L"Verkleinern" : L"Maximieren");
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    Automation::AutomationProperties::SetName(MaximizeButton(), value ? texts.restore() : texts.maximize());
 }
 
 } // namespace winrt::Skerry::implementation

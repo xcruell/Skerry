@@ -16,7 +16,7 @@ void OnMiddleClick(UIElement const& element, ErrorReporter& errors,
         winrt::box_value(Input::PointerEventHandler{
             [&errors, action = std::move(action)](winrt::Windows::Foundation::IInspectable const& sender,
                                                   Input::PointerRoutedEventArgs const& args) {
-                errors.Guard(L"Mittlere Maustaste", [&] {
+                errors.Guard(L"Middle mouse button", [&] {
                     if (args.GetCurrentPoint(sender.as<UIElement>()).Properties().IsMiddleButtonPressed())
                     {
                         args.Handled(true);

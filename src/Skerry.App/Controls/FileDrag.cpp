@@ -2,6 +2,7 @@
 #include "Controls/FileDrag.h"
 
 #include "Domain/DropAction.h"
+#include "Language/Language.h"
 
 namespace skerry
 {
@@ -14,7 +15,7 @@ using winrt::Windows::Foundation::IInspectable;
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Ziehen und Ablegen";
+constexpr const wchar_t* ErrorContext = L"Drag and drop";
 
 // The state of one area, shared by its event handlers.
 struct FileDrop
@@ -104,7 +105,7 @@ std::optional<DropOffer> OfferFolder(DragEventArgs const& args, const DraggedFil
     }
     const bool isMove = action == DropAction::Move;
     return DropOffer{isMove ? DataPackageOperation::Move : DataPackageOperation::Copy,
-                     std::format(L"Nach „{}“ {}", folderName, isMove ? L"verschieben" : L"kopieren"), target,
+                     isMove ? CurrentTexts().moveTo(folderName) : CurrentTexts().copyTo(folderName), target,
                      [operations = std::move(operations), paths = files.paths, folder, isMove] {
                          operations->Transfer(paths, folder, isMove);
                      }};

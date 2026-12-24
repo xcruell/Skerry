@@ -41,8 +41,6 @@ const wchar_t* PathOf(Icon icon)
         return L"fluent-color/add-circle";
     case Icon::CloseTab:
         return L"fluent-color/dismiss-circle";
-    case Icon::FileActions:
-        return L"fluent-color/document-edit";
     case Icon::Open:
         return L"custom/open";
     case Icon::OpenWith:

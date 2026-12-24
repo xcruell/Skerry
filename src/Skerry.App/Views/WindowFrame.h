@@ -32,6 +32,9 @@ private:
     LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);
 
     void ShowIcon();
+    // Keeps the window invisible until its first complete picture is ready.
+    void HideUntilDrawn();
+    void Reveal();
     void RemoveSystemFrame();
     void MakeBackgroundTransparent();
     void ConnectCorners();
@@ -63,6 +66,8 @@ private:
     wil::unique_hicon m_largeIcon;
     wil::unique_hicon m_smallIcon;
     bool m_isMovingOrSizing{false};
+    bool m_isHidden{false};
+    int m_drawnFrames{};
     // Belongs to InputNonClientPointerSource. Only used together with m_shadow.
     HWND m_edgeInput{};
     // Only where Windows does not round the corners itself.
@@ -80,6 +85,7 @@ private:
     winrt::Microsoft::UI::Xaml::FrameworkElement::Loaded_revoker m_titleBarLoaded;
     winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker m_titleBarSizeChanged;
     winrt::Microsoft::UI::Xaml::XamlRoot::Changed_revoker m_xamlRootChanged;
+    winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker m_rendering;
 
     // AppWindow and InputNonClientPointerSource have no weak references, which revokers need. Disconnect
     // unsubscribes these.

@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "ViewModels/TargetActions.h"
 
+#include "Domain/FolderPath.h"
+#include "Language/Language.h"
 #include "ViewModels/FolderTabs.h"
 
 namespace skerry
@@ -70,8 +72,8 @@ void TargetActions::OpenInNewTab(const ActionTarget& target) const
 
 void TargetActions::OpenWith(const ActionTarget& target) const
 {
-    m_launcher.OpenWith(target.paths.front(),
-                        m_folder->NoticeOnFailure(L"Die Datei lässt sich nicht öffnen."));
+    const std::wstring& path = target.paths.front();
+    m_launcher.OpenWith(path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
 }
 
 void TargetActions::Pin(const ActionTarget& target) const
@@ -100,8 +102,7 @@ void TargetActions::CopyPath(const ActionTarget& target) const
 
 void TargetActions::ShowProperties(const ActionTarget& target) const
 {
-    m_launcher.ShowProperties(target.paths,
-                              m_folder->NoticeOnFailure(L"Die Eigenschaften lassen sich nicht anzeigen."));
+    m_launcher.ShowProperties(target.paths, m_folder->NoticeOnFailure(CurrentTexts().propertiesFailed()));
 }
 
 void TargetActions::ShowClassicMenu(const ActionTarget& target) const
@@ -110,7 +111,7 @@ void TargetActions::ShowClassicMenu(const ActionTarget& target) const
     m_classicMenu.Show(
         {target.paths, target.isBackground, {x, y}},
         [reload = m_folder->ReloadAfterwards(),
-         report = m_folder->NoticeOnFailure(L"Das Windows-Menü meldet einen Fehler.")](Result<bool> result) {
+         report = m_folder->NoticeOnFailure(CurrentTexts().classicMenuFailed())](Result<bool> result) {
             if (!result.HasValue())
             {
                 report(result.Error());

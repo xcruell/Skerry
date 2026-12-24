@@ -13,7 +13,7 @@ using namespace winrt::Microsoft::UI::Xaml::Controls;
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Scrollen";
+constexpr const wchar_t* ErrorContext = L"Scrolling";
 constexpr std::chrono::milliseconds ScrollDuration{120};
 // ScrollTo returns this if there is nothing to do.
 constexpr int32_t NoMovement = -1;

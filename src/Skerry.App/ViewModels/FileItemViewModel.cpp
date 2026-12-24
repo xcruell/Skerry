@@ -4,6 +4,7 @@
 #include "FileItemViewModel.g.cpp"
 #endif
 
+#include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 
 namespace winrt::Skerry::implementation
@@ -36,7 +37,9 @@ bool FileItemViewModel::IsFolder() const noexcept
 hstring FileItemViewModel::Details() const
 {
     const std::wstring description = skerry::DescribeItem(m_item, m_imageSize);
-    return hstring{m_hasThumbnailFailed ? description + L" · keine Vorschau" : description};
+    return hstring{m_hasThumbnailFailed
+                       ? std::format(L"{} · {}", description, skerry::CurrentTexts().noPreview())
+                       : description};
 }
 
 hstring FileItemViewModel::Modified() const
@@ -114,6 +117,11 @@ void FileItemViewModel::ShowIcon(Media::ImageSource const& icon, double size)
 
 void FileItemViewModel::ShowThumbnail(const skerry::Thumbnail& thumbnail, double scale)
 {
+    // After a change of the size, the previous picture is still there and better.
+    if (thumbnail.isPlaceholder && m_thumbnail)
+    {
+        return;
+    }
     const Media::Imaging::WriteableBitmap bitmap{thumbnail.size.width, thumbnail.size.height};
     const auto buffer = bitmap.PixelBuffer();
     THROW_HR_IF(E_BOUNDS, buffer.Capacity() < thumbnail.pixels.size());

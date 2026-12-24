@@ -24,18 +24,41 @@
             IsHitTestVisible="False" />
 
         <skerry:WindowTitleBar x:Name="TitleBarView" Grid.ColumnSpan="2" Title="Skerry">
+            <skerry:WindowTitleBar.Center>
+                <Grid x:Name="HeaderContent" ColumnSpacing="{StaticResource ToolbarSpacing}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Belongs to the active tab. -->
+                    <Border x:Name="ToolbarHost" />
+                    <Border x:Name="SearchHost" Grid.Column="1" />
+                </Grid>
+            </skerry:WindowTitleBar.Center>
             <skerry:WindowTitleBar.Tools>
-                <Button
-                    x:Name="SettingsButton"
-                    AutomationProperties.Name="Einstellungen"
-                    KeyboardAcceleratorPlacementMode="Hidden"
-                    Style="{StaticResource ToolbarButtonStyle}"
-                    ToolTipService.ToolTip="Einstellungen (Strg+Komma)">
-                    <Image
-                        x:Name="SettingsIcon"
-                        Width="{StaticResource ToolbarIconSize}"
-                        Height="{StaticResource ToolbarIconSize}" />
-                </Button>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ViewButton" Style="{StaticResource ToolbarButtonStyle}">
+                        <Button.Flyout>
+                            <Flyout
+                                x:Name="ViewFlyout"
+                                FlyoutPresenterStyle="{StaticResource PanelFlyoutStyle}"
+                                Placement="BottomEdgeAlignedRight" />
+                        </Button.Flyout>
+                        <Image
+                            x:Name="ViewIcon"
+                            Width="{StaticResource ToolbarIconSize}"
+                            Height="{StaticResource ToolbarIconSize}" />
+                    </Button>
+                    <Button
+                        x:Name="SettingsButton"
+                        KeyboardAcceleratorPlacementMode="Hidden"
+                        Style="{StaticResource ToolbarButtonStyle}">
+                        <Image
+                            x:Name="SettingsIcon"
+                            Width="{StaticResource ToolbarIconSize}"
+                            Height="{StaticResource ToolbarIconSize}" />
+                    </Button>
+                </StackPanel>
             </skerry:WindowTitleBar.Tools>
         </skerry:WindowTitleBar>
 

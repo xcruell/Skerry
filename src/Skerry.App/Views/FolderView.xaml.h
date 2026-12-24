@@ -13,7 +13,6 @@ namespace winrt::Skerry::implementation
 
 struct AddressBarView;
 struct FolderItemsView;
-struct ViewOptionsView;
 
 struct FolderView : FolderViewT<FolderView>
 {
@@ -22,12 +21,12 @@ struct FolderView : FolderViewT<FolderView>
                skerry::IconProvider& icons, skerry::ErrorReporter& errors);
     ~FolderView();
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
     void InitializeComponent();
 
     // Shows the view, or hides it while another tab is active. Hidden views do not follow changes.
     void IsActive(bool isActive);
-    // Moves the focus to the entries.
+    // Navigation and address of this folder. The window shows it in the title bar.
+    [[nodiscard]] Microsoft::UI::Xaml::UIElement Toolbar() const;
     void FocusItems();
     void FocusFirstItem();
 
@@ -40,17 +39,12 @@ private:
     void ConnectMouseButtons();
 
     void Update();
+    void UpdateFooter();
     void UpdatePlaceholder();
 
-    // Runs an event handler as long as this view exists.
     template <typename Function> auto Guarded(Function function)
     {
-        return [weakSelf = get_weak(), function](auto const& sender, auto const& args) {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(L"Ordneransicht", [&] { function(*self, sender, args); });
-            }
-        };
+        return m_errors.Handler(get_weak(), L"Folder view", std::move(function));
     }
 
     skerry::FolderTabs::Tab m_tab;
@@ -64,9 +58,9 @@ private:
     skerry::ErrorReporter& m_errors;
     com_ptr<AddressBarView> m_address;
     com_ptr<FolderItemsView> m_items;
-    com_ptr<ViewOptionsView> m_viewOptions;
     Microsoft::UI::Dispatching::DispatcherQueueTimer m_loadingHint{nullptr};
     event_token m_folderChanged;
+    event_token m_filesChanged;
 };
 
 } // namespace winrt::Skerry::implementation

@@ -56,15 +56,15 @@ std::string Reply(std::string_view tag, std::string_view name, std::string_view 
 constexpr const char* GoodUrl =
     "https://github.com/xcruell/Skerry/releases/download/v0.2.0/Skerry-0.2.0-x64.zip";
 
-// A program folder with a file, a folder and the list of both.
+// A program folder like that of package.ps1, with one more file, and the list of all entries.
 void CreateProgram(const fs::path& folder, std::string_view content, std::string_view extraName)
 {
-    fs::create_directories(folder / L"icons");
+    fs::create_directories(folder / L"app" / L"icons");
     WriteFile(folder / L"Skerry.exe", content);
-    WriteFile(folder / L"icons" / L"a.svg", content);
+    WriteFile(folder / L"app" / L"icons" / L"a.svg", content);
     WriteFile(folder / extraName, content);
-    WriteFile(folder / L"package-contents.txt",
-              std::format("Skerry.exe\r\nicons\r\n{}\r\npackage-contents.txt\r\n", extraName));
+    WriteFile(folder / L"app" / L"package-contents.txt",
+              std::format("app\r\nSkerry.exe\r\n{}\r\n", extraName));
 }
 
 // Removes what a test put into the recycle bin of the user, and nothing else.
@@ -219,7 +219,7 @@ public:
                             .has_value());
         const auto program = UnpackProgram(zip);
         Assert::IsTrue(program.HasValue());
-        Assert::AreEqual("new", ReadFile(program.Value() / L"icons" / L"a.svg").c_str());
+        Assert::AreEqual("new", ReadFile(program.Value() / L"app" / L"icons" / L"a.svg").c_str());
 
         const fs::path damaged = folder.Path() / L"damaged.zip";
         WriteFile(damaged, "this is not a zip file");
@@ -237,11 +237,11 @@ public:
 
         Assert::IsFalse(Install(source, target).has_value());
         Assert::AreEqual("new", ReadFile(target / L"Skerry.exe").c_str());
-        Assert::AreEqual("new", ReadFile(target / L"icons" / L"a.svg").c_str());
+        Assert::AreEqual("new", ReadFile(target / L"app" / L"icons" / L"a.svg").c_str());
         Assert::AreEqual("new", ReadFile(target / L"new.dll").c_str());
         Assert::IsFalse(fs::exists(target / L"old.dll"));
         Assert::AreEqual("mine", ReadFile(target / L"mine.txt").c_str());
-        Assert::IsFalse(fs::exists(target / L"Vorherige Version"));
+        Assert::IsFalse(fs::exists(target / L"Previous version"));
         Clean(folder);
     }
 
@@ -300,8 +300,8 @@ public:
         Assert::IsTrue(UpdateInstaller::IsProgramFolder(folder.Path() / L"good"));
         Assert::IsFalse(UpdateInstaller::IsProgramFolder(folder.Path()));
         // A list that leads out of the folder.
-        WriteFile(folder.Path() / L"good" / L"package-contents.txt",
-                  "Skerry.exe\npackage-contents.txt\n..\\mine.txt\n");
+        WriteFile(folder.Path() / L"good" / L"app" / L"package-contents.txt",
+                  "Skerry.exe\napp\n..\\mine.txt\n");
         Assert::IsFalse(UpdateInstaller::IsProgramFolder(folder.Path() / L"good"));
     }
 
@@ -313,11 +313,11 @@ private:
 
     static void AssertOldVersion(const fs::path& target)
     {
-        for (const wchar_t* name : {L"Skerry.exe", L"icons\\a.svg", L"old.dll"})
+        for (const wchar_t* name : {L"Skerry.exe", L"app\\icons\\a.svg", L"old.dll"})
         {
             Assert::AreEqual("old", ReadFile(target / name).c_str(), name);
         }
-        Assert::IsFalse(fs::exists(target / L"Vorherige Version"));
+        Assert::IsFalse(fs::exists(target / L"Previous version"));
     }
 
     void Clean(const TestFolder& folder)

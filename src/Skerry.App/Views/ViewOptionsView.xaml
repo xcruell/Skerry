@@ -4,24 +4,23 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Ansicht" />
+        <TextBlock x:Name="ModeHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <StackPanel x:Name="ModeChoices" Orientation="Horizontal" />
         <StackPanel x:Name="TileSizePanel">
-            <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Kachelgröße" />
+            <TextBlock x:Name="TileSizeHeading" Style="{StaticResource SidebarHeadingStyle}" />
             <Slider
                 x:Name="TileSizeSlider"
                 Margin="{StaticResource SliderMargin}"
-                AutomationProperties.Name="Kachelgröße"
                 IsThumbToolTipEnabled="False"
                 StepFrequency="{StaticResource TileSizeSliderStep}" />
         </StackPanel>
-        <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Sortieren nach" />
+        <TextBlock x:Name="SortHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <VariableSizedWrapGrid
             x:Name="SortChoices"
             ItemHeight="{StaticResource ChoiceHeight}"
             MaximumRowsOrColumns="2"
             Orientation="Horizontal" />
-        <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Reihenfolge" />
+        <TextBlock x:Name="DirectionHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <StackPanel x:Name="DirectionChoices" Orientation="Horizontal" />
     </StackPanel>
 </UserControl>

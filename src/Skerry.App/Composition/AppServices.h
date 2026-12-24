@@ -23,8 +23,7 @@
 namespace skerry
 {
 
-// Creates all long-lived services once at startup, in the order of their dependencies.
-// Classes receive only the services they need, not this object.
+// Creates all long-lived services at startup, in the order of their dependencies.
 struct AppServices
 {
     AppServices();
@@ -38,10 +37,10 @@ struct AppServices
     FileLauncher fileLauncher;
     QuickAccessService quickAccess;
     FileClipboard clipboard;
-    // Of its own, because copying may take long. Closing Skerry waits until it is done.
+    // A separate thread, because copying may take long. Closing Skerry waits for it.
     ShellThread operationThread;
     FileOperationService fileOperations;
-    // Also of its own. It is busy as long as a menu is open.
+    // Blocked as long as a menu is open.
     ShellThread menuThread;
     ShellContextMenu classicMenu;
     IconProvider icons;
@@ -50,7 +49,7 @@ struct AppServices
     ViewOptions viewOptions;
     WheelScrolling scrolling;
     MenuOptions menuOptions;
-    // Of its own, because a download may take long.
+    // Blocked during a download.
     ShellThread updateThread;
     UpdateService updateService;
     UpdateViewModel updates;

@@ -4,9 +4,10 @@
 #include <ShlObj.h>
 #include <wil/resource.h>
 #include <wil/result.h>
-#include <wil/safecast.h>
 #include <wil/stl.h>
 #include <wil/win32_helpers.h>
+
+#include "Domain/FolderPath.h"
 
 namespace skerry
 {
@@ -17,9 +18,16 @@ namespace
 std::filesystem::path KnownFolder(REFKNOWNFOLDERID id)
 {
     wil::unique_cotaskmem_string path;
-    THROW_IF_FAILED(SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, nullptr, &path));
+    // Without a check whether it exists: the user may have deleted it, or it lies on a slow network drive.
+    THROW_IF_FAILED(SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, nullptr, &path));
     return path.get();
 }
+
+constexpr std::pair<const KNOWNFOLDERID*, SpecialFolder> FoldersOfComputer[]{
+    {&FOLDERID_Desktop, SpecialFolder::Desktop},     {&FOLDERID_Documents, SpecialFolder::Documents},
+    {&FOLDERID_Downloads, SpecialFolder::Downloads}, {&FOLDERID_Music, SpecialFolder::Music},
+    {&FOLDERID_Pictures, SpecialFolder::Pictures},   {&FOLDERID_Videos, SpecialFolder::Videos},
+};
 
 } // namespace
 
@@ -55,22 +63,28 @@ std::filesystem::path NetworkLocationsDirectory()
 
 std::optional<SpecialFolder> IdentifySpecialFolder(std::wstring_view path)
 {
-    const std::pair<REFKNOWNFOLDERID, SpecialFolder> folders[]{
-        {FOLDERID_Profile, SpecialFolder::Home},        {FOLDERID_Desktop, SpecialFolder::Desktop},
-        {FOLDERID_Documents, SpecialFolder::Documents}, {FOLDERID_Downloads, SpecialFolder::Downloads},
-        {FOLDERID_Music, SpecialFolder::Music},         {FOLDERID_Pictures, SpecialFolder::Pictures},
-        {FOLDERID_Videos, SpecialFolder::Videos},
-    };
-    for (const auto& [id, folder] : folders)
+    if (IsSamePath(path, UserDirectory().wstring()))
     {
-        const std::wstring known = KnownFolder(id).wstring();
-        if (CompareStringOrdinal(path.data(), wil::safe_cast<int>(path.size()), known.c_str(),
-                                 wil::safe_cast<int>(known.size()), TRUE) == CSTR_EQUAL)
+        return SpecialFolder::Home;
+    }
+    for (const auto& [folder, known] : ComputerFolders())
+    {
+        if (IsSamePath(path, known.wstring()))
         {
             return folder;
         }
     }
     return std::nullopt;
+}
+
+std::vector<std::pair<SpecialFolder, std::filesystem::path>> ComputerFolders()
+{
+    std::vector<std::pair<SpecialFolder, std::filesystem::path>> folders;
+    for (const auto& [id, folder] : FoldersOfComputer)
+    {
+        folders.emplace_back(folder, KnownFolder(*id));
+    }
+    return folders;
 }
 
 } // namespace skerry

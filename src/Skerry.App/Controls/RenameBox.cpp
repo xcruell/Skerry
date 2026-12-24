@@ -3,6 +3,7 @@
 
 #include "Domain/FileError.h"
 #include "Domain/FileName.h"
+#include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 
 namespace skerry
@@ -16,13 +17,13 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
                    ErrorReporter& errors, std::function<void(std::wstring)> accept,
                    std::function<void()> closed)
 {
-    constexpr const wchar_t* ErrorContext = L"Umbenennen";
+    constexpr const wchar_t* ErrorContext = L"Rename";
 
     TextBox box;
     box.Style(ThemeResource<Style>(L"RenameBoxStyle"));
     box.Text(name);
     box.Select(0, static_cast<int32_t>(LengthWithoutExtension(name, isFolder)));
-    Automation::AutomationProperties::SetName(box, L"Neuer Name");
+    Automation::AutomationProperties::SetName(box, CurrentTexts().newName());
 
     TextBlock hint;
     hint.Style(ThemeResource<Style>(L"RenameHintStyle"));

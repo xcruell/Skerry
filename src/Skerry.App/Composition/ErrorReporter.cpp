@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Composition/ErrorReporter.h"
 
+#include "Language/Language.h"
+
 namespace skerry
 {
 
@@ -22,7 +24,7 @@ std::wstring DescribeCurrentException()
     }
     catch (...)
     {
-        return L"Unbekannter Fehler";
+        return CurrentTexts().unknownError();
     }
 }
 
@@ -35,12 +37,12 @@ void ErrorReporter::Report(std::wstring_view context, std::wstring_view descript
     try
     {
         m_logger.Write(LogLevel::Error, context, description);
-        message += std::format(L"\n\nProtokoll: {}", m_logger.FilePath().wstring());
+        message += L"\n\n" + CurrentTexts().logFile(m_logger.FilePath().wstring());
     }
     catch (const wil::ResultException& error)
     {
-        message += std::format(L"\n\nDas Protokoll konnte nicht geschrieben werden (0x{:08X}).",
-                               static_cast<uint32_t>(error.GetErrorCode()));
+        message += L"\n\n" + CurrentTexts().logFailed(
+                                 std::format(L"0x{:08X}", static_cast<uint32_t>(error.GetErrorCode())));
     }
 
     // While the message is open, the window keeps running and may fail again. Those errors are only logged,
@@ -59,7 +61,7 @@ void ErrorReporter::ReportCurrentException(std::wstring_view context) noexcept
 
 void ErrorReporter::ShowMessage(std::wstring_view context, std::wstring_view description)
 {
-    const std::wstring text = std::format(L"{}: Es ist ein Fehler aufgetreten.\n\n{}", context, description);
+    const std::wstring text = std::format(L"{}\n\n{}", CurrentTexts().errorOccurred(context), description);
     THROW_LAST_ERROR_IF(MessageBoxW(nullptr, text.c_str(), L"Skerry", MB_OK | MB_ICONERROR | MB_TASKMODAL) ==
                         0);
 }

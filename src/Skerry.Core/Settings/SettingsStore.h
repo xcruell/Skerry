@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "Domain/PinnedFolder.h"
 #include "Domain/Result.h"
 
 namespace skerry
@@ -27,8 +29,31 @@ enum class ViewMode
     Details,
 };
 
+// How the sidebar shows the quick access.
+enum class QuickAccessLayout
+{
+    SmallTiles,
+    Tiles,
+    LargeTiles,
+    List,
+    Icons,
+};
+
+// The color style that the user puts together. Every color is 0xRRGGBB.
+struct CustomColors
+{
+    uint32_t primary{};
+    uint32_t secondary{};
+    uint32_t text{};
+    uint32_t subtext{};
+
+    [[nodiscard]] bool operator==(const CustomColors&) const = default;
+};
+
 struct Settings
 {
+    // For example "de-DE". Empty: like Windows.
+    std::wstring language;
     // Empty: the standard style.
     std::wstring colorStyle;
     Appearance appearance{Appearance::System};
@@ -39,8 +64,14 @@ struct Settings
     std::optional<double> scrollSpeed;
     // Ids of entries that the user removed from the context menu.
     std::vector<std::wstring> hiddenMenuEntries;
-    // Paths of pinned folders in the order chosen in Skerry.
-    std::vector<std::wstring> pinnedFolderOrder;
+    // The quick access of Skerry. Empty until the folders pinned in Windows were taken over once.
+    std::optional<std::vector<PinnedFolder>> pinnedFolders;
+    QuickAccessLayout quickAccessLayout{QuickAccessLayout::Tiles};
+    // Ids of the sections of the sidebar of which only the heading is shown.
+    std::vector<std::wstring> collapsedSections;
+    // Empty: never changed.
+    std::optional<CustomColors> customDarkColors;
+    std::optional<CustomColors> customLightColors;
 };
 
 // Reads and writes the settings file. Entries of the file it does not know, for example from a newer version

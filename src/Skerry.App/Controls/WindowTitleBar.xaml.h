@@ -9,6 +9,8 @@ struct WindowTitleBar : WindowTitleBarT<WindowTitleBar>
 {
     WindowTitleBar() = default;
 
+    void InitializeComponent();
+
     hstring Title();
     void Title(hstring const& value);
 

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Composition/UpdateInstallation.h"
 
+#include "Language/Language.h"
 #include "Platform/KnownFolders.h"
 #include "Platform/ProgramStart.h"
 #include "Updates/UpdateInstaller.h"
@@ -11,24 +12,22 @@ namespace skerry
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Update installieren";
+constexpr const wchar_t* ErrorContext = L"Install update";
 
 std::wstring Describe(const InstallationFailure& failure)
 {
-    const std::wstring reason = failure.error.Message();
+    const Texts& texts = CurrentTexts();
+    const auto explain = [&](std::wstring_view state) {
+        return std::format(L"{}\n\n{}", failure.error.Message(), state);
+    };
     switch (failure.remaining)
     {
     case InstallationFailure::Remaining::OldVersion:
-        return std::format(L"{}\n\nDie bisherige Version ist unverändert.", reason);
+        return explain(texts.oldVersionKept());
     case InstallationFailure::Remaining::NewVersion:
-        return std::format(
-            L"{}\n\nDie neue Version ist installiert. Nur die alten Dateien ließen sich nicht in "
-            L"den Papierkorb legen. Du kannst diesen Ordner löschen:\n{}",
-            reason, failure.backup.wstring());
+        return explain(texts.oldFilesRemain(failure.backup.wstring()));
     case InstallationFailure::Remaining::Incomplete:
-        return std::format(L"{}\n\nDie bisherigen Programmdateien konnten nicht alle zurückgelegt werden. "
-                           L"Verschiebe sie aus diesem Ordner eine Ebene nach oben:\n{}",
-                           reason, failure.backup.wstring());
+        return explain(texts.oldFilesNotPutBack(failure.backup.wstring()));
     }
     FAIL_FAST();
 }
@@ -44,7 +43,8 @@ void InstallThisVersion(AppServices& services, StartOptions::Installation instal
             WaitForProcess(installation.processId);
 
             const std::filesystem::path folder = installation.program.parent_path();
-            const auto failure = UpdateInstaller{services.fileOperations}.Install(ProgramDirectory(), folder);
+            const auto failure =
+                UpdateInstaller{services.fileOperations}.Install(ProgramDirectory().parent_path(), folder);
             if (failure)
             {
                 services.errors.Report(ErrorContext, Describe(*failure));

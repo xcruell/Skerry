@@ -14,6 +14,11 @@ PinnedFolderViewModel::PinnedFolderViewModel(skerry::PinnedFolder folder, Media:
 {
 }
 
+const skerry::PinnedFolder& PinnedFolderViewModel::Folder() const noexcept
+{
+    return m_folder;
+}
+
 hstring PinnedFolderViewModel::Name() const
 {
     return hstring{m_folder.name};

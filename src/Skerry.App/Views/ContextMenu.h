@@ -25,8 +25,4 @@ void ShowContextMenu(ContextMenuKind kind, const MenuOptions& options, const Com
                      winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
                      std::optional<winrt::Windows::Foundation::Point> position);
 
-// The menu of the button for file actions. Contains what the user can do in the open folder.
-void ShowFileActions(const CommandRegistry& commands, IconProvider& icons, ErrorReporter& errors,
-                     winrt::Microsoft::UI::Xaml::Controls::Button const& button);
-
 } // namespace skerry

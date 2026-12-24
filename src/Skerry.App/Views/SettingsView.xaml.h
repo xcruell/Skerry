@@ -3,9 +3,11 @@
 #include "SettingsView.g.h"
 
 #include "Composition/ErrorReporter.h"
+#include "Composition/UserSettings.h"
 #include "Controls/WheelScrolling.h"
 #include "Themes/ThemeService.h"
 #include "ViewModels/MenuOptions.h"
+#include "ViewModels/SidebarViewModel.h"
 #include "ViewModels/UpdateViewModel.h"
 
 namespace winrt::Skerry::implementation
@@ -17,25 +19,29 @@ struct SettingsView : SettingsViewT<SettingsView>
     struct WindowActions
     {
         std::function<void()> closePage;
-        // Shows a folder in place of this page.
         std::function<void(std::wstring folder)> openFolder;
         std::function<void()> closeProgram;
     };
 
-    SettingsView(skerry::ThemeService& themes, skerry::WheelScrolling& scrolling, skerry::MenuOptions& menu,
-                 skerry::UpdateViewModel& updates, skerry::ErrorReporter& errors, WindowActions window);
+    SettingsView(skerry::UserSettings& settings, skerry::ThemeService& themes,
+                 com_ptr<skerry::SidebarViewModel> sidebar, skerry::WheelScrolling& scrolling,
+                 skerry::MenuOptions& menu, skerry::UpdateViewModel& updates, skerry::ErrorReporter& errors,
+                 WindowActions window);
     ~SettingsView();
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
     void InitializeComponent();
 
 private:
+    void ShowTexts();
+    void ShowLanguages();
     void ConnectScrollSpeed();
     void ShowScrollSpeed();
     void ConnectUpdates();
     void ShowUpdates();
 
+    skerry::UserSettings& m_settings;
     skerry::ThemeService& m_themes;
+    com_ptr<skerry::SidebarViewModel> m_sidebar;
     skerry::WheelScrolling& m_scrolling;
     skerry::MenuOptions& m_menu;
     skerry::UpdateViewModel& m_updates;

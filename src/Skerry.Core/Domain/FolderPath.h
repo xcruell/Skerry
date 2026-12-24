@@ -34,6 +34,12 @@ private:
     std::wstring m_text;
 };
 
+// The last part of the path of a file or folder.
+[[nodiscard]] std::wstring NameIn(const std::wstring& path);
+
+// Like Windows, ignores upper and lower case.
+[[nodiscard]] bool IsSamePath(std::wstring_view left, std::wstring_view right) noexcept;
+
 // The drive or share of an absolute, normalized path, such as C:\ or \\server\share.
 [[nodiscard]] std::wstring_view RootOf(std::wstring_view path);
 

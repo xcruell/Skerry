@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <mutex>
 #include <string_view>
 
 #include <Windows.h>
@@ -13,6 +14,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 #include <wil/safecast.h>
+#include <wrl/implements.h>
 
 #include "Domain/FolderPath.h"
 
@@ -31,15 +33,9 @@ struct DecodedImage
     PixelSize size;
 };
 
-bool HasImageExtension(const std::wstring& path)
+bool HasExtension(const std::wstring& path, const wchar_t* extension)
 {
-    // Without .ico: such a file contains several sizes, and the shell picks the best one.
-    constexpr std::array Extensions{L".png",  L".bmp", L".gif",  L".jpg",
-                                    L".jpeg", L".tif", L".tiff", L".webp"};
-    const wchar_t* extension = PathFindExtensionW(path.c_str());
-    return std::ranges::any_of(Extensions, [&](const wchar_t* known) {
-        return CompareStringOrdinal(extension, -1, known, -1, TRUE) == CSTR_EQUAL;
-    });
+    return CompareStringOrdinal(PathFindExtensionW(path.c_str()), -1, extension, -1, TRUE) == CSTR_EQUAL;
 }
 
 size_t ByteCount(PixelSize size)
@@ -155,31 +151,169 @@ Thumbnail FromBitmap(HBITMAP bitmap)
                                   thumbnail.pixels.data(), &format, DIB_RGB_COLORS) == 0);
 
     PremultiplyAlpha(thumbnail.pixels);
+    thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
     return thumbnail;
 }
 
-// The shell never enlarges. Images between pixel art and the requested size are enlarged smoothly here.
-void EnlargeSmoothly(IWICImagingFactory& factory, Thumbnail& thumbnail, int targetSize)
+HRESULT GetSharedIcon(IShellItemImageFactory& item, SIZE size, wil::unique_hbitmap& bitmap)
 {
-    if (std::max(thumbnail.size.width, thumbnail.size.height) >= targetSize)
+    // If several threads ask for the same new icon at once, the shell gives it to only one of them. The
+    // others get E_PENDING.
+    static std::mutex mutex;
+    const std::scoped_lock lock{mutex};
+    return item.GetImage(size, SIIGBF_ICONONLY, &bitmap);
+}
+
+// Tells the shell what it would otherwise look up on the disk, so that the file does not have to exist.
+class KnownFileData
+    : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+                                          IFileSystemBindData>
+{
+public:
+    IFACEMETHODIMP SetFindData(const WIN32_FIND_DATAW* data) noexcept override
     {
-        return;
+        m_data = *data;
+        return S_OK;
     }
-    const PixelSize size = FitInto(thumbnail.size, targetSize);
-    wil::com_ptr<IWICBitmap> bitmap;
-    THROW_IF_FAILED(factory.CreateBitmapFromMemory(
-        static_cast<UINT>(thumbnail.size.width), static_cast<UINT>(thumbnail.size.height),
-        GUID_WICPixelFormat32bppPBGRA, static_cast<UINT>(thumbnail.size.width * BytesPerPixel),
-        wil::safe_cast<UINT>(thumbnail.pixels.size()), thumbnail.pixels.data(), &bitmap));
+
+    IFACEMETHODIMP GetFindData(WIN32_FIND_DATAW* data) noexcept override
+    {
+        *data = m_data;
+        return S_OK;
+    }
+
+private:
+    WIN32_FIND_DATAW m_data{.dwFileAttributes = FILE_ATTRIBUTE_NORMAL};
+};
+
+// The preview of a file, or its icon if there is none.
+HRESULT GetShellImage(IShellItemImageFactory& item, const ThumbnailRequest& request,
+                      wil::unique_hbitmap& bitmap)
+{
+    const SIZE size{request.pixelSize, request.pixelSize};
+    if (request.mayReadContent && SUCCEEDED(item.GetImage(size, SIIGBF_THUMBNAILONLY, &bitmap)))
+    {
+        return S_OK;
+    }
+    // Every program has an icon of its own. A virus scanner can hold up a new one for seconds, and the others
+    // must not wait for that.
+    return HasExtension(request.path, L".exe") ? item.GetImage(size, SIIGBF_ICONONLY, &bitmap)
+                                               : GetSharedIcon(item, size, bitmap);
+}
+
+// How a photo has to be turned, because the camera was held upright.
+WICBitmapTransformOptions Orientation(IWICBitmapFrameDecode& frame)
+{
+    wil::com_ptr<IWICMetadataQueryReader> metadata;
+    wil::unique_prop_variant value;
+    // Most formats have no metadata at all.
+    if (FAILED(frame.GetMetadataQueryReader(&metadata)) ||
+        FAILED(metadata->GetMetadataByName(L"System.Photo.Orientation", &value)) || value.vt != VT_UI2)
+    {
+        return WICBitmapTransformRotate0;
+    }
+    // The meaning of the numbers is defined by Exif. Windows flips before rotating.
+    switch (value.uiVal)
+    {
+    case 2:
+        return WICBitmapTransformFlipHorizontal;
+    case 3:
+        return WICBitmapTransformRotate180;
+    case 4:
+        return WICBitmapTransformFlipVertical;
+    case 5:
+        return static_cast<WICBitmapTransformOptions>(WICBitmapTransformRotate270 |
+                                                      WICBitmapTransformFlipHorizontal);
+    case 6:
+        return WICBitmapTransformRotate90;
+    case 7:
+        return static_cast<WICBitmapTransformOptions>(WICBitmapTransformRotate90 |
+                                                      WICBitmapTransformFlipHorizontal);
+    case 8:
+        return WICBitmapTransformRotate270;
+    default:
+        return WICBitmapTransformRotate0;
+    }
+}
+
+HRESULT ScaleSmoothly(IWICImagingFactory& factory, const DecodedImage& image, int targetSize,
+                      Thumbnail& thumbnail)
+{
+    wil::com_ptr<IWICBitmapSource> source = image.source;
+    WICPixelFormatGUID format{};
+    RETURN_IF_FAILED(source->GetPixelFormat(&format));
+    // Photos are scaled directly, which is a lot faster. With transparency, the invisible colors would blend
+    // into the edges.
+    if (format != GUID_WICPixelFormat24bppBGR)
+    {
+        wil::com_ptr<IWICFormatConverter> converter;
+        RETURN_IF_FAILED(factory.CreateFormatConverter(&converter));
+        RETURN_IF_FAILED(converter->Initialize(source.get(), GUID_WICPixelFormat32bppPBGRA,
+                                               WICBitmapDitherTypeNone, nullptr, 0.0,
+                                               WICBitmapPaletteTypeCustom));
+        source = converter;
+    }
+    PixelSize size = FitInto(image.size, targetSize);
     wil::com_ptr<IWICBitmapScaler> scaler;
-    THROW_IF_FAILED(factory.CreateBitmapScaler(&scaler));
-    THROW_IF_FAILED(scaler->Initialize(bitmap.get(), static_cast<UINT>(size.width),
-                                       static_cast<UINT>(size.height),
-                                       WICBitmapInterpolationModeHighQualityCubic));
-    std::vector<uint8_t> pixels;
-    THROW_IF_FAILED(CopyPixels(factory, *scaler, size, pixels));
+    RETURN_IF_FAILED(factory.CreateBitmapScaler(&scaler));
+    RETURN_IF_FAILED(scaler->Initialize(source.get(), static_cast<UINT>(size.width),
+                                        static_cast<UINT>(size.height),
+                                        WICBitmapInterpolationModeHighQualityCubic));
+    source = scaler;
+
+    const WICBitmapTransformOptions orientation = Orientation(*image.source.query<IWICBitmapFrameDecode>());
+    if (orientation != WICBitmapTransformRotate0)
+    {
+        // Turning reads the pixels in another order. Without a copy, each one would be decoded many times.
+        wil::com_ptr<IWICBitmap> copy;
+        RETURN_IF_FAILED(factory.CreateBitmapFromSource(source.get(), WICBitmapCacheOnLoad, &copy));
+        wil::com_ptr<IWICBitmapFlipRotator> rotator;
+        RETURN_IF_FAILED(factory.CreateBitmapFlipRotator(&rotator));
+        RETURN_IF_FAILED(rotator->Initialize(copy.get(), orientation));
+        UINT width = 0;
+        UINT height = 0;
+        RETURN_IF_FAILED(rotator->GetSize(&width, &height));
+        size = {static_cast<int>(width), static_cast<int>(height)};
+        source = rotator;
+    }
+    RETURN_IF_FAILED(CopyPixels(factory, *source, size, thumbnail.pixels));
     thumbnail.size = size;
-    thumbnail.pixels = std::move(pixels);
+    thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
+    return S_OK;
+}
+
+// Empty if Windows cannot decode the pixels. Does not use the shell, because there an image waits until the
+// slow previews of other programs are finished.
+std::optional<Thumbnail> LoadImageFile(const ThumbnailRequest& request)
+{
+    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    const std::optional<DecodedImage> image = TryDecode(*factory, request.path);
+    if (!image)
+    {
+        return std::nullopt;
+    }
+    Thumbnail thumbnail;
+    if (std::max(image->size.width, image->size.height) <= LargestPixelArt)
+    {
+        std::vector<uint8_t> pixels;
+        if (FAILED(CopyPixels(*factory, *image->source, image->size, pixels)))
+        {
+            return std::nullopt;
+        }
+        thumbnail.size = PixelArtSize(image->size, request.pixelSize);
+        thumbnail.pixels = ScaleWithHardEdges(pixels, image->size, thumbnail.size);
+        thumbnail.isTransparent = HasTransparency(pixels);
+    }
+    else if (const auto stored = FindStoredThumbnail(request))
+    {
+        thumbnail = *stored;
+    }
+    else if (FAILED(ScaleSmoothly(*factory, *image, request.pixelSize, thumbnail)))
+    {
+        return std::nullopt;
+    }
+    thumbnail.originalSize = image->size;
+    return thumbnail;
 }
 
 } // namespace
@@ -196,29 +330,69 @@ PixelSize PixelArtSize(PixelSize original, int targetSize)
     return FitInto(original, targetSize);
 }
 
+bool IsImageFile(const std::wstring& path)
+{
+    // Without .ico: such a file contains several sizes, and the shell picks the best one.
+    constexpr std::array Extensions{L".png",  L".bmp", L".gif",  L".jpg",
+                                    L".jpeg", L".tif", L".tiff", L".webp"};
+    return std::ranges::any_of(Extensions,
+                               [&](const wchar_t* extension) { return HasExtension(path, extension); });
+}
+
+Result<std::shared_ptr<const Thumbnail>> LoadTypeIcon(const std::wstring& extension, int pixelSize)
+{
+    wil::com_ptr<IBindCtx> context;
+    THROW_IF_FAILED(CreateBindCtx(0, &context));
+    std::wstring parameter{STR_FILE_SYS_BIND_DATA};
+    THROW_IF_FAILED(
+        context->RegisterObjectParam(parameter.data(), Microsoft::WRL::Make<KnownFileData>().Get()));
+
+    const std::wstring path = L"C:\\file" + extension;
+    wil::com_ptr<IShellItemImageFactory> item;
+    wil::unique_hbitmap bitmap;
+    if (const HRESULT result = SHCreateItemFromParsingName(path.c_str(), context.get(), IID_PPV_ARGS(&item));
+        FAILED(result))
+    {
+        return FileError::FromHresult(result, extension);
+    }
+    if (const HRESULT result = GetSharedIcon(*item, {pixelSize, pixelSize}, bitmap); FAILED(result))
+    {
+        return FileError::FromHresult(result, extension);
+    }
+    return std::make_shared<const Thumbnail>(FromBitmap(bitmap.get()));
+}
+
+std::shared_ptr<const Thumbnail> FindStoredThumbnail(const ThumbnailRequest& request)
+{
+    wil::com_ptr<IShellItemImageFactory> item;
+    wil::unique_hbitmap bitmap;
+    // Any failure means that there is none. Loading the thumbnail afterwards reports real errors.
+    if (FAILED(SHCreateItemFromParsingName(request.path.c_str(), nullptr, IID_PPV_ARGS(&item))) ||
+        FAILED(item->GetImage({request.pixelSize, request.pixelSize},
+                              SIIGBF_THUMBNAILONLY | SIIGBF_INCACHEONLY, &bitmap)))
+    {
+        return nullptr;
+    }
+    Thumbnail thumbnail = FromBitmap(bitmap.get());
+    // Windows may have kept only a smaller one.
+    if (std::max(thumbnail.size.width, thumbnail.size.height) < request.pixelSize)
+    {
+        return nullptr;
+    }
+    return std::make_shared<const Thumbnail>(std::move(thumbnail));
+}
+
 Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& request)
 {
-    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
-
-    std::optional<PixelSize> originalSize;
-    if (request.mayReadContent && HasImageExtension(request.path))
+    if (request.mayReadContent && IsImageFile(request.path))
     {
-        if (const auto image = TryDecode(*factory, request.path))
+        if (auto image = LoadImageFile(request))
         {
-            originalSize = image->size;
-            std::vector<uint8_t> pixels;
-            // If the pixels turn out to be damaged, the shell below still delivers the icon.
-            if (std::max(image->size.width, image->size.height) <= LargestPixelArt &&
-                SUCCEEDED(CopyPixels(*factory, *image->source, image->size, pixels)))
-            {
-                const PixelSize size = PixelArtSize(image->size, request.pixelSize);
-                return std::make_shared<const Thumbnail>(
-                    Thumbnail{size, ScaleWithHardEdges(pixels, image->size, size), originalSize,
-                              HasTransparency(pixels)});
-            }
+            return std::make_shared<const Thumbnail>(std::move(*image));
         }
     }
 
+    // Damaged images get their icon here.
     wil::com_ptr<IShellItemImageFactory> item;
     if (const HRESULT result =
             SHCreateItemFromParsingName(request.path.c_str(), nullptr, IID_PPV_ARGS(&item));
@@ -227,20 +401,11 @@ Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& r
         return FileError::FromHresult(result, request.path);
     }
     wil::unique_hbitmap bitmap;
-    const SIIGBF flags = request.mayReadContent ? SIIGBF_RESIZETOFIT : SIIGBF_ICONONLY;
-    if (const HRESULT result = item->GetImage({request.pixelSize, request.pixelSize}, flags, &bitmap);
-        FAILED(result))
+    if (const HRESULT result = GetShellImage(*item, request, bitmap); FAILED(result))
     {
         return FileError::FromHresult(result, request.path);
     }
-    Thumbnail thumbnail = FromBitmap(bitmap.get());
-    thumbnail.originalSize = originalSize;
-    if (originalSize)
-    {
-        EnlargeSmoothly(*factory, thumbnail, request.pixelSize);
-    }
-    thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
-    return std::make_shared<const Thumbnail>(std::move(thumbnail));
+    return std::make_shared<const Thumbnail>(FromBitmap(bitmap.get()));
 }
 
 } // namespace skerry

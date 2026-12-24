@@ -16,7 +16,6 @@ struct TabStripView : TabStripViewT<TabStripView>
                  skerry::ErrorReporter& errors);
     ~TabStripView();
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
     void InitializeComponent();
 
 private:

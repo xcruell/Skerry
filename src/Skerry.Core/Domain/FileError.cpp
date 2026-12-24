@@ -8,6 +8,8 @@
 #include <sherrors.h>
 #include <wil/result.h>
 
+#include "Language/Language.h"
+
 namespace skerry
 {
 
@@ -109,39 +111,39 @@ FileError FileError::FromHresult(long result, std::wstring path)
 
 std::wstring FileError::Message() const
 {
+    const Texts& texts = CurrentTexts();
     switch (kind)
     {
     case FileErrorKind::AccessDenied:
-        return L"Du hast keine Berechtigung für diesen Ort.";
+        return texts.accessDenied();
     case FileErrorKind::NotFound:
-        return L"Dieser Ort existiert nicht oder nicht mehr.";
+        return texts.notFound();
     case FileErrorKind::InUse:
-        return L"Ein anderes Programm verwendet die Datei gerade.";
+        return texts.inUse();
     case FileErrorKind::Unavailable:
-        return L"Das Laufwerk oder die Netzwerkfreigabe ist nicht erreichbar.";
+        return texts.driveUnavailable();
     case FileErrorKind::NotAFolder:
-        return L"Das ist kein Ordner.";
+        return texts.notAFolder();
     case FileErrorKind::InvalidPath:
-        return L"Das ist kein gültiger Pfad. Erwartet wird zum Beispiel C:\\Ordner.";
+        return texts.invalidPath();
     case FileErrorKind::InvalidName:
-        return L"Dieser Name ist nicht erlaubt. Verboten sind zum Beispiel \\ / : * ? \" < > | und ein Punkt "
-               L"am Ende.";
+        return texts.invalidName();
     case FileErrorKind::AlreadyExists:
-        return L"Dieser Name ist hier schon vergeben.";
+        return texts.alreadyExists();
     case FileErrorKind::IntoItself:
-        return L"Ein Ordner passt nicht in sich selbst.";
+        return texts.intoItself();
     case FileErrorKind::DiskFull:
-        return L"Auf dem Laufwerk ist nicht genug Platz.";
+        return texts.diskFull();
     case FileErrorKind::Damaged:
-        return L"Die Datei ist beschädigt oder unvollständig.";
+        return texts.damaged();
     case FileErrorKind::Cancelled:
-        return L"Der Vorgang wurde abgebrochen.";
+        return texts.cancelled();
     case FileErrorKind::NoConnection:
-        return L"GitHub ist nicht erreichbar. Besteht eine Internetverbindung?";
+        return texts.noConnection();
     case FileErrorKind::UnexpectedReply:
-        return L"GitHub hat anders geantwortet als erwartet. Versuche es später noch einmal.";
+        return texts.unexpectedReply();
     case FileErrorKind::Other:
-        return std::format(L"Windows meldet den Fehler 0x{:X}.", code);
+        return texts.windowsError(std::format(L"0x{:X}", code));
     }
     FAIL_FAST();
 }

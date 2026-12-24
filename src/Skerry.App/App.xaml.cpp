@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "App.xaml.h"
 
+#include "Composition/ProgramLanguage.h"
 #include "Composition/UpdateInstallation.h"
 #include "Views/MainWindow.xaml.h"
 
@@ -14,7 +15,7 @@ App::App()
     UnhandledException([this](auto&&, Microsoft::UI::Xaml::UnhandledExceptionEventArgs const& args) {
         if (m_services)
         {
-            m_services->errors.Report(L"Unerwarteter Fehler", args.Message());
+            m_services->errors.Report(L"Unexpected error", args.Message());
         }
     });
 }
@@ -23,6 +24,8 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
 {
     try
     {
+        // Until the settings are read. If that fails, the message is at least in the language of Windows.
+        skerry::ApplyLanguage({});
         m_services = std::make_unique<skerry::AppServices>();
         const auto options = skerry::StartOptions::Parse(GetCommandLineW());
         if (options.installation)
@@ -49,11 +52,11 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
         // Without services there is no log yet, but the user still has to learn why nothing appears.
         if (m_services)
         {
-            m_services->errors.ReportCurrentException(L"Programmstart");
+            m_services->errors.ReportCurrentException(L"Startup");
         }
         else
         {
-            skerry::ErrorReporter::ShowMessage(L"Programmstart", skerry::DescribeCurrentException());
+            skerry::ErrorReporter::ShowMessage(L"Startup", skerry::DescribeCurrentException());
         }
         Exit();
     }

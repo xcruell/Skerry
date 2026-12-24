@@ -58,6 +58,44 @@ void WritePng(const std::filesystem::path& path, PixelSize size, Color first, Co
     THROW_IF_FAILED(encoder->Commit());
 }
 
+// A photo of 160 x 80 pixels with a gray value of its own in each quarter: 0 and 80 above, 160 and 240 below.
+void WritePhoto(const std::filesystem::path& path, uint16_t orientation)
+{
+    constexpr PixelSize Size{160, 80};
+    std::vector<uint8_t> pixels;
+    for (int y = 0; y < Size.height; ++y)
+    {
+        for (int x = 0; x < Size.width; ++x)
+        {
+            const int quarter = (y < Size.height / 2 ? 0 : 2) + (x < Size.width / 2 ? 0 : 1);
+            pixels.insert(pixels.end(), 3, static_cast<uint8_t>(quarter * 80));
+        }
+    }
+    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    wil::com_ptr<IWICStream> stream;
+    THROW_IF_FAILED(factory->CreateStream(&stream));
+    THROW_IF_FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE));
+    wil::com_ptr<IWICBitmapEncoder> encoder;
+    THROW_IF_FAILED(factory->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, &encoder));
+    THROW_IF_FAILED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
+    wil::com_ptr<IWICBitmapFrameEncode> frame;
+    THROW_IF_FAILED(encoder->CreateNewFrame(&frame, nullptr));
+    THROW_IF_FAILED(frame->Initialize(nullptr));
+    THROW_IF_FAILED(frame->SetSize(Size.width, Size.height));
+    WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
+    THROW_IF_FAILED(frame->SetPixelFormat(&format));
+    wil::com_ptr<IWICMetadataQueryWriter> metadata;
+    THROW_IF_FAILED(frame->GetMetadataQueryWriter(&metadata));
+    PROPVARIANT value{};
+    value.vt = VT_UI2;
+    value.uiVal = orientation;
+    THROW_IF_FAILED(metadata->SetMetadataByName(L"/app1/ifd/{ushort=274}", &value));
+    THROW_IF_FAILED(
+        frame->WritePixels(Size.height, Size.width * 3, static_cast<UINT>(pixels.size()), pixels.data()));
+    THROW_IF_FAILED(frame->Commit());
+    THROW_IF_FAILED(encoder->Commit());
+}
+
 Color PixelAt(const Thumbnail& thumbnail, int x, int y)
 {
     const auto* pixel = thumbnail.pixels.data() + (static_cast<size_t>(y) * thumbnail.size.width + x) * 4;
@@ -150,6 +188,31 @@ public:
         Assert::IsTrue(Load(medium, 160)->size == PixelSize{160, 80});
     }
 
+    TEST_METHOD(TurnsPhotosTheWayTheyWereTaken)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        // The quarters that belong to the upper left and the upper right, for the orientations 1 to 8 of
+        // Exif.
+        constexpr std::array<std::pair<int, int>, 8> Expected{
+            {{0, 1}, {1, 0}, {3, 2}, {2, 3}, {0, 2}, {2, 0}, {3, 1}, {1, 3}}};
+        for (uint16_t orientation = 1; orientation <= 8; ++orientation)
+        {
+            const auto name = std::to_wstring(orientation);
+            const auto path = folder.Path() / (name + L".jpg");
+            WritePhoto(path, orientation);
+            const auto photo = Load(path, 80);
+            Assert::IsTrue(photo->size == (orientation <= 4 ? PixelSize{80, 40} : PixelSize{40, 80}),
+                           name.c_str());
+            const auto [left, right] = Expected[orientation - 1];
+            const int y = photo->size.height / 4;
+            // JPEG changes colors slightly.
+            Assert::AreEqual(left * 80.0, PixelAt(*photo, photo->size.width / 4, y)[0], 8.0, name.c_str());
+            Assert::AreEqual(right * 80.0, PixelAt(*photo, photo->size.width * 3 / 4, y)[0], 8.0,
+                             name.c_str());
+        }
+    }
+
     TEST_METHOD(ShowsIconsForOtherFilesFoldersAndDamagedImages)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
@@ -197,12 +260,46 @@ public:
         const auto load = [&](uint64_t modified) {
             auto promise = std::make_shared<std::promise<std::shared_ptr<const Thumbnail>>>();
             service.Request({(folder.Path() / L"a.txt").wstring(), modified, true, 48}, {},
-                            [promise](auto result) { promise->set_value(std::move(result).Value()); });
+                            [promise](auto result) {
+                                if (!result.Value()->isPlaceholder)
+                                {
+                                    promise->set_value(std::move(result).Value());
+                                }
+                            });
             return promise->get_future().get();
         };
         const auto first = load(1);
         Assert::IsTrue(first == load(1));
         Assert::IsFalse(first == load(2), L"A changed file needs a new thumbnail");
+    }
+
+    TEST_METHOD(ShowsTheIconOfTheTypeUntilTheFinalOneIsLoaded)
+    {
+        const TestFolder folder;
+        std::ofstream{folder.Path() / L"a.txt"} << "";
+        ThumbnailService service{FailOnUnexpectedError()};
+        std::vector<bool> placeholders;
+        std::promise<void> done;
+        service.Request({(folder.Path() / L"a.txt").wstring(), 0, true, 48}, {}, [&](auto result) {
+            placeholders.push_back(result.Value()->isPlaceholder);
+            if (!result.Value()->isPlaceholder)
+            {
+                done.set_value();
+            }
+        });
+        done.get_future().wait();
+        Assert::IsTrue(placeholders == std::vector{true, false});
+    }
+
+    TEST_METHOD(CloudFilesOnlyGetTheIconOfTheirType)
+    {
+        const TestFolder folder;
+        std::ofstream{folder.Path() / L"a.exe"} << "";
+        ThumbnailService service{FailOnUnexpectedError()};
+        std::promise<bool> isPlaceholder;
+        service.Request({(folder.Path() / L"a.exe").wstring(), 0, false, 48}, {},
+                        [&](auto result) { isPlaceholder.set_value(result.Value()->isPlaceholder); });
+        Assert::IsFalse(isPlaceholder.get_future().get());
     }
 
     TEST_METHOD(NeverCompletesStoppedRequests)
@@ -219,7 +316,7 @@ public:
                                 [&](auto&&) { ++completed; });
             }
             std::promise<void> last;
-            service.Request({folder.Path().wstring(), 0, true, 48}, {}, [&](auto&&) { last.set_value(); });
+            service.Request({folder.Path().wstring(), 0, false, 48}, {}, [&](auto&&) { last.set_value(); });
             last.get_future().wait();
         }
         Assert::AreEqual(0, completed.load());
@@ -278,16 +375,6 @@ public:
         }
         Logger::WriteMessage(std::to_wstring(result.Value().size()).c_str());
     }
-
-    TEST_METHOD(ArrangeFollowsTheChosenOrder)
-    {
-        const std::vector<PinnedFolder> folders{
-            {L"new", L"C:\\new"}, {L"b", L"C:\\b"}, {L"a", L"C:\\a"}, {L"newer", L"C:\\newer"}};
-        const auto arranged = Arrange(folders, {L"c:\\A", L"C:\\removed", L"C:\\b"});
-        const std::vector<PinnedFolder> expected{folders[2], folders[1], folders[0], folders[3]};
-        Assert::IsTrue(arranged == expected);
-        Assert::IsTrue(Arrange(folders, {}) == folders);
-    }
 };
 
 TEST_CLASS(SpecialFolderTests)
@@ -300,6 +387,17 @@ public:
         CharUpperW(home.data());
         Assert::IsTrue(IdentifySpecialFolder(home) == SpecialFolder::Home);
         Assert::IsFalse(IdentifySpecialFolder(L"C:\\Windows").has_value());
+    }
+
+    TEST_METHOD(ListsTheFoldersOfTheComputer)
+    {
+        const auto folders = ComputerFolders();
+        Assert::AreEqual(size_t{6}, folders.size());
+        for (const auto& [folder, path] : folders)
+        {
+            Assert::IsTrue(path.is_absolute(), path.c_str());
+            Assert::IsTrue(IdentifySpecialFolder(path.wstring()) == folder, path.c_str());
+        }
     }
 };
 

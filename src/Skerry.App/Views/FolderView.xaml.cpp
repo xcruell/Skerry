@@ -5,10 +5,9 @@
 #endif
 
 #include "Controls/DeletionQuestion.h"
+#include "Language/Language.h"
 #include "Views/AddressBarView.xaml.h"
-#include "Views/ContextMenu.h"
 #include "Views/FolderItemsView.xaml.h"
-#include "Views/ViewOptionsView.xaml.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -33,27 +32,18 @@ FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options
 FolderView::~FolderView()
 {
     m_folder->Changed(m_folderChanged);
+    m_files->Changed(m_filesChanged);
 }
 
 void FolderView::InitializeComponent()
 {
     FolderViewT::InitializeComponent();
-
     m_address = make_self<AddressBarView>(m_tab, m_icons, m_errors, [weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
             self->FocusItems();
         }
     });
-    AddressHost().Child(*m_address);
-    FileActionsIcon().Source(m_icons.Get(skerry::Icon::FileActions));
-    FileActionsButton().Click(Guarded([](FolderView& self, auto&&, auto&&) {
-        skerry::ShowFileActions(self.m_commands, self.m_icons, self.m_errors, self.FileActionsButton());
-    }));
-    ViewIcon().Source(m_icons.Get(skerry::Icon::View));
-    m_viewOptions = make_self<ViewOptionsView>(m_options, m_commands, m_errors);
-    ViewFlyout().Content(*m_viewOptions);
-    ViewFlyout().Opening(Guarded([](FolderView& self, auto&&, auto&&) { self.m_viewOptions->Update(); }));
     AddShortcuts();
     ConnectMouseButtons();
     m_items = make_self<FolderItemsView>(m_tab, m_options, m_menuOptions, m_scrolling, m_icons, m_errors);
@@ -66,19 +56,25 @@ void FolderView::InitializeComponent()
     m_loadingHint.Tick(Guarded([](FolderView& self, auto&&, auto&&) {
         if (self.m_folder->State() == FolderState::Loading)
         {
-            self.PlaceholderText().Text(L"Wird geladen …");
+            self.PlaceholderText().Text(skerry::CurrentTexts().loading());
         }
     }));
 
     m_folderChanged = m_folder->Changed([weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
-            self->m_errors.Guard(L"Ordneransicht", [&] {
+            self->m_errors.Guard(L"Folder view", [&] {
                 if (self->Visibility() == Visibility::Visible)
                 {
                     self->Update();
                 }
             });
+        }
+    });
+    m_filesChanged = m_files->Changed([weakSelf = get_weak()] {
+        if (const auto self = weakSelf.get())
+        {
+            self->m_errors.Guard(L"Footer", [&] { self->UpdateFooter(); });
         }
     });
     m_files->PermanentDeletionRequested(
@@ -171,6 +167,11 @@ void FolderView::IsActive(bool isActive)
     }
 }
 
+UIElement FolderView::Toolbar() const
+{
+    return *m_address;
+}
+
 void FolderView::FocusItems()
 {
     m_items->TakeFocus();
@@ -200,11 +201,21 @@ void FolderView::ConnectMouseButtons()
 
 void FolderView::Update()
 {
-    StatusText().Text(m_folder->State() == FolderState::Ready ? hstring{m_folder->Status()} : hstring{});
+    UpdateFooter();
     NoticeText().Text(m_folder->Notice());
     NoticeBar().Visibility(m_folder->Notice().empty() ? Visibility::Collapsed : Visibility::Visible);
     m_items->Update();
     UpdatePlaceholder();
+}
+
+void FolderView::UpdateFooter()
+{
+    std::wstring text = m_folder->State() == FolderState::Ready ? m_folder->Status() : std::wstring{};
+    if (const std::wstring selection = m_files->DescribeSelection(); !selection.empty())
+    {
+        text += L" · " + selection;
+    }
+    StatusText().Text(text);
 }
 
 void FolderView::UpdatePlaceholder()
@@ -218,8 +229,8 @@ void FolderView::UpdatePlaceholder()
         break;
     case FolderState::Ready:
         PlaceholderText().Text(m_folder->Items().Size() > 0 ? L""
-                               : m_folder->Search().empty() ? L"Dieser Ordner ist leer."
-                                                            : L"Nichts gefunden.");
+                               : m_folder->Search().empty() ? skerry::CurrentTexts().emptyFolder()
+                                                            : skerry::CurrentTexts().nothingFound());
         break;
     case FolderState::Failed:
         PlaceholderText().Text(m_folder->Status());

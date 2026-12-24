@@ -1,6 +1,5 @@
 namespace Skerry
 {
-    // Has no constructor here, because the App creates it with the services it needs.
     [default_interface]
     runtimeclass MainWindow : Microsoft.UI.Xaml.Window
     {

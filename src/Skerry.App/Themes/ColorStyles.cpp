@@ -1,6 +1,9 @@
 // Only data, no WinUI: the tests check every style.
 #include "ColorStyles.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace skerry
 {
 
@@ -232,11 +235,94 @@ constexpr ColorStyle Styles[]{
     },
 };
 
+constexpr ColorValue White = Argb(0xFFFFFFFF);
+constexpr ColorValue Black = Argb(0xFF000000);
+
+constexpr ColorValue Opaque(uint32_t rgb)
+{
+    return Argb(0xFF000000 | rgb);
+}
+
+constexpr uint32_t ToRgb(ColorValue color)
+{
+    return static_cast<uint32_t>(color.red << 16 | color.green << 8 | color.blue);
+}
+
+constexpr ColorValue WithAlpha(ColorValue color, uint8_t alpha)
+{
+    color.alpha = alpha;
+    return color;
+}
+
+ColorValue Blend(ColorValue top, ColorValue bottom)
+{
+    const auto mix = [&](uint8_t above, uint8_t below) {
+        return static_cast<uint8_t>(std::lround((above * top.alpha + below * (255 - top.alpha)) / 255.0));
+    };
+    return {255, mix(top.red, bottom.red), mix(top.green, bottom.green), mix(top.blue, bottom.blue)};
+}
+
+double Luminance(ColorValue color)
+{
+    const auto linear = [](uint8_t channel) {
+        const double value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue);
+}
+
 } // namespace
 
 std::span<const ColorStyle> ColorStyles() noexcept
 {
     return Styles;
+}
+
+ColorPalette CreatePalette(const CustomColors& colors) noexcept
+{
+    // About the same steps between the surfaces as in the styles above.
+    const ColorValue window = Opaque(colors.secondary);
+    const ColorValue accent = Opaque(colors.primary);
+    const bool isDark = Contrast(window, White) > Contrast(window, Black);
+    const auto shade = [&](uint8_t dark, uint8_t light) {
+        return isDark ? Blend(WithAlpha(White, dark), window) : Blend(WithAlpha(Black, light), window);
+    };
+    const ColorValue surface = Blend(WithAlpha(White, isDark ? 0x0A : 0xA0), window);
+    return {
+        .windowBackground = window,
+        .surface = surface,
+        .surfaceHover = shade(0x1C, 0x14),
+        .textPrimary = Opaque(colors.text),
+        .textSecondary = Opaque(colors.subtext),
+        .selection = Blend(WithAlpha(accent, isDark ? 0x44 : 0x33), surface),
+        .track = shade(0x26, 0x14),
+        .previewPlate = shade(0x38, 0x26),
+        .accent = accent,
+        .danger = Styles[0].dark.danger,
+        .onDanger = Styles[0].dark.onDanger,
+        .windowGlow = WithAlpha(accent, 0x38),
+        .cornerGlow = WithAlpha(accent, 0x24),
+    };
+}
+
+CustomColors StandardCustomColors(bool isDark) noexcept
+{
+    const ColorPalette& palette = isDark ? Styles[0].dark : Styles[0].light;
+    return {ToRgb(palette.accent), ToRgb(palette.windowBackground), ToRgb(palette.textPrimary),
+            ToRgb(palette.textSecondary)};
+}
+
+std::array<ColorValue, 6> TextBackgrounds(const ColorPalette& palette) noexcept
+{
+    return {palette.windowBackground, Blend(palette.windowGlow, palette.windowBackground),
+            palette.surface,          Blend(palette.cornerGlow, palette.surface),
+            palette.surfaceHover,     palette.selection};
+}
+
+double Contrast(ColorValue first, ColorValue second) noexcept
+{
+    const auto [darker, lighter] = std::minmax({Luminance(first), Luminance(second)});
+    return (lighter + 0.05) / (darker + 0.05);
 }
 
 } // namespace skerry

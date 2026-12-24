@@ -22,7 +22,7 @@ enum class FolderState
 };
 
 // The folder that is shown: navigation, content, sorting and thumbnails. Use it only on the UI thread.
-// Derives from implements to get weak references, which background work needs to find its way back.
+// Derives from implements to get weak references.
 class FolderViewModel : public winrt::implements<FolderViewModel, winrt::Windows::Foundation::IInspectable>
 {
 public:
@@ -38,7 +38,7 @@ public:
     [[nodiscard]] FolderState State() const noexcept;
     // Reports small changes itself. Replaced as a whole for another folder and after big changes.
     [[nodiscard]] ItemList Items() const;
-    // "12 Elemente", or why the folder cannot be shown.
+    // "12 items", or why the folder cannot be shown.
     [[nodiscard]] const std::wstring& Status() const noexcept;
     // Why the last action failed, while the folder itself is fine. Empty if there is nothing to say.
     [[nodiscard]] const std::wstring& Notice() const noexcept;
@@ -76,7 +76,6 @@ public:
     // apply changes the list. The view may delay it until it is ready, for example to move the focus away.
     using UpdateGate = std::function<void(std::function<void()> apply)>;
     void UpdatesPassThrough(UpdateGate gate);
-    // An empty text removes the notice.
     void ShowNotice(std::wstring notice);
 
     // Both can be called on any thread, and do nothing after the window was closed. intro says what failed.
@@ -96,7 +95,6 @@ public:
     void ShowThumbnail(winrt::Skerry::FileItemViewModel const& item);
     void HideThumbnail(winrt::Skerry::FileItemViewModel const& item);
 
-    // Raised after any of the properties above changed.
     winrt::event_token Changed(ChangedHandler const& handler);
     void Changed(winrt::event_token const& token) noexcept;
 

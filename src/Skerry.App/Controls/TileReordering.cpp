@@ -16,7 +16,7 @@ using winrt::Windows::System::VirtualKey;
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Ordner sortieren";
+constexpr const wchar_t* ErrorContext = L"Reorder folders";
 constexpr int32_t None = -1;
 
 // The state of one repeater, shared by its event handlers.
@@ -166,9 +166,10 @@ void EnableTileReordering(ItemsRepeater const& tiles, ErrorReporter& errors,
     tiles.PreviewKeyDown([&errors, drag](IInspectable const& sender, Input::KeyRoutedEventArgs const& args) {
         errors.Guard(ErrorContext, [&] {
             const auto isDown = [](int key) { return GetKeyState(key) < 0; };
-            const bool isBackward = args.Key() == VirtualKey::Left;
-            if ((!isBackward && args.Key() != VirtualKey::Right) || !isDown(VK_CONTROL) ||
-                !isDown(VK_SHIFT) || drag->IsDragging())
+            const VirtualKey key = args.Key();
+            const bool isBackward = key == VirtualKey::Left || key == VirtualKey::Up;
+            const bool isForward = key == VirtualKey::Right || key == VirtualKey::Down;
+            if ((!isBackward && !isForward) || !isDown(VK_CONTROL) || !isDown(VK_SHIFT) || drag->IsDragging())
             {
                 return;
             }

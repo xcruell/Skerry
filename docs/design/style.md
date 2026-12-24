@@ -14,4 +14,6 @@
 
 **Farbschein:** Zwei weiche Lichter, oben links in der Akzentfarbe (`WindowGlow`), unten rechts in einer zweiten Farbe des Stils (`CornerGlow`). Text darauf muss 4,5:1 Kontrast behalten, das prüfen die Tests.
 
-**Farbstile und Themes:** Die sechs Farbstile teilen sich denselben Look. Später sollen weitere Themes mit anderem Look dazukommen, die eigene Farbstile haben können. Erste Idee: Glas-Flächen. Unter Windows 10 und 11 getrennt prüfen, Text muss überall lesbar bleiben.
+**Kopfzeile:** Navigation, Adresse und Suche liegen in der Titelleiste, damit darunter nur Tabs und Dateien stehen. Die Suche ist schmal und wird erst beim Benutzen breiter.
+
+**Farbstile und Themes:** Die sechs Farbstile teilen sich denselben Look. Dazu kommt „Eigene“ mit vier wählbaren Farben. Dort warnt Skerry bei zu wenig Kontrast, verbietet aber nichts. Später sollen weitere Themes mit anderem Look dazukommen, die eigene Farbstile haben können. Erste Idee: Glas-Flächen. Unter Windows 10 und 11 getrennt prüfen, Text muss überall lesbar bleiben.

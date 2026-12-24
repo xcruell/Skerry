@@ -19,7 +19,6 @@ enum class NameConflict
     KeepBoth,
 };
 
-// Takes back one change.
 struct UndoStep
 {
     enum class Kind
@@ -61,7 +60,6 @@ enum class WindowsDialogs
 class FileOperationService
 {
 public:
-    // Runs on the given thread.
     using Completion = std::function<void(FileOperationOutcome)>;
 
     FileOperationService(ShellThread& thread, WindowsDialogs dialogs) noexcept;

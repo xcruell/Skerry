@@ -9,13 +9,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid Padding="{StaticResource PageHeaderPadding}">
-            <TextBlock Style="{StaticResource PageHeadingStyle}" Text="Einstellungen" />
+            <TextBlock x:Name="PageHeading" Style="{StaticResource PageHeadingStyle}" />
             <Button
                 x:Name="CloseButton"
                 HorizontalAlignment="Right"
-                AutomationProperties.Name="Einstellungen schließen"
-                Style="{StaticResource ToolbarButtonStyle}"
-                ToolTipService.ToolTip="Schließen (Esc)">
+                Style="{StaticResource ToolbarButtonStyle}">
                 <PathIcon
                     Width="{StaticResource CaptionGlyphSize}"
                     Height="{StaticResource CaptionGlyphSize}"
@@ -26,46 +24,77 @@
             <StackPanel
                 MaxWidth="{StaticResource SettingsWidth}"
                 Margin="{StaticResource SettingsMargin}"
-                HorizontalAlignment="Left">
+                HorizontalAlignment="Left"
+                Spacing="{StaticResource SettingsCardSpacing}">
                 <Border x:Name="AppearanceHost" />
+                <Border x:Name="QuickAccessHost" Style="{StaticResource SettingsCardStyle}" />
 
-                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Scrollen" />
-                <TextBlock x:Name="ScrollSpeedText" Style="{StaticResource SettingsTextStyle}" />
-                <Slider
-                    x:Name="ScrollSpeedSlider"
-                    Margin="{StaticResource SliderMargin}"
-                    AutomationProperties.Name="Scrollgeschwindigkeit in Prozent"
-                    IsThumbToolTipEnabled="False"
-                    StepFrequency="{StaticResource ScrollSpeedSliderStep}" />
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel>
+                        <TextBlock x:Name="LanguageHeading" Style="{StaticResource SectionHeadingStyle}" />
+                        <VariableSizedWrapGrid
+                            x:Name="LanguageChoices"
+                            ItemHeight="{StaticResource ChoiceHeight}"
+                            MaximumRowsOrColumns="4"
+                            Orientation="Horizontal" />
+                        <TextBlock x:Name="LanguageHint" Style="{StaticResource SettingsTextStyle}" />
+                    </StackPanel>
+                </Border>
 
-                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Rechtsklickmenü" />
-                <TextBlock
-                    Style="{StaticResource SettingsTextStyle}"
-                    Text="Welche Einträge sollen erscheinen? Tastenkürzel funktionieren auch für ausgeblendete Einträge. Alle übrigen sind immer da." />
-                <StackPanel x:Name="MenuSwitches" />
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel>
+                        <TextBlock x:Name="ScrollHeading" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock x:Name="ScrollSpeedText" Style="{StaticResource SettingsTextStyle}" />
+                        <Slider
+                            x:Name="ScrollSpeedSlider"
+                            Margin="{StaticResource SliderMargin}"
+                            IsThumbToolTipEnabled="False"
+                            StepFrequency="{StaticResource ScrollSpeedSliderStep}" />
+                    </StackPanel>
+                </Border>
 
-                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Updates" />
-                <TextBlock
-                    x:Name="UpdateText"
-                    AutomationProperties.LiveSetting="Polite"
-                    Style="{StaticResource SettingsTextStyle}" />
-                <Button
-                    x:Name="UpdateButton"
-                    Margin="{StaticResource SettingsTextMargin}"
-                    HorizontalAlignment="Left"
-                    Style="{StaticResource DialogButtonStyle}" />
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel>
+                        <TextBlock x:Name="MenuHeading" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock x:Name="MenuHint" Style="{StaticResource SettingsTextStyle}" />
+                        <StackPanel x:Name="MenuSwitches" />
+                    </StackPanel>
+                </Border>
 
-                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Über Skerry" />
-                <TextBlock x:Name="VersionText" Style="{StaticResource SettingsTextStyle}" />
-                <TextBlock
-                    Style="{StaticResource SettingsTextStyle}"
-                    Text="Icons: Fluent UI System Icons (© Microsoft Corporation, MIT, teilweise verändert) und Material Icon Theme (MIT)." />
-                <Button
-                    x:Name="LicensesButton"
-                    Margin="{StaticResource SettingsTextMargin}"
-                    HorizontalAlignment="Left"
-                    Content="Lizenztexte öffnen"
-                    Style="{StaticResource DialogButtonStyle}" />
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel>
+                        <TextBlock x:Name="UpdateHeading" Style="{StaticResource SectionHeadingStyle}" />
+                        <TextBlock
+                            x:Name="UpdateText"
+                            AutomationProperties.LiveSetting="Polite"
+                            Style="{StaticResource SettingsTextStyle}" />
+                        <Button
+                            x:Name="UpdateButton"
+                            Margin="{StaticResource SettingsTextMargin}"
+                            HorizontalAlignment="Left"
+                            Style="{StaticResource DialogButtonStyle}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel>
+                        <TextBlock x:Name="AboutHeading" Style="{StaticResource SectionHeadingStyle}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="AuthorText" Style="{StaticResource AuthorStyle}" />
+                            <HyperlinkButton
+                                Content="github.com/xcruell/Skerry"
+                                NavigateUri="https://github.com/xcruell/Skerry"
+                                Style="{StaticResource LinkStyle}" />
+                        </StackPanel>
+                        <TextBlock x:Name="VersionText" Style="{StaticResource SettingsTextStyle}" />
+                        <TextBlock x:Name="IconCredits" Style="{StaticResource SettingsTextStyle}" />
+                        <Button
+                            x:Name="LicensesButton"
+                            Margin="{StaticResource SettingsTextMargin}"
+                            HorizontalAlignment="Left"
+                            Style="{StaticResource DialogButtonStyle}" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollView>
     </Grid>

@@ -93,7 +93,6 @@ std::optional<FileError> CheckTarget(const std::vector<std::wstring>& paths, con
     return std::nullopt;
 }
 
-// Calls add for every path.
 std::optional<FileError> ForEachItem(const std::vector<std::wstring>& paths,
                                      const std::function<HRESULT(IShellItem* item)>& add)
 {

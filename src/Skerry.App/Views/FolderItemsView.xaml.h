@@ -22,7 +22,6 @@ struct FolderItemsView : FolderItemsViewT<FolderItemsView>
                     skerry::IconProvider& icons, skerry::ErrorReporter& errors);
     ~FolderItemsView();
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
     void InitializeComponent();
 
     // Shows the current entries and sort order of the folder.
@@ -46,7 +45,6 @@ private:
     void ApplyOptions();
     // Runs a change of many entries, and reports the selection once at the end.
     void ChangeSelection(const std::function<void()>& change);
-    // Tells the commands what is selected.
     void ReportSelection();
     [[nodiscard]] std::optional<skerry::DropOffer> OfferDrop(Microsoft::UI::Xaml::DragEventArgs const& args,
                                                              const skerry::DraggedFiles& files);
@@ -67,15 +65,9 @@ private:
     void ApplySelectionRequest();
     void AskForName(Skerry::FileItemViewModel const& item);
 
-    // Runs an event handler as long as this view exists.
     template <typename Function> auto Guarded(Function function)
     {
-        return [weakSelf = get_weak(), function](auto const& sender, auto const& args) {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(L"Ordnerinhalt", [&] { function(*self, sender, args); });
-            }
-        };
+        return m_errors.Handler(get_weak(), L"Folder contents", std::move(function));
     }
 
     skerry::FolderTabs::Tab m_tab;

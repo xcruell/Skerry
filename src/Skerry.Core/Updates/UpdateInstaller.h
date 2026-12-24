@@ -27,13 +27,11 @@ struct InstallationFailure
 };
 
 // Replaces the files of Skerry with those of another version. Touches only files that belong to Skerry
-// according to the list that package.ps1 puts into the program folder. The old files wait in a folder next to
+// according to the list that package.ps1 puts into the folder app. The old files wait in a folder next to
 // the new ones until everything is there, and then go to the recycle bin as a whole.
 class UpdateInstaller
 {
 public:
-    static constexpr const wchar_t* ProgramName = L"Skerry.exe";
-
     explicit UpdateInstaller(FileOperationService& files) noexcept;
 
     // False for folders that were not made by package.ps1, such as the output of a build.

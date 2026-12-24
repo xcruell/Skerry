@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // Form and content of the quick access.
+    [default_interface]
+    runtimeclass QuickAccessView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

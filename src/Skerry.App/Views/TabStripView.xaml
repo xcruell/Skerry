@@ -34,11 +34,10 @@
                 <Button
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
-                    AutomationProperties.Name="Tab schließen"
                     Style="{StaticResource TabCloseButtonStyle}">
                     <PathIcon
-                        Width="{StaticResource TabCloseGlyphSize}"
-                        Height="{StaticResource TabCloseGlyphSize}"
+                        Width="{StaticResource CaptionGlyphSize}"
+                        Height="{StaticResource CaptionGlyphSize}"
                         Data="M0.9,0 L5,4.1 L9.1,0 L10,0.9 L5.9,5 L10,9.1 L9.1,10 L5,5.9 L0.9,10 L0,9.1 L4.1,5 L0,0.9 Z" />
                 </Button>
             </Grid>

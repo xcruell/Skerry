@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Composition/UserSettings.h"
+#include "Language/Texts.h"
 
 namespace skerry
 {
@@ -33,7 +34,9 @@ public:
         MenuEntry entry;
         // In the settings file.
         const wchar_t* id;
-        const wchar_t* name;
+        Phrase<> Texts::* text;
+
+        [[nodiscard]] const wchar_t* Name() const;
     };
     [[nodiscard]] static std::span<const Description> All() noexcept;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <set>
 #include <string>
 
 #include <Windows.h>
@@ -49,18 +50,25 @@ public:
     IFACEMETHODIMP ResumeTimer() noexcept override;
 
 private:
+    // Ignores upper and lower case, like Windows.
+    struct PathOrder
+    {
+        bool operator()(const std::wstring& left, const std::wstring& right) const noexcept;
+    };
+    using PathSet = std::set<std::wstring, PathOrder>;
+
     // Remembers whether the target of the next change exists already. Returns an error to stop everything.
     [[nodiscard]] HRESULT NoteTarget(IShellItem* item, IShellItem* folder, PCWSTR newName);
     // Returns false if result is a failure, which is then part of the outcome.
     bool NoteResult(HRESULT result, IShellItem* item);
     void NoteCreated(const std::wstring& path);
-    [[nodiscard]] bool HasReplacedTarget(const std::wstring& createdPath) const;
+    void NoteMoved(HRESULT result, IShellItem* item, IShellItem* created);
 
     std::wstring m_targetFolder;
     bool m_isPermanentDeletionAllowed;
     bool m_areConflictsRefused;
     // Paths that existed before the operation reached them.
-    std::vector<std::wstring> m_existingTargets;
+    PathSet m_existingTargets;
     FileOperationOutcome m_outcome;
 };
 

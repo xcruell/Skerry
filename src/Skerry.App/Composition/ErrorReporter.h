@@ -16,7 +16,7 @@ public:
     ErrorReporter(const ErrorReporter&) = delete;
     ErrorReporter& operator=(const ErrorReporter&) = delete;
 
-    // context is shown to the user and names the failed operation.
+    // context names the failed operation in English, for the log.
     void Report(std::wstring_view context, std::wstring_view description) noexcept;
 
     // Call only inside a catch block.
@@ -33,6 +33,19 @@ public:
         {
             ReportCurrentException(context);
         }
+    }
+
+    // An event handler that is guarded, and does nothing once its view is gone.
+    template <typename View, typename Function>
+    [[nodiscard]] auto Handler(winrt::weak_ref<View> weakView, const wchar_t* context, Function function)
+    {
+        return [this, weakView = std::move(weakView), context,
+                function = std::move(function)](auto const& sender, auto const& args) {
+            if (const auto view = weakView.get())
+            {
+                Guard(context, [&] { function(*view, sender, args); });
+            }
+        };
     }
 
     // Shows the error without logging it. Only for errors that happen before the log exists.

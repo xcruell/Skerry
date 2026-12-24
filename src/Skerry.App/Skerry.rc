@@ -16,6 +16,7 @@ FILETYPE VFT_APP
     {
         BLOCK "040704B0"
         {
+            VALUE "CompanyName", "xcruell"
             VALUE "FileDescription", "Skerry"
             VALUE "FileVersion", SKERRY_VERSION_TEXT
             VALUE "InternalName", "Skerry"

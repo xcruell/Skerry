@@ -73,6 +73,7 @@
     <Page Include="Themes\Sidebar.xaml" />
     <Page Include="Themes\Tile.xaml" />
     <Page Include="Views\AppearanceView.xaml" />
+    <Page Include="Views\QuickAccessView.xaml" />
     <Page Include="Views\AddressBarView.xaml" />
     <Page Include="Views\FolderItemsView.xaml" />
     <Page Include="Views\FolderView.xaml" />
@@ -89,6 +90,7 @@
     <Midl Include="ViewModels\FileItemViewModel.idl" />
     <Midl Include="ViewModels\PinnedFolderViewModel.idl" />
     <Midl Include="Views\AppearanceView.idl" />
+    <Midl Include="Views\QuickAccessView.idl" />
     <Midl Include="Views\AddressBarView.idl" />
     <Midl Include="Views\FolderItemsView.idl" />
     <Midl Include="Views\FolderView.idl" />
@@ -105,6 +107,8 @@
     <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Composition\AppServices.h" />
     <ClInclude Include="Composition\ErrorReporter.h" />
+    <ClInclude Include="Composition\UiThread.h" />
+    <ClInclude Include="Composition\ProgramLanguage.h" />
     <ClInclude Include="Composition\UpdateInstallation.h" />
     <ClInclude Include="Composition\UserSettings.h" />
     <ClInclude Include="Controls\ChoiceButton.h" />
@@ -113,6 +117,7 @@
     <ClInclude Include="Controls\DeletionQuestion.h" />
     <ClInclude Include="Controls\FileDrag.h" />
     <ClInclude Include="Controls\ItemsFocus.h" />
+    <ClInclude Include="Controls\InstantToolTip.h" />
     <ClInclude Include="Controls\MiddleClick.h" />
     <ClInclude Include="Controls\RenameBox.h" />
     <ClInclude Include="Controls\RepeaterElements.h" />
@@ -133,11 +138,13 @@
     <ClInclude Include="ViewModels\FolderViewModel.h" />
     <ClInclude Include="ViewModels\MenuOptions.h" />
     <ClInclude Include="ViewModels\PinnedFolderViewModel.h" />
+    <ClInclude Include="ViewModels\ShortcutText.h" />
     <ClInclude Include="ViewModels\SidebarViewModel.h" />
     <ClInclude Include="ViewModels\TargetActions.h" />
     <ClInclude Include="ViewModels\UpdateViewModel.h" />
     <ClInclude Include="ViewModels\ViewOptions.h" />
     <ClInclude Include="Views\AppearanceView.xaml.h"><DependentUpon>Views\AppearanceView.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="Views\QuickAccessView.xaml.h"><DependentUpon>Views\QuickAccessView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\AddressBarView.xaml.h"><DependentUpon>Views\AddressBarView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\ContextMenu.h" />
     <ClInclude Include="Views\DetailsColumns.h" />
@@ -159,6 +166,7 @@
     <ClCompile Include="App.xaml.cpp"><DependentUpon>App.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Composition\AppServices.cpp" />
     <ClCompile Include="Composition\ErrorReporter.cpp" />
+    <ClCompile Include="Composition\ProgramLanguage.cpp" />
     <ClCompile Include="Composition\UpdateInstallation.cpp" />
     <ClCompile Include="Composition\UserSettings.cpp" />
     <ClCompile Include="Controls\ChoiceButton.cpp" />
@@ -167,6 +175,7 @@
     <ClCompile Include="Controls\DeletionQuestion.cpp" />
     <ClCompile Include="Controls\FileDrag.cpp" />
     <ClCompile Include="Controls\ItemsFocus.cpp" />
+    <ClCompile Include="Controls\InstantToolTip.cpp" />
     <ClCompile Include="Controls\MiddleClick.cpp" />
     <ClCompile Include="Controls\RenameBox.cpp" />
     <ClCompile Include="Controls\RepeaterElements.cpp" />
@@ -186,11 +195,13 @@
     <ClCompile Include="ViewModels\FolderViewModel.cpp" />
     <ClCompile Include="ViewModels\MenuOptions.cpp" />
     <ClCompile Include="ViewModels\PinnedFolderViewModel.cpp" />
+    <ClCompile Include="ViewModels\ShortcutText.cpp" />
     <ClCompile Include="ViewModels\SidebarViewModel.cpp" />
     <ClCompile Include="ViewModels\TargetActions.cpp" />
     <ClCompile Include="ViewModels\UpdateViewModel.cpp" />
     <ClCompile Include="ViewModels\ViewOptions.cpp" />
     <ClCompile Include="Views\AppearanceView.xaml.cpp"><DependentUpon>Views\AppearanceView.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="Views\QuickAccessView.xaml.cpp"><DependentUpon>Views\QuickAccessView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\AddressBarView.xaml.cpp"><DependentUpon>Views\AddressBarView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\ContextMenu.cpp" />
     <ClCompile Include="Views\DetailsColumns.cpp" />
@@ -224,7 +235,6 @@
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\undo.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\add-circle.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\dismiss-circle.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
-    <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\document-edit.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\open.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\apps.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\pin.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>

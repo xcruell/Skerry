@@ -1,7 +1,10 @@
 #include "pch.h"
 #include "ViewModels/FileOperationsViewModel.h"
 
+#include "Composition/UiThread.h"
 #include "Domain/DropAction.h"
+#include "Domain/FolderPath.h"
+#include "Language/Language.h"
 #include "ViewModels/FileItemViewModel.h"
 
 namespace skerry
@@ -14,17 +17,12 @@ using ItemImplementation = winrt::Skerry::implementation::FileItemViewModel;
 namespace
 {
 
-constexpr const wchar_t* ErrorContext = L"Dateien ändern";
-
-std::wstring NameIn(const std::wstring& path)
-{
-    return path.substr(path.rfind(L'\\') + 1);
-}
+constexpr const wchar_t* ErrorContext = L"Change files";
 
 std::wstring Describe(const std::vector<std::wstring>& paths)
 {
-    return paths.size() == 1 ? std::format(L"„{}“", NameIn(paths.front()))
-                             : std::format(L"{} Elemente", paths.size());
+    return paths.size() == 1 ? CurrentTexts().quoted(NameIn(paths.front()))
+                             : CurrentTexts().items(paths.size());
 }
 
 } // namespace
@@ -39,13 +37,12 @@ FileOperationsViewModel::FileOperationsViewModel(winrt::com_ptr<FolderViewModel>
     // Weak, because this event outlives every window. It may come from another thread.
     m_clipboardChanged =
         Clipboard::ContentChanged([weakSelf = get_weak(), dispatcher = m_dispatcher](auto&&, auto&&) {
-            // False only if the window has been closed in the meantime.
-            static_cast<void>(dispatcher.TryEnqueue([weakSelf] {
+            PostToUiThread(dispatcher, [weakSelf] {
                 if (const auto self = weakSelf.get())
                 {
                     self->m_errors.Guard(ErrorContext, [&] { self->ReadClipboard(); });
                 }
-            }));
+            });
         });
     ReadClipboard();
 }
@@ -66,6 +63,23 @@ void FileOperationsViewModel::Select(std::vector<Item> items)
 bool FileOperationsViewModel::HasSelection() const
 {
     return CanCreate() && !m_selection.empty() && m_selectionFolder == m_folder->Folder();
+}
+
+std::wstring FileOperationsViewModel::DescribeSelection() const
+{
+    if (!HasSelection())
+    {
+        return {};
+    }
+    size_t folders = 0;
+    uint64_t bytes = 0;
+    for (const Item& entry : m_selection)
+    {
+        const FileItem& item = winrt::get_self<ItemImplementation>(entry)->Item();
+        folders += item.isFolder ? 1 : 0;
+        bytes += item.isFolder ? 0 : item.size;
+    }
+    return skerry::DescribeSelection(m_selection.size() - folders, folders, bytes);
 }
 
 bool FileOperationsViewModel::CanRename() const
@@ -122,19 +136,18 @@ void FileOperationsViewModel::Cut()
 void FileOperationsViewModel::WriteClipboard(bool isCut)
 {
     // The event of the clipboard then marks the entries.
-    m_clipboard.Write(SelectedPaths(), isCut, ReportFailure(isCut ? L"ausschneiden" : L"kopieren"));
+    m_clipboard.Write(SelectedPaths(), isCut, ReportFailure());
 }
 
 void FileOperationsViewModel::ReadClipboard()
 {
     m_clipboard.Read([weakSelf = get_weak(), dispatcher = m_dispatcher](Result<ClipboardFiles> files) {
-        // False only if the window has been closed in the meantime.
-        static_cast<void>(dispatcher.TryEnqueue([weakSelf, files = std::move(files)] {
+        PostToUiThread(dispatcher, [weakSelf, files = std::move(files)] {
             if (const auto self = weakSelf.get())
             {
                 self->m_errors.Guard(ErrorContext, [&] { self->ShowClipboard(files); });
             }
-        }));
+        });
     });
 }
 
@@ -154,8 +167,7 @@ void FileOperationsViewModel::MarkCutItems()
         for (const std::wstring& path : m_clipboardFiles.paths)
         {
             const std::wstring name = NameIn(path);
-            if (CompareStringOrdinal(m_folder->Folder().PathOf(name).c_str(), -1, path.c_str(), -1, TRUE) ==
-                CSTR_EQUAL)
+            if (IsSamePath(m_folder->Folder().PathOf(name), path))
             {
                 names.insert(name);
             }
@@ -182,7 +194,7 @@ void FileOperationsViewModel::Paste()
         Transfer(paths, target, true, [this, version = m_clipboardFiles.version](const auto& outcome) {
             if (!outcome.error && !outcome.wasCancelled)
             {
-                m_clipboard.FinishMove(version, ReportFailure(L"verschieben"));
+                m_clipboard.FinishMove(version, ReportFailure());
             }
         });
     }
@@ -193,13 +205,13 @@ void FileOperationsViewModel::Transfer(std::vector<std::wstring> paths, std::wst
 {
     if (isMove)
     {
-        auto completed = Complete({L"verschieben", folder, false, std::move(finished)});
+        auto completed = Complete({CurrentTexts().cannotMove, folder, false, std::move(finished)});
         m_operations.Move(std::move(paths), std::move(folder), std::move(completed));
         return;
     }
     const bool isDuplicate =
         std::ranges::any_of(paths, [&](const std::wstring& path) { return LiesIn(path, folder); });
-    auto completed = Complete({L"kopieren", folder, false, std::move(finished)});
+    auto completed = Complete({CurrentTexts().cannotCopy, folder, false, std::move(finished)});
     m_operations.Copy(std::move(paths), std::move(folder),
                       isDuplicate ? NameConflict::KeepBoth : NameConflict::Ask, std::move(completed));
 }
@@ -220,25 +232,27 @@ void FileOperationsViewModel::Rename(Item const& item, std::wstring newName)
     {
         const std::wstring folder = m_folder->Folder().Text();
         m_operations.Rename(m_folder->Folder().PathOf(name), std::move(newName),
-                            Complete({L"umbenennen", folder}));
+                            Complete({CurrentTexts().cannotRename, folder}));
     }
 }
 
 void FileOperationsViewModel::CreateFolder()
 {
     const std::wstring folder = m_folder->Folder().Text();
-    m_operations.CreateFolder(folder, L"Neuer Ordner", Complete({L"anlegen", folder, true}));
+    m_operations.CreateFolder(folder, CurrentTexts().newFolder(),
+                              Complete({CurrentTexts().cannotCreate, folder, true}));
 }
 
 void FileOperationsViewModel::Recycle()
 {
     const auto paths = SelectedPaths();
-    m_operations.Recycle(paths, Complete({L"löschen", {}, false, [this, paths](const auto& outcome) {
-                                              if (outcome.needsPermanentDeletion)
-                                              {
-                                                  AskForPermanentDeletion(paths);
-                                              }
-                                          }}));
+    m_operations.Recycle(
+        paths, Complete({CurrentTexts().cannotDelete, {}, false, [this, paths](const auto& outcome) {
+                             if (outcome.needsPermanentDeletion)
+                             {
+                                 AskForPermanentDeletion(paths);
+                             }
+                         }}));
 }
 
 void FileOperationsViewModel::DeletePermanently()
@@ -252,7 +266,7 @@ void FileOperationsViewModel::AskForPermanentDeletion(std::vector<std::wstring> 
     m_permanentDeletionRequested(std::move(description), [weakSelf = get_weak(), paths = std::move(paths)] {
         if (const auto self = weakSelf.get())
         {
-            self->m_operations.DeletePermanently(paths, self->Complete({L"löschen", {}}));
+            self->m_operations.DeletePermanently(paths, self->Complete({CurrentTexts().cannotDelete, {}}));
         }
     });
 }
@@ -262,20 +276,19 @@ void FileOperationsViewModel::Undo()
     auto steps = std::move(m_undo->back());
     m_undo->pop_back();
     m_changed();
-    m_operations.Undo(std::move(steps), Complete({L"wiederherstellen", {}}, false));
+    m_operations.Undo(std::move(steps), Complete({CurrentTexts().cannotRestore, {}}, false));
 }
 
 FileOperationService::Completion FileOperationsViewModel::Complete(Plan plan, bool isUndoable)
 {
     return [weakSelf = get_weak(), dispatcher = m_dispatcher, plan = std::move(plan),
             isUndoable](FileOperationOutcome outcome) {
-        // False only if the window has been closed in the meantime.
-        static_cast<void>(dispatcher.TryEnqueue([weakSelf, plan, isUndoable, outcome = std::move(outcome)] {
+        PostToUiThread(dispatcher, [weakSelf, plan, isUndoable, outcome = std::move(outcome)] {
             if (const auto self = weakSelf.get())
             {
                 self->m_errors.Guard(ErrorContext, [&] { self->Finish(plan, outcome, isUndoable); });
             }
-        }));
+        });
     };
 }
 
@@ -293,10 +306,9 @@ void FileOperationsViewModel::Finish(const Plan& plan, const FileOperationOutcom
         selection.isRenameWanted = plan.renamesAfterwards;
     }
     m_folder->Reload(std::move(selection));
-    m_folder->ShowNotice(outcome.error
-                             ? std::format(L"„{}“ lässt sich nicht {}. {}", NameIn(outcome.error->path),
-                                           plan.failure, outcome.error->Message())
-                             : std::wstring{});
+    m_folder->ShowNotice(outcome.error ? std::format(L"{} {}", plan.failure(NameIn(outcome.error->path)),
+                                                     outcome.error->Message())
+                                       : std::wstring{});
     if (plan.finished)
     {
         plan.finished(outcome);
@@ -304,9 +316,9 @@ void FileOperationsViewModel::Finish(const Plan& plan, const FileOperationOutcom
     m_changed();
 }
 
-std::function<void(const FileError&)> FileOperationsViewModel::ReportFailure(const wchar_t* failure) const
+std::function<void(const FileError&)> FileOperationsViewModel::ReportFailure() const
 {
-    return m_folder->NoticeOnFailure(std::format(L"Die Dateien lassen sich nicht {}.", failure));
+    return m_folder->NoticeOnFailure(CurrentTexts().clipboardFailed());
 }
 
 void FileOperationsViewModel::OnFolderChanged()
@@ -323,6 +335,11 @@ void FileOperationsViewModel::OnFolderChanged()
 winrt::event_token FileOperationsViewModel::Changed(ChangedHandler const& handler)
 {
     return m_changed.add(handler);
+}
+
+void FileOperationsViewModel::Changed(winrt::event_token const& token) noexcept
+{
+    m_changed.remove(token);
 }
 
 winrt::event_token FileOperationsViewModel::RenameRequested(RenameHandler const& handler)

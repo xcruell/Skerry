@@ -12,6 +12,7 @@
 
 #include "Domain/FileName.h"
 #include "Domain/Result.h"
+#include "Platform/ProgramLayout.h"
 #include "Platform/Utf8.h"
 
 namespace skerry
@@ -22,16 +23,16 @@ namespace fs = std::filesystem;
 namespace
 {
 
-// The names of all files and folders directly in the program folder, one per line.
+// Lies in the app folder and names all files and folders directly in the program folder, one per line.
 constexpr const wchar_t* ContentsName = L"package-contents.txt";
 
-constexpr const wchar_t* BackupName = L"Vorherige Version";
+constexpr const wchar_t* BackupName = L"Previous version";
 
 using Names = std::vector<std::wstring>;
 
 Result<Names> ReadContents(const fs::path& folder)
 {
-    const fs::path path = folder / ContentsName;
+    const fs::path path = folder / AppFolderName / ContentsName;
     std::ifstream file{path, std::ios::binary};
     if (!file.is_open())
     {
@@ -62,7 +63,7 @@ Result<Names> ReadContents(const fs::path& folder)
     const auto contains = [&](std::wstring_view name) {
         return std::ranges::find(names, name) != names.end();
     };
-    return contains(ContentsName) && contains(UpdateInstaller::ProgramName) ? Result{names} : damaged;
+    return contains(AppFolderName) && contains(ProgramName) ? Result{names} : damaged;
 }
 
 bool ContainsName(const Names& names, const std::wstring& name)

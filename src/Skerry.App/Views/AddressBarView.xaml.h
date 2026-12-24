@@ -16,7 +16,6 @@ struct AddressBarView : AddressBarViewT<AddressBarView>
                    std::function<void()> leave);
     ~AddressBarView();
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
     void InitializeComponent();
     void FocusAddress();
 
@@ -24,15 +23,9 @@ private:
     void ConnectAddressBox();
     void Update();
 
-    // Runs an event handler as long as this view exists.
     template <typename Function> auto Guarded(Function function)
     {
-        return [weakSelf = get_weak(), function](auto const& sender, auto const& args) {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(L"Adressleiste", [&] { function(*self, sender, args); });
-            }
-        };
+        return m_errors.Handler(get_weak(), L"Address bar", std::move(function));
     }
 
     skerry::FolderTabs::Tab m_tab;
@@ -41,7 +34,6 @@ private:
     skerry::IconProvider& m_icons;
     skerry::ErrorReporter& m_errors;
     std::function<void()> m_leave;
-    // Runs after a command may have changed its state.
     std::vector<std::function<void()>> m_commandUpdates;
     event_token m_folderChanged;
 };

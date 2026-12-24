@@ -8,7 +8,6 @@
 namespace winrt::Skerry::implementation
 {
 
-// Searches in the folder of the active tab.
 struct SearchView : SearchViewT<SearchView>
 {
     // leave moves the focus to the entries of the folder, showResult to the first one that was found.
@@ -16,25 +15,26 @@ struct SearchView : SearchViewT<SearchView>
                std::function<void()> showResult);
     ~SearchView();
 
-    // C++/WinRT calls this once after construction. Named elements exist only from then on.
     void InitializeComponent();
+    // How much space there is for search and address together. The search takes more of it while it is used.
+    void AvailableWidth(double width);
 
 private:
-    // Runs an event handler as long as this view exists.
+    void UpdateWidth(bool isAnimated);
+
     template <typename Function> auto Guarded(Function function)
     {
-        return [weakSelf = get_weak(), function](auto const& sender, auto const& args) {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(L"Suche", [&] { function(*self, sender, args); });
-            }
-        };
+        return m_errors.Handler(get_weak(), L"Search", std::move(function));
     }
 
     com_ptr<skerry::FolderTabs> m_tabs;
     skerry::ErrorReporter& m_errors;
     std::function<void()> m_leave;
     std::function<void()> m_showResult;
+    double m_availableWidth{};
+    bool m_isInUse{};
+    Microsoft::UI::Xaml::Media::Animation::Storyboard m_resizing;
+    Microsoft::UI::Xaml::Media::Animation::DoubleAnimation m_widthAnimation;
     event_token m_tabsChanged;
 };
 

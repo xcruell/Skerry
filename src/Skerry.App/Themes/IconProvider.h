@@ -21,7 +21,6 @@ enum class Icon
     Undo,
     NewTab,
     CloseTab,
-    FileActions,
     Open,
     OpenWith,
     Pin,

@@ -22,7 +22,7 @@ std::function<void()> ConnectCommandButton(Button const& button, Command command
     Automation::AutomationProperties::SetName(button, command.name);
     ToolTipService::SetToolTip(
         button,
-        winrt::box_value(command.shortcut ? std::format(L"{} ({})", command.name, command.shortcut->text)
+        winrt::box_value(command.shortcut ? std::format(L"{} ({})", command.name, command.shortcut->Text())
                                           : command.name));
     button.Click(
         [command, &errors](auto&&, auto&&) { errors.Guard(command.name.c_str(), [&] { command.Run(); }); });

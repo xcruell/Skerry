@@ -14,7 +14,6 @@ class CommandMenu
 public:
     CommandMenu(IconProvider& icons, ErrorReporter& errors);
 
-    // A row of icon buttons.
     void AddQuickActions(const std::vector<Command>& commands);
     void Add(const Command& command);
     // For commands that make no sense at all for some targets.
@@ -27,8 +26,6 @@ public:
     // position is relative to owner. Without it, the menu appears below owner.
     void Show(winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
               std::optional<winrt::Windows::Foundation::Point> position);
-    // For buttons near the right edge of the window. The menu extends to the left.
-    void ShowBelowButton(winrt::Microsoft::UI::Xaml::Controls::Button const& button);
 
 private:
     void Append(winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase const& item);

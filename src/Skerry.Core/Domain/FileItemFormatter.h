@@ -25,7 +25,11 @@ struct PixelSize
 // "Ordner", or the name Windows has for the type of a file, for example "Textdokument".
 [[nodiscard]] std::wstring DescribeType(const FileItem& item);
 
-// The short line below the name: "Ordner", "1,46 KB" or "16 × 16 · 1,46 KB".
+// The short line below the name: "Folder", "1.46 KB" or "16 × 16 · 1.46 KB".
 [[nodiscard]] std::wstring DescribeItem(const FileItem& item, std::optional<PixelSize> imageSize);
+
+// For the footer: how many entries are selected, and how large their files are together. Empty without a
+// selection.
+[[nodiscard]] std::wstring DescribeSelection(size_t files, size_t folders, uint64_t bytes);
 
 } // namespace skerry

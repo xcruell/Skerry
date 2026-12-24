@@ -5,6 +5,7 @@
 #endif
 
 #include "Domain/FileItemFormatter.h"
+#include "Language/Language.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -28,14 +29,15 @@ void DriveViewModel::ShowSpace(const skerry::Result<skerry::DriveSpace>& space)
         const auto& value = space.Value();
         m_label = value.label;
         m_status =
-            std::format(L"{} frei von {}", skerry::FormatSize(value.free), skerry::FormatSize(value.total));
+            skerry::CurrentTexts().spaceFree(skerry::FormatSize(value.free), skerry::FormatSize(value.total));
         m_usedPercent =
             value.total == 0 ? 0.0 : 100.0 * static_cast<double>(value.total - value.free) / value.total;
     }
     else
     {
-        m_status = space.Error().kind == skerry::FileErrorKind::Unavailable ? L"Nicht verfügbar"
-                                                                            : space.Error().Message();
+        m_status = space.Error().kind == skerry::FileErrorKind::Unavailable
+                       ? skerry::CurrentTexts().unavailable()
+                       : space.Error().Message();
         m_usedPercent.reset();
     }
     for (const wchar_t* property : {L"Name", L"Status", L"HasSpace", L"UsedPercent", L"IsAlmostFull"})
@@ -55,9 +57,11 @@ hstring DriveViewModel::Name() const
     {
         return hstring{std::format(L"{} ({})", m_label, letter)};
     }
-    return hstring{std::format(
-        L"{} ({})", m_drive.kind == skerry::DriveKind::Network ? L"Netzlaufwerk" : L"Lokaler Datenträger",
-        letter)};
+    return hstring{std::format(L"{} ({})",
+                               m_drive.kind == skerry::DriveKind::Network
+                                   ? skerry::CurrentTexts().networkDrive()
+                                   : skerry::CurrentTexts().localDrive(),
+                               letter)};
 }
 
 hstring DriveViewModel::Path() const

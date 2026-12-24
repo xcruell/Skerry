@@ -102,12 +102,17 @@ ElementTheme ToElementTheme(Appearance appearance)
 
 ThemeService::ThemeService(UserSettings& settings) : m_settings{settings}, m_style{&ColorStyles().front()}
 {
+    ComposeCustomStyle();
     for (const ColorStyle& style : ColorStyles())
     {
         if (style.id == m_settings.Current().colorStyle)
         {
             m_style = &style;
         }
+    }
+    if (m_customStyle.id == m_settings.Current().colorStyle)
+    {
+        m_style = &m_customStyle;
     }
     ApplyStyle();
 }
@@ -139,6 +144,35 @@ void ThemeService::Choose(Appearance appearance)
 {
     m_settings.Change([appearance](Settings& settings) { settings.appearance = appearance; });
     ApplyAppearance();
+}
+
+const ColorStyle& ThemeService::CustomStyle() const noexcept
+{
+    return m_customStyle;
+}
+
+CustomColors ThemeService::PickedColors(bool isDark) const noexcept
+{
+    const Settings& settings = m_settings.Current();
+    return (isDark ? settings.customDarkColors : settings.customLightColors)
+        .value_or(StandardCustomColors(isDark));
+}
+
+void ThemeService::PickColors(bool isDark, const CustomColors& colors)
+{
+    m_settings.Change([&](Settings& settings) {
+        (isDark ? settings.customDarkColors : settings.customLightColors) = colors;
+    });
+    ComposeCustomStyle();
+    ApplyStyle();
+}
+
+void ThemeService::ComposeCustomStyle()
+{
+    m_customStyle = {.id = L"custom",
+                     .name = L"Custom",
+                     .dark = CreatePalette(PickedColors(true)),
+                     .light = CreatePalette(PickedColors(false))};
 }
 
 void ThemeService::ApplyStyle() const

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Language/Texts.h"
 #include "Operations/FileOperationService.h"
 #include "Shell/FileClipboard.h"
 #include "ViewModels/FolderViewModel.h"
@@ -12,7 +13,7 @@ namespace skerry
 using UndoHistory = std::vector<std::vector<UndoStep>>;
 
 // Changes the files that are selected in a folder, and remembers how to undo that. Use it only on the UI
-// thread. Derives from implements to get weak references, which background work needs to find its way back.
+// thread. Derives from implements to get weak references.
 class FileOperationsViewModel
     : public winrt::implements<FileOperationsViewModel, winrt::Windows::Foundation::IInspectable>
 {
@@ -20,7 +21,7 @@ public:
     using Item = winrt::Skerry::FileItemViewModel;
     using ChangedHandler = winrt::delegate<>;
     using RenameHandler = winrt::delegate<Item>;
-    // Receives what will be lost, for example "„Text.txt“", and has to call the function if the user agrees.
+    // Receives what will be lost, for example "“Text.txt”", and has to call the function if the user agrees.
     using DeletionHandler = winrt::delegate<std::wstring, std::function<void()>>;
 
     FileOperationsViewModel(winrt::com_ptr<FolderViewModel> folder, FileOperationService& operations,
@@ -33,6 +34,8 @@ public:
     [[nodiscard]] bool HasSelection() const;
     // The selected entries, or the open folder if there are none.
     [[nodiscard]] ActionTarget Target() const;
+    // How many entries are selected and how large they are, as a text. Empty without a selection.
+    [[nodiscard]] std::wstring DescribeSelection() const;
     [[nodiscard]] bool CanRename() const;
     [[nodiscard]] bool CanCreate() const;
     [[nodiscard]] bool CanPaste() const;
@@ -52,16 +55,16 @@ public:
     void DeletePermanently();
     void Undo();
 
-    // One of the properties above may have changed.
     winrt::event_token Changed(ChangedHandler const& handler);
+    void Changed(winrt::event_token const& token) noexcept;
     winrt::event_token RenameRequested(RenameHandler const& handler);
     winrt::event_token PermanentDeletionRequested(DeletionHandler const& handler);
 
 private:
     struct Plan
     {
-        // For example "nicht löschen", to complete "... lässt sich".
-        const wchar_t* failure;
+        // Tells the user that it did not work, with the name of the file.
+        Phrase<1> failure;
         // The folder that contains the new entries.
         std::wstring targetFolder;
         bool renamesAfterwards{};
@@ -76,7 +79,7 @@ private:
     void AskForPermanentDeletion(std::vector<std::wstring> paths);
     [[nodiscard]] FileOperationService::Completion Complete(Plan plan, bool isUndoable = true);
     void Finish(const Plan& plan, const FileOperationOutcome& outcome, bool isUndoable);
-    [[nodiscard]] std::function<void(const FileError&)> ReportFailure(const wchar_t* failure) const;
+    [[nodiscard]] std::function<void(const FileError&)> ReportFailure() const;
     void OnFolderChanged();
 
     winrt::com_ptr<FolderViewModel> m_folder;

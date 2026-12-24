@@ -4,72 +4,130 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:skerry="using:Skerry">
+    <UserControl.Resources>
+        <!-- SidebarView.xaml.cpp chooses one of these and sets the size of the icon. -->
+        <DataTemplate x:Key="TileTemplate" x:DataType="skerry:PinnedFolderViewModel">
+            <Button
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                AutomationProperties.Name="{x:Bind Name}"
+                Style="{StaticResource SidebarButtonStyle}"
+                Tag="{x:Bind Path}"
+                ToolTipService.ToolTip="{x:Bind Path}">
+                <Grid>
+                    <Border
+                        Background="{ThemeResource Selection}"
+                        CornerRadius="{StaticResource TileRadius}"
+                        Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
+                    <StackPanel
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="{StaticResource SidebarSpacing}">
+                        <Image x:Name="FolderIcon" Source="{x:Bind Icon}" />
+                        <TextBlock
+                            Margin="{StaticResource SidebarTileTextMargin}"
+                            FontFamily="{StaticResource AppFont}"
+                            FontSize="{StaticResource CaptionFontSize}"
+                            Foreground="{ThemeResource TextPrimary}"
+                            Text="{x:Bind Name}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="RowTemplate" x:DataType="skerry:PinnedFolderViewModel">
+            <Button
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                AutomationProperties.Name="{x:Bind Name}"
+                Style="{StaticResource SidebarButtonStyle}"
+                Tag="{x:Bind Path}"
+                ToolTipService.ToolTip="{x:Bind Path}">
+                <Grid>
+                    <Border
+                        Background="{ThemeResource Selection}"
+                        CornerRadius="{StaticResource TileRadius}"
+                        Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
+                    <Grid Padding="{StaticResource SidebarRowPadding}" ColumnSpacing="{StaticResource RowColumnSpacing}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="FolderIcon" Source="{x:Bind Icon}" />
+                        <TextBlock
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource AppFont}"
+                            FontSize="{StaticResource BodyFontSize}"
+                            Foreground="{ThemeResource TextPrimary}"
+                            Text="{x:Bind Name}"
+                            TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Grid>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="IconTemplate" x:DataType="skerry:PinnedFolderViewModel">
+            <Button
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                AutomationProperties.Name="{x:Bind Name}"
+                Style="{StaticResource SidebarButtonStyle}"
+                Tag="{x:Bind Path}">
+                <ToolTipService.ToolTip>
+                    <ToolTip Content="{x:Bind Name}" Placement="Bottom" />
+                </ToolTipService.ToolTip>
+                <Grid>
+                    <Border
+                        Background="{ThemeResource Selection}"
+                        CornerRadius="{StaticResource TileRadius}"
+                        Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
+                    <Image x:Name="FolderIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Source="{x:Bind Icon}" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
     <!-- Transparent instead of empty, so that files can be dropped everywhere. -->
     <Grid x:Name="Root" Padding="{StaticResource SidebarPadding}" Background="Transparent">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Style="{StaticResource SidebarHeadingStyle}" Text="Schnellzugriff" />
-        <ScrollView
-            x:Name="FolderScroller"
-            Grid.Row="1"
-            CornerRadius="{StaticResource TileRadius}">
-            <ItemsRepeater x:Name="FolderTiles">
-                <ItemsRepeater.Layout>
-                    <UniformGridLayout
-                        ItemsStretch="Fill"
-                        MinColumnSpacing="{StaticResource SidebarSpacing}"
-                        MinItemHeight="{StaticResource SidebarTileHeight}"
-                        MinItemWidth="{StaticResource SidebarTileMinWidth}"
-                        MinRowSpacing="{StaticResource SidebarSpacing}" />
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
-                    <DataTemplate x:DataType="skerry:PinnedFolderViewModel">
-                        <Button
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            AutomationProperties.Name="{x:Bind Name}"
-                            Style="{StaticResource SidebarButtonStyle}"
-                            Tag="{x:Bind Path}"
-                            ToolTipService.ToolTip="{x:Bind Path}">
-                            <Grid>
-                                <Border
-                                    Background="{ThemeResource Selection}"
-                                    CornerRadius="{StaticResource TileRadius}"
-                                    Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
-                                <StackPanel
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Spacing="{StaticResource SidebarSpacing}">
-                                    <Image
-                                        Width="{StaticResource SidebarIconSize}"
-                                        Height="{StaticResource SidebarIconSize}"
-                                        Source="{x:Bind Icon}" />
-                                    <TextBlock
-                                        Margin="{StaticResource SidebarTileTextMargin}"
-                                        FontFamily="{StaticResource AppFont}"
-                                        FontSize="{StaticResource CaptionFontSize}"
-                                        Foreground="{ThemeResource TextPrimary}"
-                                        Text="{x:Bind Name}"
-                                        TextAlignment="Center"
-                                        TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                            </Grid>
-                        </Button>
-                    </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
+        <!-- Everything above the drives scrolls together, so that nothing is squeezed in a low window. -->
+        <ScrollView x:Name="FolderScroller">
+            <StackPanel>
+                <ToggleButton x:Name="FolderHeading" Style="{StaticResource SidebarSectionStyle}" />
+                <ItemsRepeater x:Name="FolderTiles">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            x:Name="FolderLayout"
+                            ItemsStretch="Fill"
+                            MinColumnSpacing="{StaticResource SidebarSpacing}"
+                            MinRowSpacing="{StaticResource SidebarSpacing}" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+                <ToggleButton x:Name="ComputerHeading" Style="{StaticResource SidebarSectionStyle}" />
+                <ItemsRepeater x:Name="ComputerTiles">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            x:Name="ComputerLayout"
+                            ItemsStretch="Fill"
+                            MinColumnSpacing="{StaticResource SidebarSpacing}"
+                            MinRowSpacing="{StaticResource SidebarSpacing}" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </StackPanel>
         </ScrollView>
 
-        <TextBlock Grid.Row="2" Style="{StaticResource SidebarHeadingStyle}" Text="Laufwerke" />
+        <ToggleButton x:Name="DriveHeading" Grid.Row="1" Style="{StaticResource SidebarSectionStyle}" />
         <ScrollView
             x:Name="DriveScroller"
-            Grid.Row="3"
+            Grid.Row="2"
             MaxHeight="{StaticResource DrivesMaxHeight}"
             CornerRadius="{StaticResource TileRadius}">
             <ItemsRepeater x:Name="DriveTiles">
@@ -123,7 +181,7 @@
             </ItemsRepeater>
         </ScrollView>
 
-        <Canvas Grid.RowSpan="4" IsHitTestVisible="False">
+        <Canvas Grid.RowSpan="3" IsHitTestVisible="False">
             <Border
                 x:Name="DropFrame"
                 BorderBrush="{ThemeResource Accent}"

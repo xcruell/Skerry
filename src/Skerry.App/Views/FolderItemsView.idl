@@ -1,7 +1,6 @@
 namespace Skerry
 {
-    // The entries of a folder as tiles, list or details. Has no constructor here, because FolderView creates it
-    // with the objects it needs.
+    // The entries of a folder as tiles, list or details.
     [default_interface]
     runtimeclass FolderItemsView : Microsoft.UI.Xaml.Controls.UserControl
     {

@@ -1,8 +1,11 @@
 #include "pch.h"
 #include "ViewModels/UpdateViewModel.h"
 
+#include "Composition/UiThread.h"
 #include "Domain/FileItemFormatter.h"
+#include "Language/Language.h"
 #include "Platform/KnownFolders.h"
+#include "Platform/ProgramLayout.h"
 #include "Platform/ProgramStart.h"
 #include "ProgramVersion.h"
 #include "Updates/StartOptions.h"
@@ -23,16 +26,17 @@ template <typename Handler> auto UpdateViewModel::OnUiThread(Handler handler)
     // While the program ends, callbacks may arrive after this object is gone. They must not use it before
     // they are on the UI thread. By then the queue is closed, and TryEnqueue returns false.
     return [this, dispatcher = m_dispatcher, handler = std::move(handler)](auto argument) {
-        static_cast<void>(dispatcher.TryEnqueue([this, handler, argument = std::move(argument)] {
+        PostToUiThread(dispatcher, [this, handler, argument = std::move(argument)] {
             m_errors.Guard(ErrorContext, [&] { handler(argument); });
-        }));
+        });
     };
 }
 
 UpdateViewModel::UpdateViewModel(UpdateService& service, ErrorReporter& errors)
     : m_service{service}, m_errors{errors},
       m_dispatcher{winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()},
-      m_current{VersionNumber::Parse(L"" SKERRY_VERSION_TEXT).value()}, m_programFolder{ProgramDirectory()},
+      m_current{VersionNumber::Parse(L"" SKERRY_VERSION_TEXT).value()},
+      m_programFolder{ProgramDirectory().parent_path()},
       m_canInstall{UpdateInstaller::IsProgramFolder(m_programFolder)}
 {
 }
@@ -45,33 +49,26 @@ UpdateViewModel::~UpdateViewModel()
 
 std::wstring UpdateViewModel::Status() const
 {
+    const Texts& texts = CurrentTexts();
     switch (m_step)
     {
     case Step::NotSearched:
-        return L"Skerry fragt nur dann bei GitHub nach, wenn du auf den Knopf klickst.";
+        return texts.updateNotSearched();
     case Step::Searching:
-        return L"Skerry fragt bei GitHub nach …";
+        return texts.updateSearching();
     case Step::NothingPublished:
-        return L"Auf GitHub ist noch keine Version veröffentlicht.";
+        return texts.updateNothingPublished();
     case Step::UpToDate:
-        return L"Du hast die neueste Version.";
+        return texts.updateUpToDate();
     case Step::Found:
-        return m_canInstall
-                   ? std::format(L"Version {} ist verfügbar ({}).", m_release->version.Text(),
-                                 FormatSize(m_release->size))
-                   : std::format(
-                         L"Version {} ist verfügbar: github.com/xcruell/Skerry/releases. Dieses Skerry "
-                         L"ist selbst gebaut und kann sich nicht selbst aktualisieren.",
-                         m_release->version.Text());
+        return m_canInstall ? texts.updateFound(m_release->version.Text(), FormatSize(m_release->size))
+                            : texts.updateFoundSelfBuilt(m_release->version.Text());
     case Step::Downloading:
-        return std::format(L"Version {} wird heruntergeladen: {} %", m_release->version.Text(), m_percent);
+        return texts.updateDownloading(m_release->version.Text(), m_percent);
     case Step::Downloaded:
-        return std::format(
-            L"Version {} ist heruntergeladen und geprüft. Zum Installieren startet Skerry neu. "
-            L"Die alten Programmdateien kommen in den Papierkorb.",
-            m_release->version.Text());
+        return texts.updateDownloaded(m_release->version.Text());
     case Step::Installing:
-        return L"Skerry startet neu …";
+        return texts.updateInstalling();
     case Step::Failed:
         return m_failure;
     }
@@ -80,15 +77,16 @@ std::wstring UpdateViewModel::Status() const
 
 std::wstring UpdateViewModel::NextStepName() const
 {
+    const Texts& texts = CurrentTexts();
     if (m_step == Step::Downloading || (m_step == Step::Found && m_canInstall))
     {
-        return L"Herunterladen";
+        return texts.download();
     }
     if (m_step == Step::Downloaded || m_step == Step::Installing)
     {
-        return L"Installieren und neu starten";
+        return texts.installAndRestart();
     }
-    return L"Nach Updates suchen";
+    return texts.searchForUpdates();
 }
 
 bool UpdateViewModel::CanGoOn() const noexcept
@@ -174,9 +172,9 @@ void UpdateViewModel::Download()
 void UpdateViewModel::Install(std::function<void()> const& closeProgram)
 {
     // Files in use cannot be replaced, so the new version does it after this one has ended.
-    const StartOptions options{.installation = StartOptions::Installation{
-                                   m_programFolder / UpdateInstaller::ProgramName, GetCurrentProcessId()}};
-    if (const auto error = StartProgram(m_downloaded / UpdateInstaller::ProgramName, options.Arguments()))
+    const StartOptions options{
+        .installation = StartOptions::Installation{m_programFolder / ProgramName, GetCurrentProcessId()}};
+    if (const auto error = StartProgram(m_downloaded / AppFolderName / ProgramName, options.Arguments()))
     {
         Fail(*error);
         return;

@@ -8,6 +8,7 @@
 #include "Controls/RenameBox.h"
 #include "Controls/RepeaterElements.h"
 #include "Controls/SelectionRectangle.h"
+#include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 #include "Views/ContextMenu.h"
 
@@ -39,6 +40,7 @@ FolderItemsView::~FolderItemsView()
 void FolderItemsView::InitializeComponent()
 {
     FolderItemsViewT::InitializeComponent();
+    Automation::AutomationProperties::SetName(ItemsList(), skerry::CurrentTexts().folderContents());
     m_focus.emplace(*this, ItemsList());
     m_dragging.emplace(m_tab, ItemsList(), m_errors);
     ConnectColumnHeader(NameHeader(), CommandId::SortByName);
@@ -59,7 +61,7 @@ void FolderItemsView::InitializeComponent()
     m_optionsChanged = m_options.Changed([weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
-            self->m_errors.Guard(L"Ansicht", [&] {
+            self->m_errors.Guard(L"View", [&] {
                 if (self->m_isActive)
                 {
                     self->ApplyOptions();
@@ -194,7 +196,7 @@ void FolderItemsView::ConnectFileOperations()
     m_files->RenameRequested([weakSelf = get_weak()](Skerry::FileItemViewModel const& item) {
         if (const auto self = weakSelf.get())
         {
-            self->m_errors.Guard(L"Umbenennen", [&] { self->AskForName(item); });
+            self->m_errors.Guard(L"Rename", [&] { self->AskForName(item); });
         }
     });
     m_folder->UpdatesPassThrough([weakSelf = get_weak()](std::function<void()> apply) {
