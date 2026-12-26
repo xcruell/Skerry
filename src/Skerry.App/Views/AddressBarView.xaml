@@ -15,6 +15,35 @@
             <Button x:Name="UpButton" Style="{StaticResource ToolbarButtonStyle}" />
         </StackPanel>
 
+        <!-- The folders of the path. A click beside them, F4 or Ctrl+L show the text instead. -->
+        <Grid
+            x:Name="CrumbBar"
+            Grid.Column="1"
+            Height="{StaticResource AddressButtonHeight}"
+            VerticalAlignment="Center"
+            Background="{ThemeResource Surface}"
+            CornerRadius="{StaticResource ControlRadius}">
+            <Button
+                x:Name="EditButton"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                Background="Transparent"
+                Style="{StaticResource IconButtonStyle}" />
+            <Border x:Name="CrumbHost" Margin="{StaticResource CrumbsMargin}">
+                <StackPanel
+                    x:Name="Crumbs"
+                    HorizontalAlignment="Left"
+                    Orientation="Horizontal" />
+            </Border>
+            <Canvas IsHitTestVisible="False">
+                <Border
+                    x:Name="DropFrame"
+                    BorderBrush="{ThemeResource Accent}"
+                    BorderThickness="{StaticResource SelectionBorder}"
+                    CornerRadius="{StaticResource ControlRadius}"
+                    Visibility="Collapsed" />
+            </Canvas>
+        </Grid>
         <TextBox
             x:Name="AddressBox"
             Grid.Column="1"
@@ -24,7 +53,8 @@
             CornerRadius="{StaticResource ControlRadius}"
             FontFamily="{StaticResource AppFont}"
             FontSize="{StaticResource BodyFontSize}"
-            IsSpellCheckEnabled="False" />
+            IsSpellCheckEnabled="False"
+            Visibility="Collapsed" />
         <!-- Lies in the address. While the user types, the button that clears the text takes its place. -->
         <Button
             x:Name="RefreshButton"

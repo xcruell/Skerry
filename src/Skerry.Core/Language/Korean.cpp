@@ -10,6 +10,7 @@ constexpr Texts Korean{
     .close = L"닫기",
     .cancel = L"취소",
     .address = L"주소",
+    .foldersAbove = L"상위 폴더",
     .folderContents = L"폴더 내용",
     .searchHere = L"이 폴더에서 검색",
     .quickActions = L"빠른 작업",
@@ -224,6 +225,13 @@ constexpr Texts Korean{
     .mouseAndKeyboard = L"마우스 및 키보드",
     .visibleInHeader = L"머리글에 표시",
     .visibleInSidebar = L"사이드바에 표시",
+    .drivesInThisPc = L"“내 PC”에 드라이브 표시",
+    .cloudFolders = L"클라우드 폴더",
+    .noCloudFolders = L"클라우드 폴더를 찾을 수 없습니다.",
+    .noCloudServiceChosen = L"켜진 서비스가 없습니다.",
+    .cloudFoldersHint =
+        L"“클라우드 폴더”를 켜면 Nextcloud, OneDrive, Google Drive 같은 프로그램이 Windows에 등록한 폴더를 "
+        L"Skerry가 찾습니다. 꺼져 있으면 찾지 않습니다. 이때 파일을 읽거나 다운로드하지 않습니다.",
     .logoAndName = L"로고 및 이름",
     .hubButton = L"허브 단추",
     .viewButton = L"보기 단추",
@@ -234,6 +242,9 @@ constexpr Texts Korean{
     .glassTheme = L"유리",
     .glassHint = L"흐리게 보이지 않나요? Windows에서 ‘투명 효과’를 켜세요: 설정 > 개인 설정 > 색. 그때까지 "
                  L"Skerry는 흐리게 처리한 바탕 화면 배경을 대신 표시합니다. 클릭하면 해당 페이지가 열립니다.",
+    .glassClarity = L"투명도",
+    .glassBlur = L"흐림",
+    .clearGlassHint = L"투명도가 50 %를 넘으면 창 뒤에 있는 내용에 따라 글자를 읽기 어려울 수 있습니다.",
     .mode = L"모드",
     .light = L"밝게",
     .dark = L"어둡게",
@@ -298,8 +309,10 @@ constexpr Texts Korean{
     .updateFoundSelfBuilt = L"버전 {0}을(를) 사용할 수 있습니다: github.com/xcruell/Skerry/releases. 이 "
                             L"Skerry는 소스에서 직접 빌드되어 스스로 업데이트할 수 없습니다.",
     .updateDownloading = L"버전 {0} 다운로드 중: {1}%",
-    .updateDownloaded = L"버전 {0}을(를) 다운로드하고 확인했습니다. 설치를 위해 Skerry가 다시 시작됩니다. "
-                        L"이전 프로그램 파일은 휴지통으로 이동합니다.",
+    .updateDownloaded = L"버전 {0}을(를) 다운로드하고 확인했습니다. Skerry를 닫으면 설치되며, ‘{1}’(으)로 "
+                        L"바로 설치할 수도 있습니다. 이전 프로그램 파일은 휴지통으로 이동합니다.",
+    .updateBlocked = L"먼저 다른 Skerry 창을 닫은 다음 다시 클릭하세요. 창이 열려 있는 동안에는 프로그램을 "
+                     L"바꿀 수 없습니다.",
     .updateInstalling = L"Skerry를 다시 시작하는 중…",
     .download = L"다운로드",
     .installAndRestart = L"설치 후 다시 시작",

@@ -421,6 +421,22 @@ public:
         Assert::IsFalse(fs::exists(folder.Path() / L"a.txt"));
     }
 
+    TEST_METHOD(WholeSharesAreNeverRemoved)
+    {
+        // There is no such share, so nothing could happen even if the check were missing.
+        const std::wstring share = L"\\\\localhost\\SkerryTest-missing";
+        const TestFolder folder;
+        Operations operations;
+        for (const auto& outcome :
+             {operations.Run(&FileOperationService::Recycle, std::vector{share}),
+              operations.Run(&FileOperationService::DeletePermanently, std::vector{share}),
+              operations.Run(&FileOperationService::Move, std::vector{share}, folder.Path().wstring()),
+              operations.Run(&FileOperationService::Rename, std::vector<Renaming>{{share, L"x"}})})
+        {
+            Assert::IsTrue(outcome.error.value().kind == FileErrorKind::AccessDenied);
+        }
+    }
+
     TEST_METHOD(ReportsMissingAndLockedFiles)
     {
         const TestFolder folder;

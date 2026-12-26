@@ -545,6 +545,19 @@ void WindowFrame::UpdateControlRegions()
             CollectControls(content, controls);
         }
     }
+    // Menus and panels may lie over the title bar.
+    if (const auto root = m_titleBar.XamlRoot())
+    {
+        for (const auto& popup : Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root))
+        {
+            const auto content = popup.Child();
+            if (content.try_as<Controls::MenuFlyoutPresenter>() ||
+                content.try_as<Controls::FlyoutPresenter>())
+            {
+                controls.push_back(content.as<FrameworkElement>());
+            }
+        }
+    }
     std::vector<RectInt32> usable;
     std::ranges::transform(controls, std::back_inserter(usable),
                            [&](const auto& control) { return ButtonBounds(control); });

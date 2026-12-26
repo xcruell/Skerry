@@ -111,11 +111,13 @@ void AppearanceView::ConnectThemes()
                 {
                     self->m_themes.Choose(theme);
                     self->ShowCustomColors();
-                    self->ShowGlassHint();
+                    self->ShowGlassOptions();
                 }
             }));
     }
     ConnectGlassHint();
+    AddGlassSliders();
+    ShowGlassOptions();
 }
 
 void AppearanceView::ConnectGlassHint()
@@ -138,12 +140,48 @@ void AppearanceView::ConnectGlassHint()
             });
         });
     }));
-    ShowGlassHint();
 }
 
-void AppearanceView::ShowGlassHint()
+void AppearanceView::AddGlassSliders()
 {
-    GlassHintButton().Visibility(m_themes.Theme().isClear ? Visibility::Visible : Visibility::Collapsed);
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const auto add = [this](const wchar_t* name, double minimum, double maximum,
+                            double skerry::GlassLook::* value,
+                            void (skerry::ThemeService::*change)(std::optional<double>)) {
+        const auto write = [weakSelf = get_weak(), change](std::optional<double> chosen) {
+            if (const auto self = weakSelf.get())
+            {
+                (self->m_themes.*change)(chosen);
+                self->ShowCustomColors();
+            }
+        };
+        const skerry::ValueSlider slider{
+            {.name = name,
+             .unit = L"%",
+             .factor = 100,
+             .minimum = minimum,
+             .maximum = maximum,
+             .step = skerry::ThemeResource<double>(L"SizeSliderStep"),
+             .read = [&themes = m_themes, value] { return themes.Glass().*value; },
+             .write = write,
+             .reset = [write] { write(std::nullopt); }},
+            m_errors};
+        GlassOptions().Children().Append(slider.Element());
+    };
+    using skerry::GlassLook;
+    using skerry::ThemeService;
+    add(texts.glassClarity(), GlassLook::LowestClarity, GlassLook::HighestClarity, &GlassLook::clarity,
+        &ThemeService::GlassClarity);
+    add(texts.glassBlur(), GlassLook::LowestBlur, GlassLook::HighestBlur, &GlassLook::blur,
+        &ThemeService::GlassBlur);
+    skerry::AddHint(GlassOptions(), texts.clearGlassHint());
+}
+
+void AppearanceView::ShowGlassOptions()
+{
+    const auto visibility = m_themes.Theme().isClear ? Visibility::Visible : Visibility::Collapsed;
+    GlassHintButton().Visibility(visibility);
+    GlassOptions().Visibility(visibility);
 }
 
 void AppearanceView::AddStyle(const skerry::ColorStyle& style, hstring const& name)
@@ -214,7 +252,10 @@ void AppearanceView::ShowCustomColors()
     {
         button.Show(read(colors));
     }
-    const skerry::WindowTheme& theme = m_themes.Theme();
+    // Glass that is clearer than the standard has a hint of its own.
+    skerry::GlassLook look = m_themes.Glass();
+    look.clarity = std::min(look.clarity, skerry::GlassLook{}.clarity);
+    const skerry::WindowTheme theme = skerry::Adjust(m_themes.Theme(), look);
     const auto themed = skerry::ApplyTheme(theme, skerry::CreatePalette(colors), IsDark());
     const bool isReadable =
         std::ranges::all_of(skerry::TextBackgrounds(theme, themed), [&](skerry::ColorValue background) {

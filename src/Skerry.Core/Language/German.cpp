@@ -10,6 +10,7 @@ constexpr Texts German{
     .close = L"Schließen",
     .cancel = L"Abbrechen",
     .address = L"Adresse",
+    .foldersAbove = L"Übergeordnete Ordner",
     .folderContents = L"Ordnerinhalt",
     .searchHere = L"In diesem Ordner suchen",
     .quickActions = L"Schnellaktionen",
@@ -228,6 +229,13 @@ constexpr Texts German{
     .mouseAndKeyboard = L"Maus und Tastatur",
     .visibleInHeader = L"In der Kopfzeile anzeigen",
     .visibleInSidebar = L"In der Seitenleiste anzeigen",
+    .drivesInThisPc = L"Laufwerke in „Dieser PC“",
+    .cloudFolders = L"Cloud-Ordner",
+    .noCloudFolders = L"Keine Cloud-Ordner gefunden.",
+    .noCloudServiceChosen = L"Kein Dienst ist eingeschaltet.",
+    .cloudFoldersHint = L"Ist „Cloud-Ordner“ eingeschaltet, sucht Skerry Ordner, die Programme wie "
+                        L"Nextcloud, OneDrive oder Google Drive in Windows eingetragen haben. Ausgeschaltet "
+                        L"sucht Skerry nicht danach. Dateien liest und lädt es dabei nie.",
     .logoAndName = L"Logo und Name",
     .hubButton = L"Hub-Knopf",
     .viewButton = L"Ansicht-Knopf",
@@ -239,6 +247,10 @@ constexpr Texts German{
     .glassHint = L"Nicht verschwommen? Schalte in Windows die „Transparenzeffekte“ ein: Einstellungen > "
                  L"Personalisierung > Farben. Bis dahin zeigt Skerry stattdessen dein verschwommenes "
                  L"Hintergrundbild. Ein Klick öffnet die Seite.",
+    .glassClarity = L"Transparenz",
+    .glassBlur = L"Unschärfe",
+    .clearGlassHint =
+        L"Über 50 % Transparenz kann Text schwer zu lesen sein, je nachdem, was hinter dem Fenster liegt.",
     .mode = L"Modus",
     .light = L"Hell",
     .dark = L"Dunkel",
@@ -304,8 +316,11 @@ constexpr Texts German{
     .updateFoundSelfBuilt = L"Version {0} ist verfügbar: github.com/xcruell/Skerry/releases. Dieses Skerry "
                             L"ist selbst gebaut und kann sich nicht selbst aktualisieren.",
     .updateDownloading = L"Version {0} wird heruntergeladen: {1} %",
-    .updateDownloaded = L"Version {0} ist heruntergeladen und geprüft. Zum Installieren startet Skerry neu. "
-                        L"Die alten Programmdateien kommen in den Papierkorb.",
+    .updateDownloaded =
+        L"Version {0} ist heruntergeladen und geprüft. Sie wird installiert, sobald du Skerry schließt, oder "
+        L"sofort mit „{1}“. Die alten Programmdateien kommen in den Papierkorb.",
+    .updateBlocked = L"Schließe zuerst die anderen Fenster von Skerry und klicke dann noch einmal. Solange "
+                     L"sie offen sind, lässt sich das Programm nicht ersetzen.",
     .updateInstalling = L"Skerry startet neu …",
     .download = L"Herunterladen",
     .installAndRestart = L"Installieren und neu starten",

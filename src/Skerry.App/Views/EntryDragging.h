@@ -2,6 +2,7 @@
 
 #include "Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
+#include "Controls/DragPicture.h"
 #include "ViewModels/FolderTabs.h"
 
 namespace skerry
@@ -19,13 +20,15 @@ public:
     void Prepare(winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const& entries, ViewMode mode,
                  winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& args) const;
     void Start(winrt::Microsoft::UI::Xaml::UIElement const& entry,
-               winrt::Microsoft::UI::Xaml::DragStartingEventArgs const& args) const;
+               winrt::Microsoft::UI::Xaml::DragStartingEventArgs const& args);
 
 private:
     FolderTabs::Tab m_tab;
     winrt::Microsoft::UI::Xaml::Controls::ItemsView m_list;
     const UserSettings& m_settings;
     ErrorReporter& m_errors;
+    // Of the latest drag.
+    std::shared_ptr<DragPicture> m_picture;
 };
 
 } // namespace skerry

@@ -14,7 +14,9 @@ enum class WindowPart
     ViewButton,
     QuickAccess,
     ThisPc,
+    DrivesInThisPc,
     Drives,
+    CloudFolders,
 };
 
 // Which parts of the window are visible. Remembers it in the settings. Use it only on the UI thread.
@@ -30,10 +32,12 @@ public:
     struct Description
     {
         WindowPart part;
-        // In the settings file.
+        // In the settings file, for the parts that are visible until the user hides them.
         const wchar_t* id;
         Phrase<> Texts::* text;
         bool isInSidebar;
+        // For the parts that are hidden until the user wants to see them, instead of the id.
+        bool Settings::* isWanted{};
     };
     [[nodiscard]] static std::span<const Description> All() noexcept;
 
@@ -44,6 +48,7 @@ public:
     void Changed(winrt::event_token const& token) noexcept;
 
 private:
+    UserSettings& m_settings;
     HiddenEntries m_hidden;
     winrt::event<ChangedHandler> m_changed;
 };

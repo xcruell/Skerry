@@ -3,8 +3,13 @@
 #include <format>
 
 #include <Windows.h>
+#include <TlHelp32.h>
 #include <wil/resource.h>
 #include <wil/result.h>
+#include <wil/stl.h>
+#include <wil/win32_helpers.h>
+
+#include "Domain/FolderPath.h"
 
 namespace skerry
 {
@@ -61,6 +66,39 @@ void WaitForProcess(unsigned long processId)
         return;
     }
     THROW_LAST_ERROR_IF(WaitForSingleObject(process.get(), INFINITE) == WAIT_FAILED);
+}
+
+bool IsRunningElsewhere(const std::filesystem::path& program)
+{
+    const wil::unique_tool_help_snapshot processes{CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)};
+    THROW_LAST_ERROR_IF(!processes);
+    PROCESSENTRY32W entry{.dwSize = sizeof(entry)};
+    for (BOOL found = Process32FirstW(processes.get(), &entry); found;
+         found = Process32NextW(processes.get(), &entry))
+    {
+        // The list contains only file names, but those rule out almost everything.
+        if (entry.th32ProcessID == GetCurrentProcessId() ||
+            !IsSamePath(entry.szExeFile, program.filename().wstring()))
+        {
+            continue;
+        }
+        const wil::unique_process_handle process{
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)};
+        std::wstring path;
+        // Fails if it has just ended, or belongs to another user. Installing then reports files in use.
+        if (process && SUCCEEDED(wil::QueryFullProcessImageNameW(process.get(), 0, path)) &&
+            IsSamePath(path, program.wstring()))
+        {
+            return true;
+        }
+    }
+    THROW_LAST_ERROR_IF(GetLastError() != ERROR_NO_MORE_FILES);
+    return false;
+}
+
+bool IsWindowsShuttingDown() noexcept
+{
+    return GetSystemMetrics(SM_SHUTTINGDOWN) != 0;
 }
 
 } // namespace skerry

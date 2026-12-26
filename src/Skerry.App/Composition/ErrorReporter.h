@@ -19,6 +19,9 @@ public:
     // context names the failed operation in English, for the log.
     void Report(std::wstring_view context, std::wstring_view description) noexcept;
 
+    // Only writes to the log. For errors that cost nothing but decoration, where a message would disturb.
+    void Log(std::wstring_view context, std::wstring_view description);
+
     // Call only inside a catch block.
     void ReportCurrentException(std::wstring_view context) noexcept;
 

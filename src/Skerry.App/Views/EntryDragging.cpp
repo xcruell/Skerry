@@ -58,7 +58,8 @@ DataPackageOperation OperationsFor(OutsideDrop drop)
 
 // Other programs receive the files as objects of Windows, which takes a moment. WinUI waits for it.
 winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<DraggedEntry> entries,
-                                    winrt::com_ptr<FolderViewModel> folder, ErrorReporter& errors)
+                                    winrt::com_ptr<FolderViewModel> folder,
+                                    std::shared_ptr<DragPicture> picture, ErrorReporter& errors)
 {
     const auto deferral = args.GetDeferral();
     const auto complete = wil::scope_exit([&] { deferral.Complete(); });
@@ -95,6 +96,7 @@ winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<Drag
         // For example because another program has deleted the file in the meantime.
         args.Cancel(true);
         errors.Guard(L"Dragging", [&] {
+            picture->Remove();
             folder->ShowNotice(std::format(L"{} {}", CurrentTexts().draggingFailed(),
                                            FileError::FromHresult(error.code(), {}).Message()));
         });
@@ -103,6 +105,7 @@ winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<Drag
     {
         args.Cancel(true);
         errors.ReportCurrentException(L"Dragging");
+        errors.Guard(L"Dragging", [&] { picture->Remove(); });
     }
 }
 
@@ -127,7 +130,7 @@ void EntryDragging::Prepare(ItemsRepeater const& entries, ViewMode mode,
     }
 }
 
-void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& args) const
+void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& args)
 {
     m_errors.Guard(L"Dragging", [&] {
         const auto item = entry.as<FrameworkElement>().Tag().try_as<winrt::Skerry::FileItemViewModel>();
@@ -151,9 +154,13 @@ void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& a
             const auto file = selected.as<winrt::Skerry::FileItemViewModel>();
             entries.push_back({m_tab->folder->PathOf(file), file.IsFolder()});
         }
+        // Another program must not move a whole share.
+        const bool hasRoot = std::ranges::any_of(entries, IsRoot, &DraggedEntry::path);
         // Before waiting for the files: WinUI reads this as soon as this function returns.
-        args.AllowedOperations(OperationsFor(m_settings.Current().outsideDrop));
-        ProvideFiles(args, std::move(entries), m_tab->folder, m_errors);
+        args.AllowedOperations(hasRoot ? DataPackageOperation::Copy
+                                       : OperationsFor(m_settings.Current().outsideDrop));
+        m_picture = std::make_shared<DragPicture>(entry, args.GetPosition(entry), m_errors);
+        ProvideFiles(args, std::move(entries), m_tab->folder, m_picture, m_errors);
     });
 }
 

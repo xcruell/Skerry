@@ -19,7 +19,7 @@ constexpr WindowTheme Themes[]{
      .isFrosted = true,
      .saturation = 1.4f,
      .windowBlur = 24,
-     .paneBlur = 30,
+     .panelBlur = 30,
      .dark = {.window = 0x70,
               .pane = 0x0D,
               .card = 0x0D,
@@ -27,8 +27,7 @@ constexpr WindowTheme Themes[]{
               .highlight = 0x1C,
               .selection = 0x40,
               .dialog = 0xC0,
-              .brightEdge = 0x8C,
-              .darkEdge = 0x1A,
+              .popup = 0x99,
               .darkest = 0.03f,
               .lightest = 0.32f,
               .glow = 0.45,
@@ -40,8 +39,7 @@ constexpr WindowTheme Themes[]{
                .highlight = 0x99,
                .selection = 0x40,
                .dialog = 0xC0,
-               .brightEdge = 0xFF,
-               .darkEdge = 0x66,
+               .popup = 0x99,
                .darkest = 0.6f,
                .lightest = 1,
                .glow = 0.7,
@@ -61,6 +59,24 @@ std::span<const WindowTheme> WindowThemes() noexcept
     return Themes;
 }
 
+WindowTheme Adjust(const WindowTheme& theme, const GlassLook& look) noexcept
+{
+    WindowTheme adjusted = theme;
+    adjusted.windowBlur *= static_cast<float>(look.blur);
+    adjusted.panelBlur *= static_cast<float>(look.blur);
+    constexpr double Standard = GlassLook{}.clarity;
+    const double clarity = std::min(1.0, look.clarity / Standard);
+    adjusted.openness = std::max(0.0, (look.clarity - Standard) / (GlassLook::HighestClarity - Standard));
+    for (WindowTheme::Levels* levels : {&adjusted.dark, &adjusted.light})
+    {
+        for (uint8_t* level : {&levels->window, &levels->dialog, &levels->popup})
+        {
+            *level = static_cast<uint8_t>(std::lround(255 - (255 - *level) * clarity));
+        }
+    }
+    return adjusted;
+}
+
 ThemedPalette ApplyTheme(const WindowTheme& theme, const ColorPalette& palette, bool isDark) noexcept
 {
     const WindowTheme::Levels& levels = isDark ? theme.dark : theme.light;
@@ -70,23 +86,31 @@ ThemedPalette ApplyTheme(const WindowTheme& theme, const ColorPalette& palette, 
     const auto frost = [&](ColorValue color, uint8_t alpha) {
         return theme.isFrosted ? ColorValue{alpha, 255, 255, 255} : WithAlpha(color, alpha);
     };
-    const bool showsDesktop = levels.window < 255;
+    // Behind the window as well as behind menus, there can be anything.
+    const auto limit = [&](ColorValue tint, uint8_t alpha, float blur) {
+        return GlassMaterial{.tint = WithAlpha(tint, alpha),
+                             .darkest = levels.darkest,
+                             .lightest = levels.lightest,
+                             .saturation = theme.saturation,
+                             .blur = blur};
+    };
     ThemedPalette result{
         .colors = palette,
-        .window = WithAlpha(palette.windowBackground, showsDesktop ? 0 : 255),
-        .pane = {.tint = frost(palette.surface, levels.pane), .blur = theme.paneBlur},
-        .dialog = {.tint = WithAlpha(palette.surface, levels.dialog), .blur = theme.paneBlur},
+        .window = WithAlpha(palette.windowBackground, theme.isClear ? 0 : 255),
+        .pane = frost(palette.surface, levels.pane),
+        .dialog = {.tint = WithAlpha(palette.surface, levels.dialog), .blur = theme.panelBlur},
         .card = frost(palette.windowBackground, levels.card),
-        .brightEdge = {levels.brightEdge, 255, 255, 255},
-        .darkEdge = {levels.darkEdge, 255, 255, 255},
-        .popup = palette.surface};
-    if (showsDesktop)
+        .popup = palette.surface,
+        .popupGlass = limit(palette.surface, levels.popup, theme.panelBlur)};
+    // Even if it is opaque: setting up the glass again would take a moment, in which the window has a hole.
+    if (theme.isClear)
     {
-        result.desktop = GlassMaterial{.tint = WithAlpha(palette.windowBackground, levels.window),
-                                       .darkest = levels.darkest,
-                                       .lightest = levels.lightest,
-                                       .saturation = theme.saturation,
-                                       .blur = theme.windowBlur};
+        GlassMaterial desktop = limit(palette.windowBackground, levels.window, theme.windowBlur);
+        const float rest = static_cast<float>(1 - theme.openness);
+        desktop.tint.alpha = static_cast<uint8_t>(std::lround(desktop.tint.alpha * rest));
+        desktop.darkest *= rest;
+        desktop.lightest = 1 - (1 - desktop.lightest) * rest;
+        result.desktop = desktop;
     }
     result.colors.surface = frost(palette.surface, levels.surface);
     result.colors.surfaceHover = frost(palette.surfaceHover, levels.highlight);
@@ -103,15 +127,18 @@ ThemedPalette ApplyTheme(const WindowTheme& theme, const ColorPalette& palette, 
 std::vector<ColorValue> TextBackgrounds(const WindowTheme& theme, const ThemedPalette& palette)
 {
     const ColorPalette& colors = palette.colors;
-    std::vector<ColorValue> windows;
-    if (palette.desktop)
-    {
-        // The strongest colors there are.
+    // Lets the strongest colors there are shine through.
+    const auto addAll = [](std::vector<ColorValue>& visible, const GlassMaterial& glass) {
         for (int color = 0; color < 8; ++color)
         {
             const auto channel = [color](int bit) { return static_cast<uint8_t>(color & bit ? 255 : 0); };
-            windows.push_back(SeeThrough(*palette.desktop, {255, channel(1), channel(2), channel(4)}));
+            visible.push_back(SeeThrough(glass, {255, channel(1), channel(2), channel(4)}));
         }
+    };
+    std::vector<ColorValue> windows;
+    if (palette.desktop)
+    {
+        addAll(windows, *palette.desktop);
     }
     else
     {
@@ -129,11 +156,15 @@ std::vector<ColorValue> TextBackgrounds(const WindowTheme& theme, const ThemedPa
         }
     }
     std::vector<ColorValue> panes;
-    std::ranges::transform(behind, std::back_inserter(panes),
-                           [&](ColorValue color) { return Blend(palette.pane.tint, color); });
-    if (!theme.isClear)
+    for (const ColorValue color : theme.isClear ? windows : behind)
     {
-        panes.push_back(Blend(colors.cornerGlow, palette.pane.tint));
+        const ColorValue pane = Blend(palette.pane, color);
+        panes.push_back(pane);
+        panes.push_back(Blend(colors.cornerGlow, pane));
+        if (theme.isClear)
+        {
+            panes.push_back(Blend(colors.windowGlow, pane));
+        }
     }
 
     std::vector<ColorValue> backgrounds = panes;
@@ -144,6 +175,7 @@ std::vector<ColorValue> TextBackgrounds(const WindowTheme& theme, const ThemedPa
     }
     // The sidebar has no pane.
     backgrounds.insert(backgrounds.end(), behind.begin(), behind.end());
+    addAll(backgrounds, palette.popupGlass);
     const size_t count = backgrounds.size();
     for (size_t index = 0; index < count; ++index)
     {
@@ -153,6 +185,8 @@ std::vector<ColorValue> TextBackgrounds(const WindowTheme& theme, const ThemedPa
         }
     }
     backgrounds.push_back(palette.popup);
+    // Text fields in panels.
+    backgrounds.push_back(Blend(palette.card, palette.popup));
     return backgrounds;
 }
 

@@ -10,6 +10,8 @@
 #include <winhttp.h>
 #include <wil/resource.h>
 #include <wil/result.h>
+#include <wil/stl.h>
+#include <wil/win32_helpers.h>
 
 #include "Domain/VersionNumber.h"
 #include "Platform/ProgramStart.h"
@@ -200,8 +202,44 @@ public:
         Assert::AreEqual(
             7ul, *StartOptions::Parse((L"Skerry.exe " + installed.Arguments()).c_str()).finishedInstaller);
 
+        for (StartOptions options : {install, installed})
+        {
+            for (const bool opensWindow : {true, false})
+            {
+                options.opensWindow = opensWindow;
+                const auto again = StartOptions::Parse((L"Skerry.exe " + options.Arguments()).c_str());
+                Assert::AreEqual(opensWindow, again.opensWindow);
+                Assert::AreEqual(options.installation.has_value(), again.installation.has_value());
+                Assert::AreEqual(options.finishedInstaller.has_value(), again.finishedInstaller.has_value());
+            }
+        }
+
         const auto normal = StartOptions::Parse(L"Skerry.exe C:\\Ordner");
         Assert::IsFalse(normal.installation || normal.finishedInstaller);
+        Assert::IsTrue(normal.opensWindow);
+    }
+
+    TEST_METHOD(OtherProcessesOfAProgramAreFound)
+    {
+        const auto own = wil::GetModuleFileNameW<std::wstring>();
+        const TestFolder folder;
+        // Same name, other folder.
+        Assert::IsFalse(IsRunningElsewhere(folder.Path() / fs::path{own}.filename()));
+
+        wchar_t system[MAX_PATH]{};
+        Assert::AreNotEqual(0u, GetSystemDirectoryW(system, ARRAYSIZE(system)));
+        const fs::path copy = folder.Path() / L"SkerryWait.exe";
+        fs::copy_file(fs::path{system} / L"PING.EXE", copy);
+        Assert::IsFalse(IsRunningElsewhere(copy));
+        std::wstring command = std::format(L"\"{}\" -n 30 127.0.0.1", copy.wstring());
+        STARTUPINFOW startup{.cb = sizeof(startup)};
+        wil::unique_process_information process;
+        Assert::IsTrue(CreateProcessW(copy.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                                      nullptr, nullptr, &startup, &process));
+        const bool isFound = IsRunningElsewhere(copy);
+        Assert::IsTrue(TerminateProcess(process.hProcess, 0));
+        Assert::AreEqual(WAIT_OBJECT_0, WaitForSingleObject(process.hProcess, INFINITE));
+        Assert::IsTrue(isFound);
     }
 
     TEST_METHOD(ZipFilesAreUnpacked)

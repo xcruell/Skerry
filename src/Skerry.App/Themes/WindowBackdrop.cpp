@@ -3,7 +3,6 @@
 
 #include <DispatcherQueue.h>
 #include <winrt/Windows.UI.h>
-#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Microsoft.UI.Composition.h>
 
 #include "Themes/GlassEffect.h"
@@ -26,39 +25,60 @@ WindowBackdrop::WindowBackdrop()
 
 void WindowBackdrop::Show(const std::optional<GlassMaterial>& glass)
 {
-    m_glass = glass;
-    for (const Target& target : m_targets)
+    if (glass == m_glass)
     {
-        Fill(target);
+        return;
+    }
+    // A new brush needs a moment, in which the desktop would be visible without the glass.
+    const bool canChange = glass && m_glass && glass->saturation == m_glass->saturation;
+    m_glass = glass;
+    for (Window& window : m_windows)
+    {
+        if (!canChange)
+        {
+            Fill(window);
+            continue;
+        }
+        const auto properties = window.glass.Properties();
+        for (const auto& [name, value] : ChangeableProperties(*glass))
+        {
+            properties.InsertScalar(name, value);
+        }
     }
 }
 
 void WindowBackdrop::OnTargetConnected(Target const& target, winrt::Microsoft::UI::Xaml::XamlRoot const&)
 {
-    m_targets.push_back(target);
-    Fill(target);
+    Fill(m_windows.emplace_back(target));
 }
 
 void WindowBackdrop::OnTargetDisconnected(Target const& target)
 {
-    std::erase(m_targets, target);
+    std::erase_if(m_windows, [&](const Window& window) { return window.target == target; });
     target.SystemBackdrop(nullptr);
 }
 
-void WindowBackdrop::Fill(Target const& target) const
+void WindowBackdrop::Fill(Window& window) const
 {
     const Compositor compositor;
     if (!m_glass)
     {
-        target.SystemBackdrop(compositor.CreateColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
+        window.glass = nullptr;
+        window.target.SystemBackdrop(compositor.CreateColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
         return;
     }
     constexpr const wchar_t* Source = L"Desktop";
-    const auto brush =
-        compositor.CreateEffectFactory(CreateGlassEffect(*m_glass, CompositionEffectSourceParameter{Source}))
-            .CreateBrush();
-    brush.SetSourceParameter(Source, compositor.CreateHostBackdropBrush());
-    target.SystemBackdrop(brush);
+    std::vector<winrt::hstring> changeable;
+    for (const auto& [name, value] : ChangeableProperties(*m_glass))
+    {
+        changeable.push_back(name);
+    }
+    window.glass = compositor
+                       .CreateEffectFactory(
+                           CreateGlassEffect(*m_glass, CompositionEffectSourceParameter{Source}), changeable)
+                       .CreateBrush();
+    window.glass.SetSourceParameter(Source, compositor.CreateHostBackdropBrush());
+    window.target.SystemBackdrop(window.glass);
 }
 
 } // namespace skerry

@@ -12,6 +12,7 @@
 #include <wil/result.h>
 
 #include "Domain/FileName.h"
+#include "Domain/FolderPath.h"
 #include "Domain/Result.h"
 #include "Operations/OperationRecorder.h"
 #include "Shell/ShellItems.h"
@@ -94,6 +95,14 @@ std::optional<FileError> CheckTarget(const std::vector<std::wstring>& paths, con
     return std::nullopt;
 }
 
+// Windows would try to empty a drive or share if it cannot delete or move it as a whole.
+std::optional<FileError> CheckRemovable(const std::vector<std::wstring>& paths)
+{
+    const auto root = std::ranges::find_if(paths, IsRoot);
+    return root == paths.end() ? std::nullopt
+                               : std::optional{FileError::FromWin32(ERROR_ACCESS_DENIED, *root)};
+}
+
 std::optional<FileError> ForEachItem(const std::vector<std::wstring>& paths,
                                      const std::function<HRESULT(IShellItem* item)>& add)
 {
@@ -155,6 +164,10 @@ void FileOperationService::Move(std::vector<std::wstring> paths, std::wstring fo
                 {
                     return error;
                 }
+                if (auto error = CheckRemovable(paths))
+                {
+                    return error;
+                }
                 const auto target = FindShellItem(folder);
                 if (!target.HasValue())
                 {
@@ -177,6 +190,10 @@ void FileOperationService::Rename(std::vector<Renaming> renamings, Completion co
                 for (const Renaming& renaming : renamings)
                 {
                     if (auto error = CheckName(renaming.newName))
+                    {
+                        return error;
+                    }
+                    if (auto error = CheckRemovable({renaming.path}))
                     {
                         return error;
                     }
@@ -217,7 +234,10 @@ void FileOperationService::Recycle(std::vector<std::wstring> paths, Completion c
 {
     m_thread.Post([=, dialogs = m_dialogs] {
         completed(Run(dialogs, {RecycleFlags}, [&](IFileOperation& operation) {
-            return ForEachItem(paths, [&](IShellItem* item) { return operation.DeleteItem(item, nullptr); });
+            const auto error = CheckRemovable(paths);
+            return error ? error : ForEachItem(paths, [&](IShellItem* item) {
+                return operation.DeleteItem(item, nullptr);
+            });
         }));
     });
 }
@@ -226,7 +246,10 @@ void FileOperationService::DeletePermanently(std::vector<std::wstring> paths, Co
 {
     m_thread.Post([=, dialogs = m_dialogs] {
         completed(Run(dialogs, {FOF_NOCONFIRMATION, {}, true}, [&](IFileOperation& operation) {
-            return ForEachItem(paths, [&](IShellItem* item) { return operation.DeleteItem(item, nullptr); });
+            const auto error = CheckRemovable(paths);
+            return error ? error : ForEachItem(paths, [&](IShellItem* item) {
+                return operation.DeleteItem(item, nullptr);
+            });
         }));
     });
 }

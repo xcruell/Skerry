@@ -15,6 +15,11 @@
         <Setter Property="MinWidth" Value="{StaticResource MenuMinWidth}" />
     </Style>
 
+    <!-- For menus that stay inside the window. -->
+    <Style x:Key="GlassMenuStyle" BasedOn="{StaticResource MenuStyle}" TargetType="MenuFlyoutPresenter">
+        <Setter Property="Background" Value="{ThemeResource PopupGlass}" />
+    </Style>
+
     <Style x:Key="MenuSeparatorStyle" TargetType="MenuFlyoutSeparator">
         <Setter Property="Template">
             <Setter.Value>

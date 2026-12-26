@@ -20,4 +20,10 @@ namespace skerry
 // Returns at once if there is no such process any more.
 void WaitForProcess(unsigned long processId);
 
+// Whether another process than this one runs this program file.
+[[nodiscard]] bool IsRunningElsewhere(const std::filesystem::path& program);
+
+// A program that starts now may be ended at any moment.
+[[nodiscard]] bool IsWindowsShuttingDown() noexcept;
+
 } // namespace skerry

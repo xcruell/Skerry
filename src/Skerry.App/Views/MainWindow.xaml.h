@@ -6,6 +6,7 @@
 #include "Controls/SplitPanes.h"
 #include "ViewModels/FolderTabs.h"
 #include "ViewModels/HubViewModel.h"
+#include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/SidebarViewModel.h"
 #include "Views/FolderView.xaml.h"
 #include "Views/WindowFrame.h"
@@ -59,6 +60,7 @@ private:
 
     skerry::AppServices& m_services;
     com_ptr<skerry::SidebarViewModel> m_sidebar;
+    com_ptr<skerry::CloudFoldersViewModel> m_cloud;
     com_ptr<skerry::HubViewModel> m_hub;
     com_ptr<skerry::FolderTabs> m_tabs;
     event_token m_tabsChanged;

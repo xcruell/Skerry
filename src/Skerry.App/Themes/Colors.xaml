@@ -13,15 +13,10 @@
             <SolidColorBrush x:Key="WindowBackground" />
             <!-- Behind everything. Transparent if the desktop shines through the window. -->
             <SolidColorBrush x:Key="Window" />
+            <SolidColorBrush x:Key="Pane" />
             <!-- These blur what lies behind them if the theme is clear. Otherwise they are ordinary colors. -->
-            <skerry:GlassBrush x:Key="Pane" />
             <skerry:GlassBrush x:Key="DialogBackground" />
-            <!-- The light on the edge of a pane, brightest at the top left. -->
-            <LinearGradientBrush x:Key="PaneEdge" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Offset="0" />
-                <GradientStop Offset="0.4" />
-                <GradientStop Offset="1" />
-            </LinearGradientBrush>
+            <skerry:GlassBrush x:Key="PopupGlass" />
             <SolidColorBrush x:Key="Card" />
             <SolidColorBrush x:Key="Popup" />
             <SolidColorBrush x:Key="Surface" />
@@ -39,13 +34,13 @@
             <RadialGradientBrush x:Key="CornerGlow" Center="1,1" GradientOrigin="1,1" RadiusX="0.5" RadiusY="0.7" />
 
             <!-- Colors of the controls that come with WinUI. -->
-            <StaticResource x:Key="TextControlBackground" ResourceKey="WindowBackground" />
+            <StaticResource x:Key="TextControlBackground" ResourceKey="Card" />
             <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="SurfaceHover" />
-            <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="WindowBackground" />
+            <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Card" />
             <StaticResource x:Key="TextControlForeground" ResourceKey="TextPrimary" />
             <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="TextPrimary" />
             <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="TextPrimary" />
-            <StaticResource x:Key="TextControlBorderBrush" ResourceKey="WindowBackground" />
+            <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Card" />
             <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="SurfaceHover" />
             <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Accent" />
             <StaticResource x:Key="SliderTrackFill" ResourceKey="Track" />
@@ -63,15 +58,10 @@
             <SolidColorBrush x:Key="WindowBackground" />
             <!-- Behind everything. Transparent if the desktop shines through the window. -->
             <SolidColorBrush x:Key="Window" />
+            <SolidColorBrush x:Key="Pane" />
             <!-- These blur what lies behind them if the theme is clear. Otherwise they are ordinary colors. -->
-            <skerry:GlassBrush x:Key="Pane" />
             <skerry:GlassBrush x:Key="DialogBackground" />
-            <!-- The light on the edge of a pane, brightest at the top left. -->
-            <LinearGradientBrush x:Key="PaneEdge" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Offset="0" />
-                <GradientStop Offset="0.4" />
-                <GradientStop Offset="1" />
-            </LinearGradientBrush>
+            <skerry:GlassBrush x:Key="PopupGlass" />
             <SolidColorBrush x:Key="Card" />
             <SolidColorBrush x:Key="Popup" />
             <SolidColorBrush x:Key="Surface" />
@@ -89,13 +79,13 @@
             <RadialGradientBrush x:Key="CornerGlow" Center="1,1" GradientOrigin="1,1" RadiusX="0.5" RadiusY="0.7" />
 
             <!-- Colors of the controls that come with WinUI. -->
-            <StaticResource x:Key="TextControlBackground" ResourceKey="WindowBackground" />
+            <StaticResource x:Key="TextControlBackground" ResourceKey="Card" />
             <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="SurfaceHover" />
-            <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="WindowBackground" />
+            <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Card" />
             <StaticResource x:Key="TextControlForeground" ResourceKey="TextPrimary" />
             <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="TextPrimary" />
             <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="TextPrimary" />
-            <StaticResource x:Key="TextControlBorderBrush" ResourceKey="WindowBackground" />
+            <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Card" />
             <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="SurfaceHover" />
             <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Accent" />
             <StaticResource x:Key="SliderTrackFill" ResourceKey="Track" />
@@ -114,9 +104,9 @@
             <SolidColorBrush x:Key="Pane" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="Window" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="DialogBackground" Color="{ThemeResource SystemColorWindowColor}" />
-            <SolidColorBrush x:Key="PaneEdge" Color="Transparent" />
             <SolidColorBrush x:Key="Card" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="Popup" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="PopupGlass" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="Surface" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="SurfaceHover" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="TextPrimary" Color="{ThemeResource SystemColorWindowTextColor}" />

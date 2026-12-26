@@ -8,6 +8,7 @@
 #include "Controls/RenameBox.h"
 #include "Controls/RepeaterElements.h"
 #include "Controls/SelectionRectangle.h"
+#include "Domain/FileTypes.h"
 #include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 #include "ViewModels/FileItemViewModel.h"
@@ -495,13 +496,21 @@ void FolderItemsView::ShowPreview(Skerry::FileItemViewModel const& item)
         *this, *FileAt(*index),
         [weakSelf = get_weak(), index](int direction) -> std::optional<skerry::PreviewedFile> {
             const auto self = weakSelf.get();
-            const auto next = self ? self->FileAt(*index + direction) : std::nullopt;
-            if (next)
+            for (int32_t next = *index + direction; self; next += direction)
             {
-                *index += direction;
-                skerry::SelectOnly(self->ItemsList(), *index);
+                const auto file = self->FileAt(next);
+                if (!file)
+                {
+                    break;
+                }
+                if (skerry::PreviewKindOf(file->item) != skerry::PreviewKind::None)
+                {
+                    *index = next;
+                    skerry::SelectOnly(self->ItemsList(), next);
+                    return file;
+                }
             }
-            return next;
+            return std::nullopt;
         },
         [weakSelf = get_weak(), index] {
             const auto self = weakSelf.get();

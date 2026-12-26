@@ -29,7 +29,8 @@ private:
     void ConnectThemes();
     // Glass is only blurred if Windows is set up for it.
     void ConnectGlassHint();
-    void ShowGlassHint();
+    void AddGlassSliders();
+    void ShowGlassOptions();
     void ConnectCustomColors();
     void AddColorButton(const wchar_t* name, std::function<uint32_t(const skerry::CustomColors&)> read,
                         std::function<void(skerry::CustomColors&, uint32_t)> write);

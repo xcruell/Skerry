@@ -3,6 +3,7 @@
 
 #include "Composition/UiThread.h"
 #include "Domain/DropAction.h"
+#include "Domain/FileTypes.h"
 #include "Domain/FolderPath.h"
 #include "Language/Language.h"
 #include "ViewModels/FileItemViewModel.h"
@@ -64,7 +65,13 @@ void FileOperationsViewModel::Select(std::vector<Item> items)
 
 bool FileOperationsViewModel::HasSelection() const
 {
-    return CanCreate() && !m_selection.empty() && m_selectionFolder == m_folder->Folder();
+    return m_folder->State() == FolderState::Ready && !m_selection.empty() &&
+           m_selectionFolder == m_folder->Folder();
+}
+
+bool FileOperationsViewModel::CanChangeSelection() const
+{
+    return HasSelection() && std::ranges::none_of(SelectedPaths(), IsRoot);
 }
 
 std::wstring FileOperationsViewModel::DescribeSelection() const
@@ -87,7 +94,7 @@ std::wstring FileOperationsViewModel::DescribeSelection() const
 bool FileOperationsViewModel::CanRename() const
 {
     // Names for several entries depend on all others in the same folder. Those of subfolders are not known.
-    return HasSelection() &&
+    return CanChangeSelection() &&
            (m_selection.size() == 1 || std::ranges::all_of(m_selection, [](const Item& item) {
                 return winrt::get_self<ItemImplementation>(item)->Item().location.empty();
             }));
@@ -95,7 +102,7 @@ bool FileOperationsViewModel::CanRename() const
 
 bool FileOperationsViewModel::CanCreate() const
 {
-    return m_folder->State() == FolderState::Ready;
+    return m_folder->State() == FolderState::Ready && !IsServer(m_folder->Folder().Text());
 }
 
 bool FileOperationsViewModel::CanPaste() const
@@ -266,7 +273,9 @@ FileOperationsViewModel::RenameBatch FileOperationsViewModel::SelectedBatch() co
 
 bool FileOperationsViewModel::CanPreview() const
 {
-    return HasSelection();
+    return HasSelection() &&
+           PreviewKindOf(winrt::get_self<ItemImplementation>(m_selection.front())->Item()) !=
+               PreviewKind::None;
 }
 
 void FileOperationsViewModel::Preview()

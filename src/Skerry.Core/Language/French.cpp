@@ -10,6 +10,7 @@ constexpr Texts French{
     .close = L"Fermer",
     .cancel = L"Annuler",
     .address = L"Adresse",
+    .foldersAbove = L"Dossiers parents",
     .folderContents = L"Contenu du dossier",
     .searchHere = L"Rechercher dans ce dossier",
     .quickActions = L"Actions rapides",
@@ -226,6 +227,14 @@ constexpr Texts French{
     .mouseAndKeyboard = L"Souris et clavier",
     .visibleInHeader = L"Afficher dans l’en-tête",
     .visibleInSidebar = L"Afficher dans la barre latérale",
+    .drivesInThisPc = L"Lecteurs dans « Ce PC »",
+    .cloudFolders = L"Dossiers cloud",
+    .noCloudFolders = L"Aucun dossier cloud trouvé.",
+    .noCloudServiceChosen = L"Aucun service n’est activé.",
+    .cloudFoldersHint =
+        L"Si « Dossiers cloud » est activé, Skerry cherche les dossiers que des programmes comme Nextcloud, "
+        L"OneDrive ou Google Drive ont enregistrés dans Windows. Sinon, Skerry ne les cherche pas. Il ne lit "
+        L"ni ne télécharge jamais de fichiers pour cela.",
     .logoAndName = L"Logo et nom",
     .hubButton = L"Bouton du hub",
     .viewButton = L"Bouton d’affichage",
@@ -237,6 +246,10 @@ constexpr Texts French{
     .glassHint = L"Pas de flou ? Activez les « Effets de transparence » dans Windows : Paramètres > "
                  L"Personnalisation > Couleurs. D’ici là, Skerry affiche à la place votre arrière-plan du "
                  L"Bureau flouté. Cliquez pour ouvrir cette page.",
+    .glassClarity = L"Transparence",
+    .glassBlur = L"Flou",
+    .clearGlassHint = L"Au-delà de 50 % de transparence, le texte peut être difficile à lire selon ce qui se "
+                      L"trouve derrière la fenêtre.",
     .mode = L"Mode",
     .light = L"Clair",
     .dark = L"Sombre",
@@ -304,8 +317,11 @@ constexpr Texts French{
     .updateFoundSelfBuilt = L"La version {0} est disponible : github.com/xcruell/Skerry/releases. Ce Skerry "
                             L"a été compilé à partir des sources et ne peut pas se mettre à jour lui-même.",
     .updateDownloading = L"Téléchargement de la version {0} : {1} %",
-    .updateDownloaded = L"La version {0} a été téléchargée et vérifiée. Skerry redémarre pour l’installer. "
-                        L"Les anciens fichiers du programme vont dans la corbeille.",
+    .updateDownloaded =
+        L"La version {0} est téléchargée et vérifiée. Elle sera installée dès que vous fermerez Skerry, ou "
+        L"tout de suite avec « {1} ». Les anciens fichiers du programme vont dans la corbeille.",
+    .updateBlocked = L"Fermez d’abord les autres fenêtres de Skerry, puis cliquez à nouveau. Tant qu’elles "
+                     L"sont ouvertes, le programme ne peut pas être remplacé.",
     .updateInstalling = L"Skerry redémarre…",
     .download = L"Télécharger",
     .installAndRestart = L"Installer et redémarrer",

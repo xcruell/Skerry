@@ -3,6 +3,7 @@
 
 #include "Domain/BatchNames.h"
 #include "Domain/FileItemFormatter.h"
+#include "Domain/FileTypes.h"
 #include "Domain/FolderPath.h"
 #include "Domain/NavigationHistory.h"
 #include "Domain/SectionHeights.h"
@@ -50,15 +51,16 @@ public:
         AssertParses(L"C:\\a\\..\\b\\.\\c\\\\", L"C:\\b\\c");
         AssertParses(L"%SystemDrive%\\x", L"C:\\x");
         AssertParses(L"\\\\server\\share\\", L"\\\\server\\share");
+        AssertParses(L"\\\\server", L"\\\\server");
+        AssertParses(L"//192.168.0.1/", L"\\\\192.168.0.1");
         AssertParses(L"\\\\?\\C:\\long", L"C:\\long");
         AssertParses(L"\\\\?\\UNC\\server\\share\\x", L"\\\\server\\share\\x");
     }
 
     TEST_METHOD(RejectsWhatIsNotAnAbsoluteFolder)
     {
-        for (const wchar_t* input :
-             {L"", L"   ", L"Users", L"\\Users", L"C:Users", L"\\\\server", L"\\\\server\\", L"C:\\a*",
-              L"C:\\a|b", L"\\\\.\\C:", L"https://example.com"})
+        for (const wchar_t* input : {L"", L"   ", L"Users", L"\\Users", L"C:Users", L"\\\\", L"\\\\.",
+                                     L"C:\\a*", L"C:\\a|b", L"\\\\.\\C:", L"https://example.com"})
         {
             const auto result = FolderPath::Parse(input);
             Assert::IsFalse(result.HasValue(), input);
@@ -77,7 +79,39 @@ public:
 
         const FolderPath shareFolder = Folder(L"\\\\server\\share\\x");
         Assert::AreEqual(L"\\\\server\\share", shareFolder.Parent()->Text().c_str());
-        Assert::IsFalse(shareFolder.Parent()->Parent().has_value());
+        Assert::AreEqual(L"share", shareFolder.Parent()->Name().c_str());
+        const FolderPath server = shareFolder.Parent()->Parent().value();
+        Assert::AreEqual(L"\\\\server", server.Text().c_str());
+        Assert::AreEqual(L"\\\\server", server.Name().c_str());
+        Assert::AreEqual(L"\\\\server\\share", server.PathOf(L"share").c_str());
+        Assert::IsFalse(server.Parent().has_value());
+    }
+
+    TEST_METHOD(KnowsDrivesSharesAndServers)
+    {
+        for (const wchar_t* root : {L"C:\\", L"\\\\server\\share", L"\\\\server"})
+        {
+            Assert::IsTrue(IsRoot(root) && RootOf(root) == root, root);
+        }
+        Assert::IsFalse(IsRoot(L"C:\\a") || IsRoot(L"\\\\server\\share\\a") || IsRoot(L""));
+        Assert::IsTrue(IsServer(L"\\\\server"));
+        Assert::IsFalse(IsServer(L"\\\\server\\share") || IsServer(L"C:\\"));
+    }
+
+    TEST_METHOD(KnowsEveryFolderOnTheWay)
+    {
+        const auto trail = [](std::wstring_view path) {
+            std::wstring all;
+            for (const FolderPath& folder : Folder(path).Trail())
+            {
+                all += folder.Text() + L"|";
+            }
+            return all;
+        };
+        Assert::AreEqual(L"C:\\|C:\\this|C:\\this\\is|", trail(L"C:\\this\\is").c_str());
+        Assert::AreEqual(L"C:\\|", trail(L"C:\\").c_str());
+        Assert::AreEqual(L"\\\\server|\\\\server\\share|\\\\server\\share\\x|",
+                         trail(L"\\\\server\\share\\x").c_str());
     }
 
     TEST_METHOD(JoinsEntriesWithExactlyOneBackslash)
@@ -189,6 +223,36 @@ public:
                        std::wstring::npos);
         Assert::AreEqual(L"File", DescribeType({.name = L"ohne"}).c_str());
         Assert::AreEqual(L"File", DescribeType({.name = L"punkt."}).c_str());
+    }
+};
+
+TEST_CLASS(FileTypesTests)
+{
+public:
+    TEST_METHOD(OnlyImagesAndTextsHaveAPreview)
+    {
+        const auto kindOf = [](const wchar_t* name) { return PreviewKindOf({.name = name}); };
+        for (const wchar_t* name : {L"a.png", L"A.JPG", L"logo.svg", L"photo.heic", L"app.ico"})
+        {
+            Assert::IsTrue(kindOf(name) == PreviewKind::Image, name);
+        }
+        for (const wchar_t* name :
+             {L"a.txt", L"Notes.MD", L"main.cpp", L".gitignore", L"LICENSE", L"b.tar.json"})
+        {
+            Assert::IsTrue(kindOf(name) == PreviewKind::Text, name);
+        }
+        for (const wchar_t* name : {L"setup.exe", L"Game.lnk", L"colors.act", L"art.psd", L"a.zip",
+                                    L"unknown", L"", L".", L"a.", L"a.txt .md b", L"txt"})
+        {
+            Assert::IsTrue(kindOf(name) == PreviewKind::None, name);
+        }
+        Assert::IsTrue(PreviewKindOf({.name = L"pictures.png", .isFolder = true}) == PreviewKind::None);
+    }
+
+    TEST_METHOD(OnlyTheNameCountsForTheExtension)
+    {
+        Assert::IsTrue(IsImageFile(L"C:\\folder.txt\\a.PNG") && !IsImageFile(L"C:\\folder.png\\a"));
+        Assert::IsTrue(IsSvgFile(L"C:\\a.Svg") && !IsSvgFile(L"C:\\svg"));
     }
 };
 

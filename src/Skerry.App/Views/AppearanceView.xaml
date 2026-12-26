@@ -7,20 +7,20 @@
         <Border Style="{StaticResource SettingsCardStyle}">
             <StackPanel>
                 <ToggleButton x:Name="ThemeHeading" Style="{StaticResource SettingsSectionStyle}" />
-                <StackPanel
-                    x:Name="ThemeContent"
-                    Margin="{StaticResource SettingsContentMargin}"
-                    Orientation="Horizontal">
-                    <StackPanel x:Name="ThemeChoices" Orientation="Horizontal" />
-                    <Button
-                        x:Name="GlassHintButton"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource ToolbarButtonStyle}">
-                        <Image
-                            x:Name="GlassHintIcon"
-                            Width="{StaticResource ToolbarIconSize}"
-                            Height="{StaticResource ToolbarIconSize}" />
-                    </Button>
+                <StackPanel x:Name="ThemeContent" Margin="{StaticResource SettingsContentMargin}">
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel x:Name="ThemeChoices" Orientation="Horizontal" />
+                        <Button
+                            x:Name="GlassHintButton"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource ToolbarButtonStyle}">
+                            <Image
+                                x:Name="GlassHintIcon"
+                                Width="{StaticResource ToolbarIconSize}"
+                                Height="{StaticResource ToolbarIconSize}" />
+                        </Button>
+                    </StackPanel>
+                    <StackPanel x:Name="GlassOptions" />
                 </StackPanel>
             </StackPanel>
         </Border>

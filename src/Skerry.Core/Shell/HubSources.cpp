@@ -79,8 +79,8 @@ HubItem DescribeTarget(const std::wstring& path)
 {
     // If the target is missing, it becomes a file. Opening it then shows the reason.
     const DWORD attributes = GetFileAttributesW(ToExtendedPath(path).c_str());
-    return ItemFor(path, attributes != INVALID_FILE_ATTRIBUTES &&
-                             WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY));
+    return ItemFor(path, IsServer(path) || (attributes != INVALID_FILE_ATTRIBUTES &&
+                                            WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY)));
 }
 
 Result<std::vector<HubItem>> ReadDesktop()

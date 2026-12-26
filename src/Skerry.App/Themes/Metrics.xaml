@@ -21,7 +21,6 @@
     <Thickness x:Key="ContentMargin">0,0,8,8</Thickness>
     <CornerRadius x:Key="WindowRadius">14</CornerRadius>
     <CornerRadius x:Key="SurfaceRadius">14</CornerRadius>
-    <Thickness x:Key="PaneEdgeThickness">1</Thickness>
 
     <Thickness x:Key="TitleBarCenterMargin">8,0,4,0</Thickness>
     <!-- A margin and the three navigation buttons. They end where the sidebar ends, so that the address lies
@@ -29,6 +28,10 @@
     <x:Double x:Key="NavigationWidth">128</x:Double>
     <!-- The space on the right is for the button that reads the folder again. -->
     <Thickness x:Key="AddressPadding">10,5,36,6</Thickness>
+    <!-- The names in the address begin where its text does. On the right, some space remains to click on. -->
+    <Thickness x:Key="CrumbsMargin">4,0,48,0</Thickness>
+    <Thickness x:Key="CrumbInset">0,3,0,3</Thickness>
+    <Thickness x:Key="CrumbTextMargin">7,0,7,3</Thickness>
     <x:Double x:Key="AddressButtonWidth">34</x:Double>
     <x:Double x:Key="AddressButtonHeight">32</x:Double>
     <Thickness x:Key="AddressButtonInset">3</Thickness>
@@ -111,6 +114,8 @@
     <x:Double x:Key="SidebarIconTileSize">44</x:Double>
     <x:Double x:Key="SidebarIconOnlySize">24</x:Double>
     <Thickness x:Key="SidebarRowPadding">10,0,10,0</Thickness>
+    <!-- For the entries of a folder below it. -->
+    <Thickness x:Key="SidebarIndent">18,0,0,0</Thickness>
     <Thickness x:Key="SidebarTileTextMargin">4,0,4,0</Thickness>
     <x:Double x:Key="SidebarIconSize">32</x:Double>
     <Thickness x:Key="DrivePadding">12,10,12,10</Thickness>
@@ -227,6 +232,8 @@
     <x:Double x:Key="SizeSliderStep">1</x:Double>
     <!-- One setting, and the plate behind several. -->
     <Thickness x:Key="SettingRowMargin">6,8,6,8</Thickness>
+    <!-- For options that belong to the one above them. -->
+    <Thickness x:Key="SettingIndent">24,0,0,0</Thickness>
 
     <!-- The height of a row is its icon and this. Size and spacing: standard and limits. -->
     <x:Double x:Key="RowSpacing">12</x:Double>
@@ -259,6 +266,8 @@
     <Thickness x:Key="DialogButtonPadding">16,9,16,9</Thickness>
 
     <Thickness x:Key="MenuPadding">6</Thickness>
+    <!-- In smaller windows, menus must be able to extend beyond the window. -->
+    <x:Double x:Key="MenuInsideMinHeight">640</x:Double>
     <x:Double x:Key="MenuMinWidth">260</x:Double>
     <Thickness x:Key="MenuItemPadding">10,8,12,8</Thickness>
     <x:Double x:Key="MenuColumnSpacing">12</x:Double>
@@ -274,4 +283,5 @@
     <CornerRadius x:Key="SelectionRectangleRadius">4</CornerRadius>
     <x:Double x:Key="SelectionRectangleOpacity">0.15</x:Double>
     <x:Double x:Key="DraggedOpacity">0.55</x:Double>
+    <x:Double x:Key="DragPictureOpacity">0.8</x:Double>
 </ResourceDictionary>

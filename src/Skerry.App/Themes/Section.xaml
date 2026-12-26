@@ -109,6 +109,15 @@
         </Setter>
     </Style>
 
+    <!-- In a section of the sidebar that has no entries. -->
+    <Style x:Key="SidebarNoteStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+        <Setter Property="FontSize" Value="{StaticResource CaptionFontSize}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="Margin" Value="{StaticResource SidebarSectionPadding}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <!-- The heading of a card in the settings. -->
     <Style x:Key="SettingsSectionStyle" BasedOn="{StaticResource SidebarSectionStyle}" TargetType="ToggleButton">
         <Setter Property="FontSize" Value="{StaticResource SectionHeadingFontSize}" />

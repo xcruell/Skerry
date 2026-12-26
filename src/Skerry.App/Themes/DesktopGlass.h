@@ -22,9 +22,8 @@ public:
                  winrt::Microsoft::UI::Xaml::Controls::Canvas layer, const DesktopWallpaper& wallpaper,
                  ErrorReporter& errors);
 
-    // Empty: no glass. The content then has to cover the window itself. lights shine behind the glass where
-    // the picture has only one color, because nobody could see there that it is glass.
-    void Show(const std::optional<GlassMaterial>& glass, const std::array<ColorValue, 2>& lights);
+    // Empty: no glass. The content then has to cover the window itself.
+    void Show(const std::optional<GlassMaterial>& glass);
     // Something in Windows may have changed: its settings, the picture, or the monitors.
     void Refresh();
     // To be called when the window closes.
@@ -38,7 +37,8 @@ private:
     };
 
     void ObserveWindow();
-    void ShowPicture();
+    void ReadPicture();
+    void ShowPicture(const DesktopWallpaper::Picture& picture);
     void Paint();
     // The picture stays in its place on the desktop while the window moves.
     void Arrange() const;
@@ -51,7 +51,6 @@ private:
     winrt::Windows::UI::ViewManagement::UISettings m_windowsSettings;
     winrt::Microsoft::UI::System::ThemeSettings m_contrast{nullptr};
     std::optional<GlassMaterial> m_glass;
-    std::array<ColorValue, 2> m_lights{};
     std::wstring m_description;
     std::vector<Desktop> m_desktops;
     winrt::event_token m_windowChanged;

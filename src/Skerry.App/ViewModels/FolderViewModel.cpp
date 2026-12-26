@@ -164,6 +164,11 @@ void FolderViewModel::GoTo(std::wstring_view address)
     Visit(std::move(folder).Value());
 }
 
+void FolderViewModel::GoTo(FolderPath folder)
+{
+    Visit(std::move(folder));
+}
+
 const std::wstring& FolderViewModel::Search() const noexcept
 {
     return m_search;
@@ -542,7 +547,8 @@ winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderV
     auto outcome = std::make_shared<Outcome>();
     try
     {
-        if (needsWatcher)
+        // Windows does not report new shares.
+        if (needsWatcher && !IsServer(folder.Text()))
         {
             // Before reading, so that no change in between is missed.
             outcome->watcher = DirectoryWatcher::Watch(folder, [weakSelf, dispatcher] {

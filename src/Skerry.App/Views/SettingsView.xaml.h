@@ -10,6 +10,7 @@
 #include "Shell/FileLauncher.h"
 #include "Themes/BackgroundImage.h"
 #include "Themes/ThemeService.h"
+#include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/CommandRegistry.h"
 #include "ViewModels/FolderArrangements.h"
 #include "ViewModels/HubViewModel.h"
@@ -40,6 +41,7 @@ struct SettingsView : SettingsViewT<SettingsView>
         const skerry::ExplorerShortcut& explorerShortcut;
         skerry::FileLauncher& launcher;
         com_ptr<skerry::SidebarViewModel> sidebar;
+        com_ptr<skerry::CloudFoldersViewModel> cloud;
         com_ptr<skerry::HubViewModel> hub;
         skerry::WheelScrolling& scrolling;
         skerry::CollapsibleSections& sections;
@@ -80,6 +82,8 @@ private:
     void AddSizes(StackPanel const& card, std::vector<skerry::SizeKind> kinds);
     void AddTextSize(StackPanel const& card);
     void AddParts(StackPanel const& card, bool areInSidebar);
+    // One switch for each service that was found.
+    void AddCloudServices(StackPanel const& card);
     // Runs now, and whenever a setting changes elsewhere, as long as the topic is shown.
     void KeepUpdated(std::function<void()> update);
     void Update();
@@ -90,6 +94,7 @@ private:
     std::vector<std::function<void()>> m_updates;
     event_token m_optionsChanged;
     event_token m_updatesChanged;
+    event_token m_cloudChanged;
 };
 
 } // namespace winrt::Skerry::implementation

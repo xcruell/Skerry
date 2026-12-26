@@ -75,6 +75,51 @@
                     </Grid>
                 </Button>
             </DataTemplate>
+            <DataTemplate x:Key="CloudTemplate" x:DataType="skerry:CloudEntryViewModel">
+                <Button
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.Name="{x:Bind Name}"
+                    Style="{StaticResource SidebarButtonStyle}"
+                    Tag="{x:Bind Path}"
+                    ToolTipService.ToolTip="{x:Bind Path}">
+                    <Grid Padding="{x:Bind Indent}">
+                        <Border
+                            Background="{ThemeResource Selection}"
+                            CornerRadius="{StaticResource TileRadius}"
+                            Visibility="{x:Bind IsCurrent, Mode=OneWay}" />
+                        <Grid Padding="{StaticResource SidebarRowPadding}" ColumnSpacing="{StaticResource RowColumnSpacing}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Image x:Name="FolderIcon" Source="{x:Bind Icon, Mode=OneWay}" />
+                            <TextBlock
+                                x:Name="FolderName"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource AppFont}"
+                                FontSize="{StaticResource BodyFontSize}"
+                                Foreground="{ThemeResource TextPrimary}"
+                                Text="{x:Bind Name}"
+                                TextTrimming="CharacterEllipsis" />
+                            <ToggleButton
+                                Grid.Column="2"
+                                Margin="0"
+                                VerticalAlignment="Stretch"
+                                AutomationProperties.HeadingLevel="None"
+                                AutomationProperties.Name="{x:Bind Name}"
+                                Click="ExpandCloudFolder"
+                                IsChecked="{x:Bind IsExpanded, Mode=OneWay}"
+                                Style="{StaticResource SidebarSectionStyle}"
+                                Tag="{x:Bind Path}"
+                                Visibility="{x:Bind CanExpand}" />
+                        </Grid>
+                    </Grid>
+                </Button>
+            </DataTemplate>
             <DataTemplate x:Key="IconTemplate" x:DataType="skerry:PinnedFolderViewModel">
                 <Button
                     HorizontalAlignment="Stretch"
@@ -119,7 +164,13 @@
                     <ToggleButton x:Name="ComputerHeading" Style="{StaticResource SidebarSectionStyle}" />
                 </Border>
                 <ScrollView x:Name="ComputerScroller" Grid.Row="1">
-                    <ItemsRepeater x:Name="ComputerTiles" Margin="{StaticResource SidebarContentMargin}" />
+                    <StackPanel Margin="{StaticResource SidebarContentMargin}">
+                        <ItemsRepeater x:Name="ComputerTiles" />
+                        <ItemsRepeater
+                            x:Name="ComputerDriveTiles"
+                            ItemTemplate="{StaticResource DriveTemplate}"
+                            Visibility="Collapsed" />
+                    </StackPanel>
                 </ScrollView>
             </Grid>
 
@@ -136,6 +187,25 @@
                         x:Name="DriveTiles"
                         Margin="{StaticResource SidebarContentMargin}"
                         ItemTemplate="{StaticResource DriveTemplate}" />
+                </ScrollView>
+            </Grid>
+
+            <Grid x:Name="CloudSection">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Margin="{StaticResource SidebarContentMargin}">
+                    <ToggleButton x:Name="CloudHeading" Style="{StaticResource SidebarSectionStyle}" />
+                </Border>
+                <ScrollView x:Name="CloudScroller" Grid.Row="1">
+                    <StackPanel Margin="{StaticResource SidebarContentMargin}">
+                        <TextBlock
+                            x:Name="CloudNote"
+                            Style="{StaticResource SidebarNoteStyle}"
+                            Visibility="Collapsed" />
+                        <ItemsRepeater x:Name="CloudTiles" ItemTemplate="{StaticResource CloudTemplate}" />
+                    </StackPanel>
                 </ScrollView>
             </Grid>
         </skerry:SectionStack>

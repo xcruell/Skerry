@@ -24,9 +24,7 @@ struct WindowTheme
         uint8_t highlight{255};
         uint8_t selection{255};
         uint8_t dialog{255};
-        // The light that catches on the edges of the glass, at the top left and at the bottom right.
-        uint8_t brightEdge{};
-        uint8_t darkEdge{};
+        uint8_t popup{255};
         // See GlassMaterial, for the desktop behind the window.
         float darkest{0};
         float lightest{1};
@@ -39,17 +37,36 @@ struct WindowTheme
     // Stored in the settings, must never change.
     std::wstring_view id;
     Phrase<> Texts::* name;
-    // Whether lights and background image lie behind the panes instead of in front of them.
+    // Whether the background image lies behind the panes, and both lights in front of them. Otherwise, only
+    // the light in the corner and the image are in front.
     bool isClear{};
     bool isFrosted{};
     // See GlassMaterial.
     float saturation{1};
-    // For the desktop behind the window, and for the background image behind the panes.
+    // For the desktop behind the window, and for the window behind dialogs and menus.
     float windowBlur{};
-    float paneBlur{};
+    float panelBlur{};
+    // How much of the desktop is visible without tint and limits, from 0 to 1. Dialogs and menus keep both.
+    double openness{};
     Levels dark;
     Levels light;
 };
+
+// How the user wants glass to be.
+struct GlassLook
+{
+    // Smaller values hide more of what lies behind. The standard shows as much as readable text allows,
+    // whatever that is. Above it, nobody can guarantee that.
+    static constexpr double LowestClarity = 0;
+    static constexpr double HighestClarity = 1;
+    double clarity{0.5};
+    // 1 is what the theme intends.
+    static constexpr double LowestBlur = 0;
+    static constexpr double HighestBlur = 2;
+    double blur{1};
+};
+// Themes without glass stay as they are.
+[[nodiscard]] WindowTheme Adjust(const WindowTheme& theme, const GlassLook& look) noexcept;
 
 // All themes in the order in which they are offered. The first one is the standard.
 [[nodiscard]] std::span<const WindowTheme> WindowThemes() noexcept;
@@ -62,14 +79,14 @@ struct ThemedPalette
     ColorValue window;
     std::optional<GlassMaterial> desktop;
     // The large areas behind files and pages.
-    GlassMaterial pane;
+    ColorValue pane;
     GlassMaterial dialog;
     // On a pane, for groups that belong together.
     ColorValue card;
-    ColorValue brightEdge;
-    ColorValue darkEdge;
-    // Menus. Always opaque.
+    // Panels, and menus that extend beyond the window. Always opaque.
     ColorValue popup;
+    // Menus inside the window.
+    GlassMaterial popupGlass;
 };
 [[nodiscard]] ThemedPalette ApplyTheme(const WindowTheme& theme, const ColorPalette& palette,
                                        bool isDark) noexcept;

@@ -229,7 +229,7 @@ void CommandRegistry::AddFileOperations()
     constexpr auto Shift = VirtualKeyModifiers::Shift;
     add(CommandId::NewFolder, texts.newFolder(), {VirtualKey::N, Control | Shift}, &Model::CanCreate,
         &Model::CreateFolder);
-    add(CommandId::Cut, texts.cut(), {VirtualKey::X, Control}, &Model::HasSelection, &Model::Cut);
+    add(CommandId::Cut, texts.cut(), {VirtualKey::X, Control}, &Model::CanChangeSelection, &Model::Cut);
     add(CommandId::Copy, texts.copy(), {VirtualKey::C, Control}, &Model::HasSelection, &Model::Copy);
     add(CommandId::Paste, texts.paste(), {VirtualKey::V, Control}, &Model::CanPaste, &Model::Paste);
     add(CommandId::Rename, texts.rename(), {VirtualKey::F2, VirtualKeyModifiers::None}, &Model::CanRename,
@@ -238,9 +238,9 @@ void CommandRegistry::AddFileOperations()
     add(CommandId::Preview, texts.preview(), {VirtualKey::None, VirtualKeyModifiers::None, texts.spaceKey()},
         &Model::CanPreview, &Model::Preview);
     add(CommandId::Delete, texts.recycle(), {VirtualKey::Delete, VirtualKeyModifiers::None},
-        &Model::HasSelection, &Model::Recycle);
+        &Model::CanChangeSelection, &Model::Recycle);
     add(CommandId::DeletePermanently, texts.deletePermanently(), {VirtualKey::Delete, Shift},
-        &Model::HasSelection, &Model::DeletePermanently);
+        &Model::CanChangeSelection, &Model::DeletePermanently);
     add(CommandId::InvertSelection, texts.invertSelection(), {VirtualKey::A, Control | Shift},
         &Model::CanSelect, &Model::InvertSelection);
     add(CommandId::Undo, texts.undo(), {VirtualKey::Z, Control}, &Model::CanUndo, &Model::Undo);

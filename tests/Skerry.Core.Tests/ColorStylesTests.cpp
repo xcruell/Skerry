@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <format>
 #include <set>
 #include <string>
@@ -36,14 +37,19 @@ template <typename Check> void ForEachThemedPalette(Check&& check)
         check(theme, ApplyTheme(theme, dark, true), std::format(L"{} {} dark", name, theme.id));
         check(theme, ApplyTheme(theme, light, false), std::format(L"{} {} light", name, theme.id));
     };
-    for (const WindowTheme& theme : WindowThemes())
+    for (const WindowTheme& original : WindowThemes())
     {
-        for (const ColorStyle& style : ColorStyles())
+        // The text has to be readable at every position of the slider.
+        for (const double clarity : {GlassLook::LowestClarity, 0.125, 0.25, 0.375, GlassLook{}.clarity})
         {
-            checkBoth(theme, style.dark, style.light, style.name);
+            const WindowTheme theme = Adjust(original, {.clarity = clarity});
+            for (const ColorStyle& style : ColorStyles())
+            {
+                checkBoth(theme, style.dark, style.light, style.name);
+            }
+            checkBoth(theme, CreatePalette(StandardCustomColors(true)),
+                      CreatePalette(StandardCustomColors(false)), L"Custom");
         }
-        checkBoth(theme, CreatePalette(StandardCustomColors(true)),
-                  CreatePalette(StandardCustomColors(false)), L"Custom");
     }
 }
 
@@ -107,8 +113,8 @@ public:
         for (const ColorStyle& style : ColorStyles())
         {
             const ThemedPalette palette = ApplyTheme(standard, style.dark, true);
-            Assert::IsTrue(palette.pane.tint.alpha == 255 && !palette.desktop && palette.card.alpha == 255 &&
-                           palette.colors.surface.alpha == 255 && palette.brightEdge.alpha == 0);
+            Assert::IsTrue(palette.pane.alpha == 255 && !palette.desktop && palette.card.alpha == 255 &&
+                           palette.colors.surface.alpha == 255);
         }
         std::set<std::wstring_view> ids;
         for (const WindowTheme& theme : WindowThemes())
@@ -117,6 +123,42 @@ public:
             // Something that can be anywhere needs a background of its own.
             Assert::AreEqual(255,
                              static_cast<int>(ApplyTheme(theme, ColorStyles()[0].dark, true).popup.alpha));
+        }
+    }
+
+    TEST_METHOD(TheLookOfGlassChangesOnlyGlass)
+    {
+        const WindowTheme& solid = WindowThemes().front();
+        const WindowTheme unchanged = Adjust(solid, {.clarity = 0.25, .blur = 2});
+        Assert::IsTrue(unchanged.dark.window == 255 && unchanged.dark.popup == 255 &&
+                       unchanged.windowBlur == 0);
+
+        const WindowTheme& glass = WindowThemes().back();
+        const WindowTheme milky = Adjust(glass, {.clarity = 0.25, .blur = 2});
+        Assert::IsTrue(milky.dark.window > glass.dark.window && milky.light.popup > glass.light.popup);
+        Assert::AreEqual(glass.windowBlur * 2, milky.windowBlur);
+        // Nothing shines through any more, but the glass is still there: without it, the window would flash.
+        const ThemedPalette opaque = ApplyTheme(Adjust(glass, {.clarity = 0}), ColorStyles()[0].dark, true);
+        Assert::IsTrue(opaque.desktop.has_value());
+        Assert::IsTrue(SeeThrough(*opaque.desktop, {255, 0, 0, 0}) ==
+                       SeeThrough(*opaque.desktop, {255, 255, 255, 255}));
+    }
+
+    TEST_METHOD(ClearGlassShowsTheDesktopAndKeepsMenusReadable)
+    {
+        const WindowTheme& glass = WindowThemes().back();
+        for (const bool isDark : {true, false})
+        {
+            const ColorPalette& colors = isDark ? ColorStyles()[0].dark : ColorStyles()[0].light;
+            const ThemedPalette standard = ApplyTheme(Adjust(glass, {}), colors, isDark);
+            const ThemedPalette clear =
+                ApplyTheme(Adjust(glass, {.clarity = GlassLook::HighestClarity}), colors, isDark);
+            for (const ColorValue behind :
+                 {ColorValue{255, 0, 0, 0}, ColorValue{255, 128, 128, 128}, ColorValue{255, 255, 255, 255}})
+            {
+                Assert::IsTrue(std::abs(SeeThrough(*clear.desktop, behind).green - behind.green) <= 1);
+            }
+            Assert::IsTrue(clear.popupGlass == standard.popupGlass && clear.dialog == standard.dialog);
         }
     }
 

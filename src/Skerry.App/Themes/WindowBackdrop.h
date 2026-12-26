@@ -1,6 +1,7 @@
 #pragma once
 
 #include <winrt/Windows.System.h>
+#include <winrt/Windows.UI.Composition.h>
 
 #include "Themes/GlassMaterial.h"
 
@@ -22,12 +23,19 @@ struct WindowBackdrop : winrt::Microsoft::UI::Xaml::Media::SystemBackdropT<Windo
     void OnTargetDisconnected(Target const& target);
 
 private:
-    void Fill(Target const& target) const;
+    struct Window
+    {
+        Target target{nullptr};
+        // Null while there is no glass.
+        winrt::Windows::UI::Composition::CompositionEffectBrush glass{nullptr};
+    };
+
+    void Fill(Window& window) const;
 
     // The compositor of Windows itself needs this queue on its thread. XAML only creates its own.
     winrt::Windows::System::DispatcherQueueController m_queueController{nullptr};
     std::optional<GlassMaterial> m_glass;
-    std::vector<Target> m_targets;
+    std::vector<Window> m_windows;
 };
 
 } // namespace skerry

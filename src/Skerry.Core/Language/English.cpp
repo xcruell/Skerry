@@ -10,6 +10,7 @@ constexpr Texts English{
     .close = L"Close",
     .cancel = L"Cancel",
     .address = L"Address",
+    .foldersAbove = L"Folders above",
     .folderContents = L"Folder contents",
     .searchHere = L"Search this folder",
     .quickActions = L"Quick actions",
@@ -226,6 +227,13 @@ constexpr Texts English{
     .mouseAndKeyboard = L"Mouse and keyboard",
     .visibleInHeader = L"Show in the header",
     .visibleInSidebar = L"Show in the sidebar",
+    .drivesInThisPc = L"Drives in “This PC”",
+    .cloudFolders = L"Cloud folders",
+    .noCloudFolders = L"No cloud folders found.",
+    .noCloudServiceChosen = L"No service is switched on.",
+    .cloudFoldersHint = L"While “Cloud folders” is on, Skerry looks for folders that programs such as "
+                        L"Nextcloud, OneDrive or Google Drive have registered in Windows. While it is off, "
+                        L"Skerry does not look for them. It never reads or downloads files for this.",
     .logoAndName = L"Logo and name",
     .hubButton = L"Hub button",
     .viewButton = L"View button",
@@ -237,6 +245,10 @@ constexpr Texts English{
     .glassHint =
         L"Not blurred? Turn on “Transparency effects” in Windows: Settings > Personalization > Colors. Until "
         L"then, Skerry shows your blurred desktop background instead. Click to open that page.",
+    .glassClarity = L"Transparency",
+    .glassBlur = L"Blur",
+    .clearGlassHint =
+        L"Above 50 % transparency, text can be hard to read, depending on what is behind the window.",
     .mode = L"Mode",
     .light = L"Light",
     .dark = L"Dark",
@@ -302,8 +314,10 @@ constexpr Texts English{
     .updateFoundSelfBuilt = L"Version {0} is available: github.com/xcruell/Skerry/releases. This copy of "
                             L"Skerry was built from source and cannot update itself.",
     .updateDownloading = L"Downloading version {0}: {1}%",
-    .updateDownloaded = L"Version {0} has been downloaded and checked. Skerry restarts to install it. The "
-                        L"old program files go to the recycle bin.",
+    .updateDownloaded = L"Version {0} has been downloaded and checked. It is installed as soon as you close "
+                        L"Skerry, or right now with “{1}”. The old program files go to the recycle bin.",
+    .updateBlocked = L"Close the other Skerry windows first, then click again. As long as they are open, the "
+                     L"program cannot be replaced.",
     .updateInstalling = L"Skerry is restarting …",
     .download = L"Download",
     .installAndRestart = L"Install and restart",

@@ -1,8 +1,10 @@
 #include "DirectoryReader.h"
 
+#include <span>
 #include <string_view>
 
 #include <Windows.h>
+#include <lm.h>
 #include <wil/resource.h>
 
 namespace skerry
@@ -39,6 +41,35 @@ FileItem ToFileItem(const WIN32_FIND_DATAW& data)
     };
 }
 
+using unique_shares = wil::unique_any<SHARE_INFO_1*, decltype(&NetApiBufferFree), NetApiBufferFree>;
+
+// For Windows, a server is no folder.
+Result<std::vector<FileItem>> ReadShares(const std::wstring& server)
+{
+    unique_shares shares;
+    DWORD count = 0;
+    DWORD total = 0;
+    const NET_API_STATUS status =
+        NetShareEnum(const_cast<wchar_t*>(server.c_str()), 1, reinterpret_cast<BYTE**>(shares.put()),
+                     MAX_PREFERRED_LENGTH, &count, &total, nullptr);
+    if (status != NERR_Success)
+    {
+        return FileError::FromWin32(status, server);
+    }
+    std::vector<FileItem> items;
+    for (const SHARE_INFO_1& share : std::span{shares.get(), count})
+    {
+        // The others are printers and connections between programs.
+        if ((share.shi1_type & STYPE_MASK) == STYPE_DISKTREE)
+        {
+            std::wstring name = share.shi1_netname;
+            const bool isHidden = name.ends_with(L'$');
+            items.push_back({.name = std::move(name), .isFolder = true, .isHidden = isHidden});
+        }
+    }
+    return items;
+}
+
 } // namespace
 
 std::optional<Result<std::vector<FileItem>>> DirectoryReader::Read(const FolderPath& folder,
@@ -47,6 +78,10 @@ std::optional<Result<std::vector<FileItem>>> DirectoryReader::Read(const FolderP
     if (stop.stop_requested())
     {
         return std::nullopt;
+    }
+    if (IsServer(folder.Text()))
+    {
+        return ReadShares(folder.Text());
     }
     const std::wstring pattern = ToExtendedPath(folder.PathOf(L"*"));
 
@@ -57,7 +92,7 @@ std::optional<Result<std::vector<FileItem>>> DirectoryReader::Read(const FolderP
     {
         const DWORD error = GetLastError();
         // Only an empty drive reports this. Every other folder contains at least "." and "..".
-        if (error == ERROR_FILE_NOT_FOUND && !folder.Parent())
+        if (error == ERROR_FILE_NOT_FOUND && IsRoot(folder.Text()))
         {
             return std::vector<FileItem>{};
         }

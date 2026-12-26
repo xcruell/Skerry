@@ -137,6 +137,8 @@ const wchar_t* PathOf(Icon icon)
         return L"fluent-color/arrow-sync";
     case Icon::Sidebar:
         return L"fluent-color/list-bar";
+    case Icon::Cloud:
+        return L"fluent-color/cloud";
     }
     FAIL_FAST();
 }
@@ -184,7 +186,6 @@ constexpr std::array FileTypes{
     FileType{L"file-types/powerpoint", L" .ppt .pptx .odp "},
     FileType{L"file-types/database", L" .db .sqlite .sqlite3 .sql "},
     FileType{L"file-types/font", L" .ttf .otf .woff .woff2 "},
-    FileType{L"file-types/svg", L" .svg "},
     FileType{L"file-types/disc", L" .iso .img "},
     FileType{L"file-types/dll", L" .dll .sys "},
     FileType{L"file-types/git", L" .gitignore .gitattributes .gitconfig .gitmodules "},

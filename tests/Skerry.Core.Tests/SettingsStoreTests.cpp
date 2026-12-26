@@ -271,22 +271,34 @@ public:
         const SettingsStore store{folder.Path() / L"settings.json"};
         const Settings standard = store.Load().Value();
         Assert::IsTrue(standard.loadsWebsiteIcons && standard.suggestsWebsiteNames);
+        Assert::IsFalse(standard.showsDrivesInThisPc || standard.showsCloudFolders);
         Assert::IsFalse(store
                             .Save({.loadsWebsiteIcons = false,
                                    .suggestsWebsiteNames = false,
                                    .hubPlacement = HubPlacement::Free,
+                                   .cloudSectionHeight = 120,
                                    .hiddenParts = {L"drives"},
+                                   .hiddenCloudFolders = {L"C:\\OneDrive"},
+                                   .showsDrivesInThisPc = true,
+                                   .showsCloudFolders = true,
                                    .backgroundImage = L"C:\\Bilder\\ä.png",
                                    .backgroundArea = ImageArea::Content,
-                                   .backgroundOpacity = 0.5})
+                                   .backgroundOpacity = 0.5,
+                                   .glassClarity = 0.25,
+                                   .glassBlur = 1.5})
                             .has_value());
         const Settings loaded = store.Load().Value();
         Assert::IsFalse(loaded.loadsWebsiteIcons || loaded.suggestsWebsiteNames);
         Assert::IsTrue(loaded.hubPlacement == HubPlacement::Free);
+        Assert::IsTrue(loaded.showsDrivesInThisPc && loaded.showsCloudFolders);
+        Assert::AreEqual(120.0, loaded.cloudSectionHeight.value());
         Assert::IsTrue(loaded.hiddenParts == std::vector<std::wstring>{L"drives"});
+        Assert::IsTrue(loaded.hiddenCloudFolders == std::vector<std::wstring>{L"C:\\OneDrive"});
         Assert::AreEqual(L"C:\\Bilder\\ä.png", loaded.backgroundImage.c_str());
         Assert::IsTrue(loaded.backgroundArea == ImageArea::Content);
         Assert::AreEqual(0.5, loaded.backgroundOpacity.value());
+        Assert::AreEqual(0.25, loaded.glassClarity.value());
+        Assert::AreEqual(1.5, loaded.glassBlur.value());
     }
 
     TEST_METHOD(UnknownEntriesAreKept)

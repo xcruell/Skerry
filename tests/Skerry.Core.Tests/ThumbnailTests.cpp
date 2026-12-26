@@ -171,6 +171,42 @@ public:
         Assert::IsTrue(center[2] > 120 && center[2] < 136, L"premultiplied red");
     }
 
+    TEST_METHOD(DrawsSvgFilesInTheRequestedSize)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto path = folder.Path() / L"drawing.svg";
+        const auto draw = [&](const char* attributes) {
+            std::ofstream{path} << "<svg xmlns=\"http://www.w3.org/2000/svg\" " << attributes
+                                << "><rect width=\"20\" height=\"10\" fill=\"#f00\"/></svg>";
+            return Load(path, 200);
+        };
+        // The red area covers the left half of the first three, and all of the last one.
+        for (const char* attributes : {"width=\"40\" height=\"10\"", "viewBox=\"0 0 40 10\"",
+                                       "width=\"100%\" height=\"100%\" viewBox=\"0 0 40 10\""})
+        {
+            const auto thumbnail = draw(attributes);
+            Assert::IsTrue(thumbnail->size == PixelSize{200, 50} && thumbnail->isTransparent);
+            Assert::IsTrue(*thumbnail->originalSize == PixelSize{40, 10});
+            Assert::IsTrue(PixelAt(*thumbnail, 90, 45) == Red && PixelAt(*thumbnail, 110, 45) == Clear);
+        }
+        const auto enlarged = draw("width=\"10\" height=\"5\" viewBox=\"0 0 20 10\"");
+        Assert::IsTrue(*enlarged->originalSize == PixelSize{10, 5} && !enlarged->isTransparent);
+        Assert::IsTrue(PixelAt(*enlarged, 199, 99) == Red);
+    }
+
+    TEST_METHOD(ADamagedSvgFileGetsItsIcon)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        for (const char* content : {"", "<svg", "no drawing", "<html></html>"})
+        {
+            const auto path = folder.Path() / L"damaged.svg";
+            std::ofstream{path} << content;
+            Assert::IsFalse(Load(path, 32)->originalSize.has_value());
+        }
+    }
+
     TEST_METHOD(ScalesLargerImagesToTheRequestedSize)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);

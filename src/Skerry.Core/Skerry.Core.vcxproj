@@ -41,6 +41,7 @@
     <ClInclude Include="Domain\FileItem.h" />
     <ClInclude Include="Domain\FileItemFormatter.h" />
     <ClInclude Include="Domain\FileName.h" />
+    <ClInclude Include="Domain\FileTypes.h" />
     <ClInclude Include="Domain\FolderDrawing.h" />
     <ClInclude Include="Domain\FolderPath.h" />
     <ClInclude Include="Domain\PinnedFolder.h" />
@@ -73,6 +74,7 @@
     <ClInclude Include="Shell\QuickAccessService.h" />
     <ClInclude Include="Shell\ShellContextMenu.h" />
     <ClInclude Include="Shell\ShellItems.h" />
+    <ClInclude Include="Shell\SvgImage.h" />
     <ClInclude Include="Shell\ThumbnailLoader.h" />
     <ClInclude Include="Shell\ThumbnailService.h" />
     <ClInclude Include="Platform\Json.h" />
@@ -80,6 +82,7 @@
     <ClInclude Include="Platform\ProgramLayout.h" />
     <ClInclude Include="Platform\ProgramStart.h" />
     <ClInclude Include="Shell\ExplorerShortcut.h" />
+    <ClInclude Include="Shell\CloudFolders.h" />
     <ClInclude Include="Shell\DesktopWallpaper.h" />
     <ClInclude Include="Domain\VersionNumber.h" />
     <ClInclude Include="Updates\CheckedFile.h" />
@@ -102,6 +105,7 @@
     <ClCompile Include="Domain\FileError.cpp" />
     <ClCompile Include="Domain\FileItemFormatter.cpp" />
     <ClCompile Include="Domain\FileName.cpp" />
+    <ClCompile Include="Domain\FileTypes.cpp" />
     <ClCompile Include="Domain\FolderDrawing.cpp" />
     <ClCompile Include="Domain\FolderPath.cpp" />
     <ClCompile Include="Domain\NavigationHistory.cpp" />
@@ -140,12 +144,14 @@
     <ClCompile Include="Shell\QuickAccessService.cpp" />
     <ClCompile Include="Shell\ShellContextMenu.cpp" />
     <ClCompile Include="Shell\ShellItems.cpp" />
+    <ClCompile Include="Shell\SvgImage.cpp" />
     <ClCompile Include="Shell\ThumbnailLoader.cpp" />
     <ClCompile Include="Shell\ThumbnailService.cpp" />
     <ClCompile Include="Platform\Json.cpp" />
     <ClCompile Include="Platform\HttpsRequest.cpp" />
     <ClCompile Include="Platform\ProgramStart.cpp" />
     <ClCompile Include="Shell\ExplorerShortcut.cpp" />
+    <ClCompile Include="Shell\CloudFolders.cpp" />
     <ClCompile Include="Shell\DesktopWallpaper.cpp" />
     <ClCompile Include="Domain\VersionNumber.cpp" />
     <ClCompile Include="Updates\CheckedFile.cpp" />

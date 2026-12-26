@@ -10,6 +10,7 @@ constexpr Texts Portuguese{
     .close = L"Fechar",
     .cancel = L"Cancelar",
     .address = L"Endereço",
+    .foldersAbove = L"Pastas acima",
     .folderContents = L"Conteúdo da pasta",
     .searchHere = L"Pesquisar nesta pasta",
     .quickActions = L"Ações rápidas",
@@ -226,6 +227,13 @@ constexpr Texts Portuguese{
     .mouseAndKeyboard = L"Rato e teclado",
     .visibleInHeader = L"Mostrar no cabeçalho",
     .visibleInSidebar = L"Mostrar na barra lateral",
+    .drivesInThisPc = L"Unidades em “Este Computador”",
+    .cloudFolders = L"Pastas na nuvem",
+    .noCloudFolders = L"Nenhuma pasta na nuvem encontrada.",
+    .noCloudServiceChosen = L"Nenhum serviço está ativado.",
+    .cloudFoldersHint = L"Com “Pastas na nuvem” ativado, o Skerry procura as pastas que programas como "
+                        L"Nextcloud, OneDrive ou Google Drive registraram no Windows. Desativado, ele não as "
+                        L"procura. Ele nunca lê nem baixa arquivos para isso.",
     .logoAndName = L"Logótipo e nome",
     .hubButton = L"Botão do hub",
     .viewButton = L"Botão de vista",
@@ -237,6 +245,10 @@ constexpr Texts Portuguese{
     .glassHint = L"Não está desfocado? Ative os “Efeitos de transparência” no Windows: Configurações > "
                  L"Personalização > Cores. Até lá, o Skerry mostra o plano de fundo da área de trabalho "
                  L"desfocado. Clique para abrir essa página.",
+    .glassClarity = L"Transparência",
+    .glassBlur = L"Desfoque",
+    .clearGlassHint = L"Acima de 50 % de transparência, o texto pode ficar difícil de ler, dependendo do que "
+                      L"estiver atrás da janela.",
     .mode = L"Modo",
     .light = L"Claro",
     .dark = L"Escuro",
@@ -302,8 +314,11 @@ constexpr Texts Portuguese{
     .updateFoundSelfBuilt = L"A versão {0} está disponível: github.com/xcruell/Skerry/releases. Este Skerry "
                             L"foi compilado a partir do código-fonte e não pode se atualizar sozinho.",
     .updateDownloading = L"Baixando a versão {0}: {1}%",
-    .updateDownloaded = L"A versão {0} foi baixada e verificada. O Skerry será reiniciado para instalá-la. "
-                        L"Os arquivos antigos do programa vão para a Lixeira.",
+    .updateDownloaded =
+        L"A versão {0} foi baixada e verificada. Ela será instalada assim que você fechar o Skerry, ou agora "
+        L"mesmo com “{1}”. Os arquivos antigos do programa vão para a Lixeira.",
+    .updateBlocked = L"Feche primeiro as outras janelas do Skerry e clique novamente. Enquanto estiverem "
+                     L"abertas, o programa não pode ser substituído.",
     .updateInstalling = L"O Skerry está reiniciando…",
     .download = L"Baixar",
     .installAndRestart = L"Instalar e reiniciar",

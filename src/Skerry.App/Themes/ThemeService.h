@@ -16,16 +16,22 @@ public:
     ThemeService(const ThemeService&) = delete;
     ThemeService& operator=(const ThemeService&) = delete;
 
-    // Makes the content of a window follow the chosen appearance. Colors reach it without this. decorations
-    // are parts of it that lie in front of the panes, or behind them if the theme is clear. glass is the one
-    // of the window.
+    // Makes the content of a window follow the chosen appearance. Colors reach it without this.
+    // backLayers are the parts of it that lie behind the lights if the theme is clear, the last one in front.
+    // glass is the one of the window.
     void Connect(winrt::Microsoft::UI::Xaml::FrameworkElement const& windowContent,
-                 std::vector<winrt::Microsoft::UI::Xaml::UIElement> decorations,
+                 std::vector<winrt::Microsoft::UI::Xaml::UIElement> backLayers,
                  winrt::com_ptr<DesktopGlass> glass);
 
     // One of WindowThemes().
     [[nodiscard]] const WindowTheme& Theme() const noexcept;
     void Choose(const WindowTheme& theme);
+    // The theme with the glass that the user wants.
+    [[nodiscard]] WindowTheme AdjustedTheme() const noexcept;
+    [[nodiscard]] GlassLook Glass() const noexcept;
+    // Empty: the standard.
+    void GlassClarity(std::optional<double> clarity);
+    void GlassBlur(std::optional<double> blur);
 
     [[nodiscard]] const ColorStyle& Style() const noexcept;
     [[nodiscard]] Appearance CurrentAppearance() const noexcept;
@@ -47,7 +53,7 @@ private:
     void ChooseRandomStyle();
     void ApplyStyle() const;
     void ApplyAppearance() const;
-    void ArrangeDecorations() const;
+    void ArrangeLayers() const;
     void ShowDesktop() const;
 
     UserSettings& m_settings;
@@ -58,7 +64,7 @@ private:
     // One of WindowThemes().
     const WindowTheme* m_theme;
     std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement>> m_windowContents;
-    std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement>> m_decorations;
+    std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement>> m_backLayers;
     winrt::com_ptr<DesktopGlass> m_glass;
 };
 

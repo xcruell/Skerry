@@ -3,6 +3,7 @@
 #include "AddressBarView.g.h"
 
 #include "Composition/ErrorReporter.h"
+#include "Controls/FileDrag.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/FolderTabs.h"
 
@@ -21,6 +22,15 @@ struct AddressBarView : AddressBarViewT<AddressBarView>
 
 private:
     void ConnectAddressBox();
+    void ShowCrumbs();
+    // Leaves out the first folders if there is no space for all.
+    void ArrangeCrumbs();
+    void ShowHiddenFolders(Microsoft::UI::Xaml::FrameworkElement const& owner);
+    void Open(const skerry::FolderPath& folder);
+    void OpenInNewTab(const skerry::FolderPath& folder) const;
+    // Files can be dropped onto every folder that is visible.
+    std::optional<skerry::DropOffer> OfferDrop(Microsoft::UI::Xaml::DragEventArgs const& args,
+                                               const skerry::DraggedFiles& files);
     void Update();
 
     template <typename Function> auto Guarded(Function function)
@@ -36,6 +46,9 @@ private:
     std::function<void()> m_leave;
     std::vector<std::function<void()>> m_commandUpdates;
     event_token m_folderChanged;
+    // The first child of Crumbs is the button for the folders that are left out. The others belong to these.
+    std::vector<skerry::FolderPath> m_trail;
+    size_t m_firstCrumb{};
 };
 
 } // namespace winrt::Skerry::implementation

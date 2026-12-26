@@ -4,13 +4,12 @@
 #include "Domain/FileItem.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
-#include "ViewModels/FolderLooks.h"
 
 namespace skerry
 {
 
-// Loads what a file looks like in large: its image, or the beginning of its text. Use it only on the UI
-// thread.
+// Loads what a file looks like in large: its image, or the beginning of its text. Only for files that have a
+// PreviewKind. Use it only on the UI thread.
 class FilePreview
 {
 public:
@@ -35,7 +34,7 @@ public:
     };
     using Shown = std::function<void(Content)>;
 
-    FilePreview(ThumbnailService& thumbnails, FolderLooks& looks, IconProvider& icons, ErrorReporter& errors);
+    FilePreview(ThumbnailService& thumbnails, IconProvider& icons, ErrorReporter& errors);
     FilePreview(const FilePreview&) = delete;
     FilePreview& operator=(const FilePreview&) = delete;
 
@@ -59,7 +58,6 @@ private:
               const Result<std::shared_ptr<const Thumbnail>>& result);
 
     ThumbnailService& m_thumbnails;
-    FolderLooks& m_looks;
     IconProvider& m_icons;
     ErrorReporter& m_errors;
 };

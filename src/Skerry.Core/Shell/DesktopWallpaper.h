@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "Domain/Result.h"
 #include "Platform/ShellThread.h"
 #include "Shell/ThumbnailLoader.h"
 
@@ -57,8 +58,9 @@ public:
 
     explicit DesktopWallpaper(ShellThread& thread) noexcept;
 
-    // completed runs on the given thread, and not at all if known still describes the desktop.
-    void Read(std::wstring known, std::function<void(Picture picture)> completed) const;
+    // completed runs on the given thread, and not at all if known still describes the desktop. Fails while
+    // the Windows Explorer is not running, because the desktop belongs to it.
+    void Read(std::wstring known, std::function<void(Result<Picture> picture)> completed) const;
 
 private:
     ShellThread& m_thread;

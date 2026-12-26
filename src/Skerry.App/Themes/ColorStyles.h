@@ -15,6 +15,8 @@ struct ColorValue
     uint8_t red{};
     uint8_t green{};
     uint8_t blue{};
+
+    [[nodiscard]] bool operator==(const ColorValue&) const = default;
 };
 
 // Every color by its meaning. Colors.xaml contains a brush with the same name for each.

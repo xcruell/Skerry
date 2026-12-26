@@ -34,31 +34,31 @@ std::wstring Describe(const InstallationFailure& failure)
 
 } // namespace
 
-void InstallThisVersion(AppServices& services, StartOptions::Installation installation,
-                        std::function<void()> finished)
+void InstallThisVersion(AppServices& services, StartOptions options, std::function<void()> finished)
 {
-    services.internetThread.Post(
-        [&services, installation = std::move(installation), finished = std::move(finished)] {
-            const auto finish = wil::scope_exit([&] { finished(); });
-            WaitForProcess(installation.processId);
+    services.internetThread.Post([&services, installation = options.installation.value(),
+                                  opensWindow = options.opensWindow, finished = std::move(finished)] {
+        const auto finish = wil::scope_exit([&] { finished(); });
+        WaitForProcess(installation.processId);
 
-            const std::filesystem::path folder = installation.program.parent_path();
-            const auto failure =
-                UpdateInstaller{services.fileOperations}.Install(ProgramDirectory().parent_path(), folder);
-            if (failure)
+        const std::filesystem::path folder = installation.program.parent_path();
+        const auto failure =
+            UpdateInstaller{services.fileOperations}.Install(ProgramDirectory().parent_path(), folder);
+        if (failure)
+        {
+            services.errors.Report(ErrorContext, Describe(*failure));
+            if (failure->remaining == InstallationFailure::Remaining::Incomplete)
             {
-                services.errors.Report(ErrorContext, Describe(*failure));
-                if (failure->remaining == InstallationFailure::Remaining::Incomplete)
-                {
-                    return;
-                }
+                return;
             }
-            const StartOptions options{.finishedInstaller = GetCurrentProcessId()};
-            if (const auto error = StartProgram(installation.program, options.Arguments()))
-            {
-                services.errors.Report(ErrorContext, error->Message());
-            }
-        });
+        }
+        // Also without a window, because this program cannot remove its own folder.
+        const StartOptions next{.finishedInstaller = GetCurrentProcessId(), .opensWindow = opensWindow};
+        if (const auto error = StartProgram(installation.program, next.Arguments()))
+        {
+            services.errors.Report(ErrorContext, error->Message());
+        }
+    });
 }
 
 } // namespace skerry

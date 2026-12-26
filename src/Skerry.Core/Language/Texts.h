@@ -15,6 +15,7 @@ struct Texts
     Phrase<> close;
     Phrase<> cancel;
     Phrase<> address;
+    Phrase<> foldersAbove;
     Phrase<> folderContents;
     Phrase<> searchHere;
     Phrase<> quickActions;
@@ -241,6 +242,11 @@ struct Texts
     Phrase<> mouseAndKeyboard;
     Phrase<> visibleInHeader;
     Phrase<> visibleInSidebar;
+    Phrase<> drivesInThisPc;
+    Phrase<> cloudFolders;
+    Phrase<> noCloudFolders;
+    Phrase<> noCloudServiceChosen;
+    Phrase<> cloudFoldersHint;
     Phrase<> logoAndName;
     Phrase<> hubButton;
     Phrase<> viewButton;
@@ -250,6 +256,9 @@ struct Texts
     Phrase<> solidTheme;
     Phrase<> glassTheme;
     Phrase<> glassHint;
+    Phrase<> glassClarity;
+    Phrase<> glassBlur;
+    Phrase<> clearGlassHint;
     Phrase<> mode;
     Phrase<> light;
     Phrase<> dark;
@@ -310,7 +319,8 @@ struct Texts
     Phrase<2> updateFound;
     Phrase<1> updateFoundSelfBuilt;
     Phrase<2> updateDownloading;
-    Phrase<1> updateDownloaded;
+    Phrase<2> updateDownloaded;
+    Phrase<> updateBlocked;
     Phrase<> updateInstalling;
     Phrase<> download;
     Phrase<> installAndRestart;

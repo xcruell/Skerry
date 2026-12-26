@@ -1,30 +1,78 @@
-<img src="docs/design/skerry-logo.svg" width="96" alt="Skerry logo">
+<div align="center">
+
+<img src="docs/design/skerry-logo.svg" width="112" alt="Skerry logo">
 
 # Skerry
 
-A modern file manager for Windows 10 and 11 with its own design, written in C++ with WinUI 3.
+**A modern file manager for Windows 10 and 11, with a design of its own.**
 
+[![Release](https://img.shields.io/github/v/release/xcruell/Skerry?style=for-the-badge&color=3A9BF5)](https://github.com/xcruell/Skerry/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/xcruell/Skerry/total?style=for-the-badge&color=2CC9B5)](https://github.com/xcruell/Skerry/releases)
+[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge)](#install)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-9A6BF5?style=for-the-badge)](#build)
+[![License](https://img.shields.io/github/license/xcruell/Skerry?style=for-the-badge&color=F2793A)](LICENSE)
+
+[**Download**](https://github.com/xcruell/Skerry/releases/latest) · [Features](#features) · [Screenshots](#screenshots) · [Privacy](#what-skerry-sends) · [Build](#build)
+
+<img src="docs/screenshots/files.png" width="900" alt="Skerry with the glass theme: quick access, folders and drives on the left, large previews on the right">
+
+</div>
+
+> [!WARNING]
 > **Early development.** Keep backups of important files. Skerry runs alongside the Windows Explorer and does not replace it.
+
+## Install
+
+1. Download the newest version from the [releases](https://github.com/xcruell/Skerry/releases/latest):
+   - `Skerry-<version>-x64.exe` is a single file. Just start it.
+   - `Skerry-<version>-x64.zip` is a folder. Unpack all of it and start `Skerry.exe`.
+2. Skerry needs neither an installation nor administrator rights. It runs on 64-bit Windows 10 22H2 and Windows 11.
+
+Windows may show a blue warning at the first start, because Skerry is not signed yet. **More info** and then **Run anyway** starts it.
 
 ## Features
 
-- Tiles with large previews, even for tiny images such as 16 × 16 pixel art
-- Tiles, a compact list, or details with columns, all of them and the sidebar in any size with Ctrl + mouse wheel
-- Copy, move, rename, delete to the recycle bin and undo, with a clipboard shared with the Windows Explorer
-- Rename many files at once, with numbers or by replacing text, and see the new names before anything happens
-- Press the space bar to see an image or the beginning of a text file in large
-- A hub as your own start page: programs, files, folders, websites, notes, a clock, drives and recent files as tiles of any size, in order or freely on a grid, on as many pages as you need
-- An own color and symbol for every folder
-- A split view, tabs that come back at the next start, and folders that remember their view
-- Tabs, and folders that stay up to date when other programs change them
-- Drag and drop within Skerry and to and from other programs, a selection rectangle, and search in the open folder with or without its subfolders
-- A sidebar with your own quick access as tiles, list or icons, which can import the folders pinned in Windows, the folders of this PC, and drives with their free space. Sizes, spacing and the height of each section are up to you
-- Six color styles, each in light and dark, and one with colors of your choice. All of them also as frosted glass that shows a blurred view of what is behind the window
-- Win+E can open Skerry instead of the Explorer. Off by default, in the settings under **Mouse and keyboard**
-- Settings for almost everything, including which parts of the window and which entries of the context menu are visible
-- English, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean
-- No telemetry, see [What Skerry sends](#what-skerry-sends)
-- Its own context menu, with the classic Windows menu one click away
+### Files
+
+- **Large previews**, even for tiny images such as 16 × 16 pixel art, which stays sharp, and for SVG files
+- **Tiles, list or details**, in any size with Ctrl + mouse wheel. Every folder can remember its view
+- **Tabs and split view** that come back at the next start
+- **An address bar with clickable folders**: drop files onto them, or open them in a new tab with the middle mouse button. Network servers show their shares
+- **Copy, move, rename and undo**, with a clipboard shared with the Windows Explorer. Deleted files go to the recycle bin. Where there is none, such as on network drives, Skerry asks first
+- **Rename many files at once** and see the new names before anything happens
+- **Quick preview** of images and text with the space bar
+- **Search** in the open folder, with or without its subfolders
+- **Drag and drop** within Skerry and to and from other programs
+
+### Your own look
+
+- **Six color styles**, each in light and dark, and one with colors of your choice
+- **A glass theme** with a blurred view of what is behind the window. You decide how clear and how blurred it is
+- **A color and symbol of your own for every folder**, and a background image
+- **A sidebar** with your quick access as tiles, list or icons, the folders of this PC, drives with their free space and, if you want, the content of your cloud folders
+- **A hub** as your own start page: programs, files, folders, websites, notes, a clock, drives and recent files, on as many pages as you need
+
+### Everything else
+
+- **Its own context menu**, with the classic Windows menu one click away
+- **Win+E** can open Skerry instead of the Explorer. Off by default, in the settings under **Mouse and keyboard**
+- **Settings for almost everything**, including which parts of the window and which menu entries are visible
+- **Ten languages**: English, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean
+- **No telemetry**, no account, and [a complete list of every request](#what-skerry-sends)
+
+## Screenshots
+
+| Hub | Split view |
+|:---:|:---:|
+| <img src="docs/screenshots/hub.png" alt="The hub with a clock, notes, drives and folders"> | <img src="docs/screenshots/split-view.png" alt="Two folders next to each other: pixel art as tiles and files with details"> |
+| **Context menu** | **Glass in light** |
+| <img src="docs/screenshots/context-menu.png" alt="The context menu of a file in the light mode"> | <img src="docs/screenshots/glass-light.png" alt="The glass theme in light with the color style Coral"> |
+
+<details>
+<summary><b>Settings</b></summary>
+<br>
+<img src="docs/screenshots/settings.png" alt="The settings for themes, color styles and the background image">
+</details>
 
 ## What Skerry sends
 
@@ -40,7 +88,9 @@ Skerry has no telemetry, no account and no server of its own. This is the comple
 
 A website may forward a request to another address, for example from `example.com` to `www.example.com`. Skerry follows that, but never to an unencrypted address. If Windows is set up to use a proxy, the requests go through it.
 
-In your own network, Skerry reads network drives and shares that are already connected in Windows, to show them and their free space in the sidebar, and every network folder that you open. It does not search the network. To avoid it, disconnect them in Windows.
+In your own network, Skerry reads network drives and shares that are already connected in Windows, to show them and their free space in the sidebar, and every network folder that you open. If you open a server such as `\\192.168.1.10` in the address bar, Skerry asks this server for its shares. It never searches the network. To avoid it, disconnect the drives in Windows and do not open network folders.
+
+The optional section **Cloud folders** in the sidebar is off by default. While it is on, Skerry looks up in Windows which programs such as Nextcloud or OneDrive have registered a folder, and whether there is a drive called Google Drive. It then lists the content of the folder that the section shows, but never opens the files in it. This happens only on your computer.
 
 Not a request by Skerry itself: websites in the hub open in your browser, files in their own programs, and the classic Windows menu runs extensions of other programs. If you open a file that is only in the cloud, the program of your cloud service downloads it. Previews do not trigger that.
 
@@ -51,11 +101,6 @@ Requires Windows 10 22H2 or later and Visual Studio 2026 with the workload **Win
 ```powershell
 powershell -ExecutionPolicy Bypass -File run.ps1
 ```
-
-To create versions that run on other computers, use `package.ps1`. They end up in `build\Package`:
-
-- `Skerry-<version>-x64.exe` is a single file. At its first start, it unpacks itself to `%LOCALAPPDATA%\Skerry\program`.
-- `Skerry-<version>-x64.zip` contains a program folder. Start `Skerry.exe`; everything else is in the folder `app` next to it.
 
 ## Credits
 

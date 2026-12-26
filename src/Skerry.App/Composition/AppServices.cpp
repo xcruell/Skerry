@@ -21,7 +21,7 @@ AppServices::AppServices()
       websites{internetThread, iconStore}, settings{SettingsStore{SettingsFile()}, errors},
       themes{settings, errors}, background{winrt::make_self<BackgroundImage>(settings, errors)},
       viewOptions{settings}, arrangements{settings}, looks{settings, icons},
-      previews{thumbnails, looks, icons, errors}, scrolling{settings, errors}, sections{settings, errors},
+      previews{thumbnails, icons, errors}, scrolling{settings, errors}, sections{settings, errors},
       menuOptions{settings}, parts{settings},
       updateService{internetThread, fileOperations, UpdateDirectory()}, updates{updateService, errors}
 {

@@ -1,0 +1,17 @@
+namespace Skerry
+{
+    // One row in the cloud section of the sidebar: a service such as Nextcloud, or an entry of its folder.
+    [default_interface]
+    runtimeclass CloudEntryViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        String Name { get; };
+        String Path { get; };
+        Microsoft.UI.Xaml.Media.ImageSource Icon { get; };
+        // Whether this folder is open at the moment.
+        Boolean IsCurrent { get; };
+        // Entries of a folder below their service are shifted to the right.
+        Microsoft.UI.Xaml.Thickness Indent { get; };
+        Boolean CanExpand { get; };
+        Boolean IsExpanded { get; };
+    }
+}

@@ -10,6 +10,7 @@ constexpr Texts Russian{
     .close = L"Закрыть",
     .cancel = L"Отмена",
     .address = L"Адрес",
+    .foldersAbove = L"Папки выше",
     .folderContents = L"Содержимое папки",
     .searchHere = L"Поиск в этой папке",
     .quickActions = L"Быстрые действия",
@@ -226,6 +227,13 @@ constexpr Texts Russian{
     .mouseAndKeyboard = L"Мышь и клавиатура",
     .visibleInHeader = L"Показывать в заголовке",
     .visibleInSidebar = L"Показывать на боковой панели",
+    .drivesInThisPc = L"Диски в разделе «Этот компьютер»",
+    .cloudFolders = L"Облачные папки",
+    .noCloudFolders = L"Облачные папки не найдены.",
+    .noCloudServiceChosen = L"Ни один сервис не включён.",
+    .cloudFoldersHint = L"Если параметр «Облачные папки» включён, Skerry ищет папки, которые программы вроде "
+                        L"Nextcloud, OneDrive или Google Drive зарегистрировали в Windows. Если выключен, "
+                        L"Skerry их не ищет. При этом файлы никогда не читаются и не загружаются.",
     .logoAndName = L"Логотип и название",
     .hubButton = L"Кнопка хаба",
     .viewButton = L"Кнопка вида",
@@ -237,6 +245,10 @@ constexpr Texts Russian{
     .glassHint =
         L"Нет размытия? Включите «Эффекты прозрачности» в Windows: Параметры > Персонализация > Цвета. До "
         L"этого Skerry показывает размытый фон рабочего стола. Нажмите, чтобы открыть эту страницу.",
+    .glassClarity = L"Прозрачность",
+    .glassBlur = L"Размытие",
+    .clearGlassHint = L"При прозрачности выше 50 % текст может читаться хуже — это зависит от того, что "
+                      L"находится за окном.",
     .mode = L"Режим",
     .light = L"Светлый",
     .dark = L"Тёмный",
@@ -302,8 +314,10 @@ constexpr Texts Russian{
     .updateFoundSelfBuilt = L"Доступна версия {0}: github.com/xcruell/Skerry/releases. Эта копия Skerry "
                             L"собрана из исходного кода и не может обновляться сама.",
     .updateDownloading = L"Загрузка версии {0}: {1} %",
-    .updateDownloaded = L"Версия {0} загружена и проверена. Для установки Skerry перезапустится. Старые "
-                        L"файлы программы попадут в корзину.",
+    .updateDownloaded = L"Версия {0} загружена и проверена. Она установится, как только вы закроете Skerry, "
+                        L"или сразу по кнопке «{1}». Старые файлы программы попадут в корзину.",
+    .updateBlocked = L"Сначала закройте другие окна Skerry, затем нажмите ещё раз. Пока они открыты, "
+                     L"программу нельзя заменить.",
     .updateInstalling = L"Skerry перезапускается…",
     .download = L"Загрузить",
     .installAndRestart = L"Установить и перезапустить",

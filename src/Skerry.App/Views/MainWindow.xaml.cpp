@@ -24,6 +24,9 @@ MainWindow::MainWindow(skerry::AppServices& services)
     : m_services{services},
       m_sidebar{make_self<skerry::SidebarViewModel>(services.quickAccess, services.icons, services.looks,
                                                     services.settings, services.errors)},
+      m_cloud{make_self<skerry::CloudFoldersViewModel>(services.directoryReader, services.thumbnails,
+                                                       services.icons, services.looks, services.settings,
+                                                       services.errors)},
       m_hub{make_self<skerry::HubViewModel>(services.settings, services.websites, services.shellThread,
                                             services.errors)},
       m_tabs{make_self<skerry::FolderTabs>(
@@ -84,15 +87,15 @@ void MainWindow::InitializeComponent()
             view.AvailableWidth(args.NewSize().Width);
         }));
     TabStripHost().Child(make<TabStripView>(m_tabs, m_services.icons, m_services.looks, m_services.errors));
-    SidebarHost().Child(make<SidebarView>(m_sidebar, m_tabs, m_services.menuOptions, m_services.scrolling,
-                                          m_services.sections, m_services.viewOptions, m_services.parts,
-                                          m_services.settings, m_services.icons, m_services.errors));
+    SidebarHost().Child(make<SidebarView>(
+        m_sidebar, m_cloud, m_tabs, m_services.menuOptions, m_services.scrolling, m_services.sections,
+        m_services.viewOptions, m_services.parts, m_services.settings, m_services.icons, m_services.errors));
 
     m_panes.emplace(std::vector{SurfaceHost(), ContentHost()}, m_services.settings, m_services.errors);
 
     m_glass = make_self<skerry::DesktopGlass>(AppWindow(), m_frame->Backdrop(), DesktopLayer(),
                                               m_services.wallpaper, m_services.errors);
-    m_services.themes.Connect(WindowSurface(), {ImageLayer(), CornerLight()}, m_glass);
+    m_services.themes.Connect(WindowSurface(), {DesktopLayer(), ImageLayer(), SurfaceHost()}, m_glass);
     m_services.background->Connect(ImageLayer());
     TitleBarView().Logo(m_services.icons.Get(skerry::Icon::Skerry));
     ConnectParts();
@@ -113,7 +116,10 @@ void MainWindow::InitializeComponent()
         const auto self = weakWindow.get();
         if (self && args.WindowActivationState() != Microsoft::UI::Xaml::WindowActivationState::Deactivated)
         {
-            self->m_services.errors.Guard(L"Sidebar", [&] { self->m_sidebar->Refresh(); });
+            self->m_services.errors.Guard(L"Sidebar", [&] {
+                self->m_sidebar->Refresh();
+                self->m_cloud->Refresh();
+            });
             self->m_services.errors.Guard(L"Glass", [&] { self->m_glass->Refresh(); });
         }
     });
@@ -128,6 +134,7 @@ void MainWindow::InitializeComponent()
             self->m_hub->SaveEditing();
             self->m_services.dialogs.Clear();
             self->m_services.errors.Guard(L"Settings", [&] { self->m_services.settings.SaveNow(); });
+            self->m_services.errors.Guard(L"Update", [&] { self->m_services.updates.InstallAfterClosing(); });
         }
     });
 
@@ -181,7 +188,7 @@ void MainWindow::ShowSidebarWidth()
     using skerry::WindowPart;
     const auto& parts = m_services.parts;
     const bool isEmpty = !parts.IsVisible(WindowPart::QuickAccess) && !parts.IsVisible(WindowPart::ThisPc) &&
-                         !parts.IsVisible(WindowPart::Drives);
+                         !parts.IsVisible(WindowPart::Drives) && !parts.IsVisible(WindowPart::CloudFolders);
     // Without its sections, the sidebar is only the edge beside the content.
     const double width = isEmpty
                              ? skerry::ThemeResource<Microsoft::UI::Xaml::Thickness>(L"ContentMargin").Right
@@ -256,7 +263,7 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateSettings()
     return make<SettingsView>(
         SettingsView::Services{m_services.settings, m_services.themes, m_services.background,
                                m_services.fileChooser, m_services.explorerShortcut, m_services.fileLauncher,
-                               m_sidebar, m_hub, m_services.scrolling, m_services.sections,
+                               m_sidebar, m_cloud, m_hub, m_services.scrolling, m_services.sections,
                                m_services.viewOptions, m_services.parts, m_services.arrangements,
                                m_services.menuOptions, m_services.updates, *m_tabs->Active()->commands,
                                m_services.icons, m_services.errors},
@@ -354,6 +361,7 @@ void MainWindow::ShowTabs()
     const skerry::FolderPath& folder = m_tabs->Active()->folder->Folder();
     Title(folder.Name());
     m_sidebar->ShowCurrentFolder(folder.Text());
+    m_cloud->ShowCurrentFolder(folder.Text());
 }
 
 void MainWindow::ShowPanes()

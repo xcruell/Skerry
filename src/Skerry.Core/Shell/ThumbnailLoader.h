@@ -42,9 +42,8 @@ struct ThumbnailRequest
 // that all pixels are equally large, unless that would leave the target clearly unfilled.
 [[nodiscard]] PixelSize PixelArtSize(PixelSize original, int targetSize);
 
-// Whether the file is an image that Windows decodes itself. That takes milliseconds. Previews by other
-// programs can take seconds.
-[[nodiscard]] bool IsImageFile(const std::wstring& path);
+// Whether something lies behind these premultiplied BGRA pixels.
+[[nodiscard]] bool HasTransparency(const std::vector<uint8_t>& pixels);
 
 // The icon that all files with this extension share. It is found without touching any file.
 [[nodiscard]] Result<std::shared_ptr<const Thumbnail>> LoadTypeIcon(const std::wstring& extension,

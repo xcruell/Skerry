@@ -57,6 +57,7 @@ public:
     void GoUp();
     // address is what the user typed.
     void GoTo(std::wstring_view address);
+    void GoTo(FolderPath folder);
     void Refresh();
 
     // Shows only entries whose names contain the words. Empty again for another folder.

@@ -10,6 +10,7 @@ constexpr Texts Chinese{
     .close = L"关闭",
     .cancel = L"取消",
     .address = L"地址",
+    .foldersAbove = L"上级文件夹",
     .folderContents = L"文件夹内容",
     .searchHere = L"在此文件夹中搜索",
     .quickActions = L"快捷操作",
@@ -223,6 +224,12 @@ constexpr Texts Chinese{
     .mouseAndKeyboard = L"鼠标和键盘",
     .visibleInHeader = L"在顶栏中显示",
     .visibleInSidebar = L"在侧边栏中显示",
+    .drivesInThisPc = L"在“此电脑”中显示驱动器",
+    .cloudFolders = L"云文件夹",
+    .noCloudFolders = L"未找到云文件夹。",
+    .noCloudServiceChosen = L"没有开启任何服务。",
+    .cloudFoldersHint = L"开启“云文件夹”后，Skerry 会查找 Nextcloud、OneDrive 或 Google Drive 等程序在 "
+                        L"Windows 中注册的文件夹。关闭时，Skerry 不会查找。此过程绝不会读取或下载文件。",
     .logoAndName = L"徽标和名称",
     .hubButton = L"中心按钮",
     .viewButton = L"视图按钮",
@@ -233,6 +240,9 @@ constexpr Texts Chinese{
     .glassTheme = L"玻璃",
     .glassHint = L"没有模糊效果？请在 Windows 中打开“透明效果”：设置 > 个性化 > 颜色。在此之前，Skerry "
                  L"会改为显示模糊的桌面背景。单击可打开该页面。",
+    .glassClarity = L"透明度",
+    .glassBlur = L"模糊",
+    .clearGlassHint = L"透明度超过 50 % 时，文字可能难以看清，具体取决于窗口后面的内容。",
     .mode = L"模式",
     .light = L"浅色",
     .dark = L"深色",
@@ -294,7 +304,9 @@ constexpr Texts Chinese{
     .updateFoundSelfBuilt =
         L"版本 {0} 可用：github.com/xcruell/Skerry/releases。此 Skerry 由源代码自行构建，无法自动更新。",
     .updateDownloading = L"正在下载版本 {0}：{1}%",
-    .updateDownloaded = L"版本 {0} 已下载并通过校验。Skerry 将重新启动以进行安装。旧的程序文件会移到回收站。",
+    .updateDownloaded = L"版本 {0} 已下载并通过检查。关闭 Skerry "
+                        L"后会自动安装，也可以单击“{1}”立即安装。旧的程序文件会移到回收站。",
+    .updateBlocked = L"请先关闭其他 Skerry 窗口，然后再次单击。只要它们处于打开状态，就无法替换程序。",
     .updateInstalling = L"Skerry 正在重新启动…",
     .download = L"下载",
     .installAndRestart = L"安装并重新启动",

@@ -31,10 +31,15 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
         if (options.installation)
         {
             const auto dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
-            skerry::InstallThisVersion(*m_services, *options.installation,
-                                       [strong = get_strong(), dispatcher] {
-                                           WI_VERIFY(dispatcher.TryEnqueue([strong] { strong->Exit(); }));
-                                       });
+            skerry::InstallThisVersion(*m_services, options, [strong = get_strong(), dispatcher] {
+                WI_VERIFY(dispatcher.TryEnqueue([strong] { strong->Exit(); }));
+            });
+            return;
+        }
+        if (options.finishedInstaller && !options.opensWindow)
+        {
+            m_services->updates.RemoveDownload(*options.finishedInstaller,
+                                               [strong = get_strong()] { strong->Exit(); });
             return;
         }
         m_window = make<MainWindow>(*m_services);
@@ -44,7 +49,7 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
             std::format(L"Skerry started on Windows build {}", m_services->platform.WindowsBuild()));
         if (options.finishedInstaller)
         {
-            m_services->updates.RemoveDownload(*options.finishedInstaller);
+            m_services->updates.RemoveDownload(*options.finishedInstaller, [] {});
         }
     }
     catch (...)

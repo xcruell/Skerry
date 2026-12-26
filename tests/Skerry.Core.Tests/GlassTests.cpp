@@ -81,10 +81,13 @@ public:
             {
                 error = exception.what();
             }
-            first.set_value({});
+            first.set_value(DesktopWallpaper::Picture{});
         }};
         const DesktopWallpaper wallpaper{thread};
-        wallpaper.Read({}, [&](DesktopWallpaper::Picture picture) { first.set_value(std::move(picture)); });
+        wallpaper.Read({}, [&](Result<DesktopWallpaper::Picture> picture) {
+            Assert::IsTrue(picture.HasValue());
+            first.set_value(std::move(picture).Value());
+        });
         const DesktopWallpaper::Picture picture = first.get_future().get();
         Assert::AreEqual(std::string{}, error);
         for (const BlurredDesktop& desktop : picture.desktops)
@@ -98,7 +101,7 @@ public:
         // Nothing has changed, so nothing is reported again.
         std::promise<void> done;
         bool isReported = false;
-        wallpaper.Read(picture.description, [&](DesktopWallpaper::Picture) { isReported = true; });
+        wallpaper.Read(picture.description, [&](auto&&) { isReported = true; });
         thread.Post([&] { done.set_value(); });
         done.get_future().wait();
         Assert::IsFalse(isReported);

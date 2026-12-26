@@ -14,4 +14,8 @@ namespace skerry
 [[nodiscard]] winrt::Windows::Graphics::Effects::IGraphicsEffect CreateGlassEffect(
     const GlassMaterial& glass, winrt::Windows::Graphics::Effects::IGraphicsEffectSource const& source);
 
+// The parts of this effect that a finished brush can change, by the name it knows them by. That is everything
+// except for the saturation.
+[[nodiscard]] std::vector<std::pair<winrt::hstring, float>> ChangeableProperties(const GlassMaterial& glass);
+
 } // namespace skerry

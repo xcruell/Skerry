@@ -20,11 +20,21 @@ struct GlassMaterial
     float saturation{1};
     // The radius of the blur in pixels.
     float blur{};
+
+    [[nodiscard]] bool operator==(const GlassMaterial&) const = default;
 };
 
-// How the material changes a color, as Direct2D expects it: one row for each of the inputs red, green, blue,
-// alpha and 1. Everything is multiplied with alpha.
-[[nodiscard]] std::array<float, 20> GlassMatrix(const GlassMaterial& glass) noexcept;
+// The first step of the glass, as Direct2D expects it: one row for each of the inputs red, green, blue, alpha
+// and 1.
+[[nodiscard]] std::array<float, 20> SaturationMatrix(const GlassMaterial& glass) noexcept;
+
+// The second step: red, green, blue and alpha are multiplied with a slope, and the offset is added.
+struct GlassLevels
+{
+    std::array<float, 4> slopes{};
+    std::array<float, 4> offsets{};
+};
+[[nodiscard]] GlassLevels LevelsOf(const GlassMaterial& glass) noexcept;
 
 // The color that is visible through the glass where everything behind it is this one.
 [[nodiscard]] ColorValue SeeThrough(const GlassMaterial& glass, ColorValue behind) noexcept;

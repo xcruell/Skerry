@@ -6,9 +6,9 @@
 namespace skerry
 {
 
-// The steps of an update as the settings show them: search, download, install. Each needs a click of the
-// user. Belongs to the program and not to the page, so that a download goes on when the page is closed. Use
-// it only on the UI thread.
+// The steps of an update as the settings show them: search, download, install. The first two need a
+// click of the user, the last one a click or the end of the program. Belongs to the program and not to the
+// page, so that a download goes on when the page is closed. Use it only on the UI thread.
 class UpdateViewModel
 {
 public:
@@ -26,8 +26,11 @@ public:
     // closeProgram runs when the new version waits for this one to end.
     void GoOn(std::function<void()> const& closeProgram);
 
-    // Tidies up after an installation. processId is the program that did it.
-    void RemoveDownload(unsigned long processId);
+    // To be called when the window closes. A finished download gets installed then, and Skerry stays closed.
+    void InstallAfterClosing();
+
+    // Tidies up after an installation. processId is the program that did it. finished runs on the UI thread.
+    void RemoveDownload(unsigned long processId, std::function<void()> finished);
 
     winrt::event_token Changed(ChangedHandler const& handler);
     void Changed(winrt::event_token const& token) noexcept;
@@ -42,6 +45,8 @@ private:
         Found,
         Downloading,
         Downloaded,
+        // Downloaded as well, but other windows of Skerry have to be closed first.
+        Blocked,
         Installing,
         Failed,
     };
@@ -49,6 +54,11 @@ private:
     void Search();
     void Download();
     void Install(std::function<void()> const& closeProgram);
+    [[nodiscard]] bool IsDownloaded() const noexcept;
+    // Another window of the same Skerry keeps the files in use.
+    [[nodiscard]] bool HasOtherWindows() const;
+    // It waits for this program to end, because files in use cannot be replaced.
+    [[nodiscard]] std::optional<FileError> StartInstaller(bool opensWindow) const;
     void GoTo(Step step);
     void Fail(const FileError& error);
     // A callback for background threads that runs handler on the UI thread.

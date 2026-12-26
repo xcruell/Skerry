@@ -42,7 +42,6 @@ void EnableArrowKeys(MenuFlyoutItem const& row, StackPanel const& buttons, Error
 
 CommandMenu::CommandMenu(IconProvider& icons, ErrorReporter& errors) : m_icons{icons}, m_errors{errors}
 {
-    m_menu.MenuFlyoutPresenterStyle(ThemeResource<Style>(L"MenuStyle"));
     m_menu.Closed([chosen = m_chosen, &errors](auto&&, auto&&) {
         errors.Guard(ErrorContext, [&] {
             if (const auto command = std::exchange(*chosen, std::nullopt))
@@ -176,6 +175,10 @@ void CommandMenu::Show(FrameworkElement const& owner,
     {
         options.Position(*position);
     }
+    // Glass shows only what lies in the same window.
+    const bool isInside = owner.XamlRoot().Size().Height >= ThemeResource<double>(L"MenuInsideMinHeight");
+    m_menu.ShouldConstrainToRootBounds(isInside);
+    m_menu.MenuFlyoutPresenterStyle(ThemeResource<Style>(isInside ? L"GlassMenuStyle" : L"MenuStyle"));
     m_menu.ShowAt(owner, options);
 }
 

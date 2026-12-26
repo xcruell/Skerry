@@ -8,6 +8,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
+#include "Domain/FileTypes.h"
 #include "FileSystem/DirectoryReader.h"
 
 namespace skerry
@@ -119,7 +120,7 @@ void ThumbnailService::ServeQuickly(PendingRequest& request)
         Complete(request, TypeIcon(request.request));
         return;
     }
-    if (IsImageFile(request.request.path))
+    if (IsImageFile(request.request.path) || IsSvgFile(request.request.path))
     {
         Complete(request, LoadAndKeep(request.request));
         return;

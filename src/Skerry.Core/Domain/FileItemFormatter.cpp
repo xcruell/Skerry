@@ -21,6 +21,10 @@ std::wstring FormatSize(uint64_t bytes)
 
 std::wstring FormatModified(const FileItem& item)
 {
+    if (item.modified == 0)
+    {
+        return {};
+    }
     const ULARGE_INTEGER ticks{.QuadPart = item.modified};
     const FILETIME fileTime{ticks.LowPart, ticks.HighPart};
     SYSTEMTIME utc{};

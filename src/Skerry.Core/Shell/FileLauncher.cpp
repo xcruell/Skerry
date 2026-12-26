@@ -17,7 +17,8 @@ namespace
 {
 
 // No verb: Windows then uses the default action of the file type. Returns a Windows error code.
-DWORD Execute(const std::wstring& path, const wchar_t* verb, ULONG mask)
+// fileClass only counts together with SEE_MASK_CLASSNAME.
+DWORD Execute(const std::wstring& path, const wchar_t* verb, ULONG mask, const wchar_t* fileClass = nullptr)
 {
     // Programs expect the folder of their file as current folder.
     const std::wstring folder = path.substr(0, path.rfind(L'\\') + 1);
@@ -28,7 +29,15 @@ DWORD Execute(const std::wstring& path, const wchar_t* verb, ULONG mask)
     info.lpFile = path.c_str();
     info.lpDirectory = folder.c_str();
     info.nShow = SW_SHOWNORMAL;
+    info.lpClass = fileClass;
     return ShellExecuteExW(&info) ? ERROR_SUCCESS : GetLastError();
+}
+
+DWORD ChooseProgram(const std::wstring& path)
+{
+    // Only the class for unknown files has this verb. Without naming it, Windows finds nothing for all types
+    // that are registered. SHOpenWithDialog would block the thread until the user has chosen.
+    return Execute(path, L"openas", SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_CLASSNAME, L"Unknown");
 }
 
 void Report(DWORD error, const std::wstring& path, const FileLauncher::FailureHandler& onFailure)
@@ -51,7 +60,7 @@ void FileLauncher::Open(std::wstring path, FailureHandler onFailure)
         // Lets the user choose a program, like the Windows Explorer does.
         if (error == ERROR_NO_ASSOCIATION)
         {
-            error = Execute(path, L"openas", SEE_MASK_NOASYNC);
+            error = ChooseProgram(path);
         }
         Report(error, path, onFailure);
     });
@@ -60,7 +69,7 @@ void FileLauncher::Open(std::wstring path, FailureHandler onFailure)
 void FileLauncher::OpenWith(std::wstring path, FailureHandler onFailure)
 {
     m_thread.Post([path = std::move(path), onFailure = std::move(onFailure)] {
-        Report(Execute(path, L"openas", SEE_MASK_NOASYNC), path, onFailure);
+        Report(ChooseProgram(path), path, onFailure);
     });
 }
 

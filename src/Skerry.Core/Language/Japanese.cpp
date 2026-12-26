@@ -10,6 +10,7 @@ constexpr Texts Japanese{
     .close = L"閉じる",
     .cancel = L"キャンセル",
     .address = L"アドレス",
+    .foldersAbove = L"上位のフォルダー",
     .folderContents = L"フォルダーの内容",
     .searchHere = L"このフォルダー内を検索",
     .quickActions = L"クイック操作",
@@ -226,6 +227,14 @@ constexpr Texts Japanese{
     .mouseAndKeyboard = L"マウスとキーボード",
     .visibleInHeader = L"ヘッダーに表示",
     .visibleInSidebar = L"サイドバーに表示",
+    .drivesInThisPc = L"「PC」にドライブを表示",
+    .cloudFolders = L"クラウドフォルダー",
+    .noCloudFolders = L"クラウドフォルダーが見つかりません。",
+    .noCloudServiceChosen = L"オンになっているサービスはありません。",
+    .cloudFoldersHint = L"「クラウドフォルダー」をオンにすると、Nextcloud、OneDrive、Google Drive "
+                        L"などのプログラムが Windows に登録したフォルダーを Skerry "
+                        L"が探します。オフの間は探しません。このためにファイルを読み取ったりダウンロードした"
+                        L"りすることはありません。",
     .logoAndName = L"ロゴと名前",
     .hubButton = L"ハブのボタン",
     .viewButton = L"表示のボタン",
@@ -237,6 +246,10 @@ constexpr Texts Japanese{
     .glassHint = L"ぼかしが表示されませんか？Windows の「透明効果」をオンにしてください：設定 > 個人用設定 > "
                  L"色。それまでは、代わりにぼかしたデスクトップの背景が表示されます。クリックするとそのページ"
                  L"が開きます。",
+    .glassClarity = L"透明度",
+    .glassBlur = L"ぼかし",
+    .clearGlassHint =
+        L"透明度が 50 % を超えると、ウィンドウの背後にあるものによっては文字が読みにくくなることがあります。",
     .mode = L"モード",
     .light = L"ライト",
     .dark = L"ダーク",
@@ -302,8 +315,13 @@ constexpr Texts Japanese{
     .updateFoundSelfBuilt = L"バージョン {0} を利用できます: github.com/xcruell/Skerry/releases。この Skerry "
                             L"はソースからビルドされているため、自動では更新できません。",
     .updateDownloading = L"バージョン {0} をダウンロード中: {1}%",
-    .updateDownloaded = L"バージョン {0} のダウンロードと検証が完了しました。インストールのため Skerry "
-                        L"を再起動します。古いプログラムファイルはごみ箱に移動します。",
+    .updateDownloaded =
+        L"バージョン {0} はダウンロードと確認が済みました。Skerry "
+        L"を閉じるとインストールされます。「{1}"
+        L"」ですぐにインストールすることもできます。古いプログラムファイルはごみ箱に移動します。",
+    .updateBlocked = L"先に他の Skerry "
+                     L"ウィンドウを閉じてから、もう一度クリックしてください。開いている間はプログラムを置き換"
+                     L"えられません。",
     .updateInstalling = L"Skerry を再起動しています…",
     .download = L"ダウンロード",
     .installAndRestart = L"インストールして再起動",

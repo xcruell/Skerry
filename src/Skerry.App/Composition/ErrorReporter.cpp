@@ -54,6 +54,11 @@ void ErrorReporter::Report(std::wstring_view context, std::wstring_view descript
     }
 }
 
+void ErrorReporter::Log(std::wstring_view context, std::wstring_view description)
+{
+    m_logger.Write(LogLevel::Error, context, description);
+}
+
 void ErrorReporter::ReportCurrentException(std::wstring_view context) noexcept
 {
     Report(context, DescribeCurrentException());

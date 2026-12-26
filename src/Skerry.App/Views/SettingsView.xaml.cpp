@@ -40,6 +40,7 @@ SettingsView::~SettingsView()
 {
     m_services.options.Changed(m_optionsChanged);
     m_services.updates.Changed(m_updatesChanged);
+    m_services.cloud->Changed(m_cloudChanged);
 }
 
 void SettingsView::InitializeComponent()
@@ -58,6 +59,7 @@ void SettingsView::InitializeComponent()
     };
     m_optionsChanged = m_services.options.Changed(update);
     m_updatesChanged = m_services.updates.Changed(update);
+    m_cloudChanged = m_services.cloud->Changed(update);
 
     AddTopic(texts.appearance(), Icon::Look, &SettingsView::ShowAppearance);
     AddTopic(texts.sidebar(), Icon::Sidebar, &SettingsView::ShowSidebar);
@@ -173,6 +175,34 @@ void SettingsView::AddParts(StackPanel const& card, bool areInSidebar)
     }
 }
 
+void SettingsView::AddCloudServices(StackPanel const& card)
+{
+    StackPanel switches;
+    switches.Margin(skerry::ThemeResource<Thickness>(L"SettingIndent"));
+    card.Children().Append(switches);
+    KeepUpdated([this, switches, shown = std::vector<skerry::PinnedFolder>{}]() mutable {
+        const auto& cloud = m_services.cloud;
+        // The section switch is enough for a single service. While it is off, none is found.
+        auto services = cloud->Services();
+        if (services.size() == 1 && cloud->IsWanted(services.front().path))
+        {
+            services.clear();
+        }
+        // New switches would take the focus away from the one that was just used.
+        if (services == shown)
+        {
+            return;
+        }
+        shown = std::move(services);
+        switches.Children().Clear();
+        for (const skerry::PinnedFolder& service : shown)
+        {
+            AddSwitch(switches, service.name.c_str(), cloud->IsWanted(service.path),
+                      [cloud, path = service.path](bool isOn) { cloud->Want(path, isOn); });
+        }
+    });
+}
+
 void SettingsView::ShowAppearance()
 {
     const skerry::Texts& texts = skerry::CurrentTexts();
@@ -205,6 +235,8 @@ void SettingsView::ShowSidebar()
 
     const auto parts = skerry::AddCard(Page(), sections, texts.visibleInSidebar(), L"settings.sidebarParts");
     AddParts(parts, true);
+    AddCloudServices(parts);
+    skerry::AddHint(parts, texts.cloudFoldersHint());
 }
 
 void SettingsView::ShowFolders()

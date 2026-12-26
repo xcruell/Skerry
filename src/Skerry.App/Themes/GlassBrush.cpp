@@ -15,6 +15,10 @@ using namespace Microsoft::UI::Composition;
 
 void GlassBrush::Show(const skerry::GlassMaterial& glass)
 {
+    if (glass == m_glass)
+    {
+        return;
+    }
     m_glass = glass;
     if (m_isConnected)
     {

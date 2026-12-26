@@ -1,7 +1,6 @@
 #include "ThumbnailLoader.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <mutex>
 #include <string_view>
@@ -16,7 +15,9 @@
 #include <wil/safecast.h>
 #include <wrl/implements.h>
 
+#include "Domain/FileTypes.h"
 #include "Domain/FolderPath.h"
+#include "Shell/SvgImage.h"
 
 namespace skerry
 {
@@ -32,11 +33,6 @@ struct DecodedImage
     wil::com_ptr<IWICBitmapSource> source;
     PixelSize size;
 };
-
-bool HasExtension(const std::wstring& path, const wchar_t* extension)
-{
-    return CompareStringOrdinal(PathFindExtensionW(path.c_str()), -1, extension, -1, TRUE) == CSTR_EQUAL;
-}
 
 size_t ByteCount(PixelSize size)
 {
@@ -86,18 +82,6 @@ std::vector<uint8_t> ScaleWithHardEdges(const std::vector<uint8_t>& source, Pixe
         }
     }
     return result;
-}
-
-bool HasTransparency(const std::vector<uint8_t>& pixels)
-{
-    for (size_t i = 3; i < pixels.size(); i += BytesPerPixel)
-    {
-        if (pixels[i] != 0xFF)
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 PixelSize FitInto(PixelSize size, int targetSize)
@@ -331,13 +315,16 @@ PixelSize PixelArtSize(PixelSize original, int targetSize)
     return FitInto(original, targetSize);
 }
 
-bool IsImageFile(const std::wstring& path)
+bool HasTransparency(const std::vector<uint8_t>& pixels)
 {
-    // Without .ico: such a file contains several sizes, and the shell picks the best one.
-    constexpr std::array Extensions{L".png",  L".bmp", L".gif",  L".jpg",
-                                    L".jpeg", L".tif", L".tiff", L".webp"};
-    return std::ranges::any_of(Extensions,
-                               [&](const wchar_t* extension) { return HasExtension(path, extension); });
+    for (size_t i = 3; i < pixels.size(); i += BytesPerPixel)
+    {
+        if (pixels[i] != 0xFF)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 Result<std::shared_ptr<const Thumbnail>> LoadTypeIcon(const std::wstring& extension, int pixelSize)
@@ -385,9 +372,10 @@ std::shared_ptr<const Thumbnail> FindStoredThumbnail(const ThumbnailRequest& req
 
 Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& request)
 {
-    if (request.mayReadContent.value_or(false) && IsImageFile(request.path))
+    const bool isSvg = IsSvgFile(request.path);
+    if (request.mayReadContent.value_or(false) && (isSvg || IsImageFile(request.path)))
     {
-        if (auto image = LoadImageFile(request))
+        if (auto image = isSvg ? DrawSvgFile(request.path, request.pixelSize) : LoadImageFile(request))
         {
             return std::make_shared<const Thumbnail>(std::move(*image));
         }

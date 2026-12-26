@@ -66,7 +66,9 @@ std::wstring UpdateViewModel::Status() const
     case Step::Downloading:
         return texts.updateDownloading(m_release->version.Text(), m_percent);
     case Step::Downloaded:
-        return texts.updateDownloaded(m_release->version.Text());
+        return texts.updateDownloaded(m_release->version.Text(), texts.installAndRestart());
+    case Step::Blocked:
+        return texts.updateBlocked();
     case Step::Installing:
         return texts.updateInstalling();
     case Step::Failed:
@@ -82,7 +84,7 @@ std::wstring UpdateViewModel::NextStepName() const
     {
         return texts.download();
     }
-    if (m_step == Step::Downloaded || m_step == Step::Installing)
+    if (IsDownloaded() || m_step == Step::Installing)
     {
         return texts.installAndRestart();
     }
@@ -96,7 +98,7 @@ bool UpdateViewModel::CanGoOn() const noexcept
 
 void UpdateViewModel::GoOn(std::function<void()> const& closeProgram)
 {
-    if (m_step == Step::Downloaded)
+    if (IsDownloaded())
     {
         Install(closeProgram);
     }
@@ -110,14 +112,16 @@ void UpdateViewModel::GoOn(std::function<void()> const& closeProgram)
     }
 }
 
-void UpdateViewModel::RemoveDownload(unsigned long processId)
+void UpdateViewModel::RemoveDownload(unsigned long processId, std::function<void()> finished)
 {
-    m_service.RemoveDownload(processId, OnUiThread([this](const std::optional<FileError>& error) {
-                                 if (error)
-                                 {
-                                     m_errors.Report(ErrorContext, error->Message());
-                                 }
-                             }));
+    m_service.RemoveDownload(
+        processId, OnUiThread([this, finished = std::move(finished)](const std::optional<FileError>& error) {
+            if (error)
+            {
+                m_errors.Report(ErrorContext, error->Message());
+            }
+            finished();
+        }));
 }
 
 winrt::event_token UpdateViewModel::Changed(ChangedHandler const& handler)
@@ -171,16 +175,48 @@ void UpdateViewModel::Download()
 
 void UpdateViewModel::Install(std::function<void()> const& closeProgram)
 {
-    // Files in use cannot be replaced, so the new version does it after this one has ended.
-    const StartOptions options{
-        .installation = StartOptions::Installation{m_programFolder / ProgramName, GetCurrentProcessId()}};
-    if (const auto error = StartProgram(m_downloaded / AppFolderName / ProgramName, options.Arguments()))
+    if (HasOtherWindows())
+    {
+        GoTo(Step::Blocked);
+        return;
+    }
+    if (const auto error = StartInstaller(true))
     {
         Fail(*error);
         return;
     }
     GoTo(Step::Installing);
     closeProgram();
+}
+
+bool UpdateViewModel::IsDownloaded() const noexcept
+{
+    return m_step == Step::Downloaded || m_step == Step::Blocked;
+}
+
+bool UpdateViewModel::HasOtherWindows() const
+{
+    return IsRunningElsewhere(m_programFolder / AppFolderName / ProgramName);
+}
+
+std::optional<FileError> UpdateViewModel::StartInstaller(bool opensWindow) const
+{
+    const StartOptions options{
+        .installation = StartOptions::Installation{m_programFolder / ProgramName, GetCurrentProcessId()},
+        .opensWindow = opensWindow};
+    return StartProgram(m_downloaded / AppFolderName / ProgramName, options.Arguments());
+}
+
+void UpdateViewModel::InstallAfterClosing()
+{
+    if (!IsDownloaded() || IsWindowsShuttingDown() || HasOtherWindows())
+    {
+        return;
+    }
+    if (const auto error = StartInstaller(false))
+    {
+        m_errors.Report(ErrorContext, error->Message());
+    }
 }
 
 void UpdateViewModel::GoTo(Step step)

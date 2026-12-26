@@ -36,6 +36,7 @@ constexpr const wchar_t* AppearanceName = L"appearance";
 constexpr const wchar_t* ViewModeName = L"viewMode";
 constexpr const wchar_t* HiddenMenuEntriesName = L"hiddenMenuEntries";
 constexpr const wchar_t* HiddenPartsName = L"hiddenParts";
+constexpr const wchar_t* HiddenCloudFoldersName = L"hiddenCloudFolders";
 constexpr const wchar_t* PinnedFoldersName = L"pinnedFolders";
 constexpr const wchar_t* FolderNameName = L"name";
 constexpr const wchar_t* PathName = L"path";
@@ -80,6 +81,8 @@ constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
     {&Settings::loadsWebsiteIcons, L"loadWebsiteIcons"},
     {&Settings::suggestsWebsiteNames, L"suggestWebsiteNames"},
     {&Settings::searchesSubfolders, L"searchSubfolders"},
+    {&Settings::showsDrivesInThisPc, L"drivesInThisPc"},
+    {&Settings::showsCloudFolders, L"cloudFolders"},
 };
 constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNames[]{
     {&Settings::tileSize, L"tileSize"},
@@ -92,10 +95,13 @@ constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNam
     {&Settings::sidebarWidth, L"sidebarWidth"},
     {&Settings::computerSectionHeight, L"thisPcHeight"},
     {&Settings::driveSectionHeight, L"drivesHeight"},
+    {&Settings::cloudSectionHeight, L"cloudFoldersHeight"},
     {&Settings::hubScale, L"hubScale"},
     {&Settings::scrollSpeed, L"scrollSpeed"},
     {&Settings::splitShare, L"splitShare"},
     {&Settings::backgroundOpacity, L"backgroundOpacity"},
+    {&Settings::glassClarity, L"glassClarity"},
+    {&Settings::glassBlur, L"glassBlur"},
 };
 constexpr std::pair<uint32_t CustomColors::*, const wchar_t*> CustomColorNames[]{
     {&CustomColors::primary, L"primary"},
@@ -575,6 +581,7 @@ JsonObject CreateEntries(const Settings& settings)
     WriteChoice(object.get(), HubPlacementName, HubPlacementNames, settings.hubPlacement);
     WriteTexts(object.get(), HiddenMenuEntriesName, settings.hiddenMenuEntries);
     WriteTexts(object.get(), HiddenPartsName, settings.hiddenParts);
+    WriteTexts(object.get(), HiddenCloudFoldersName, settings.hiddenCloudFolders);
     if (settings.pinnedFolders)
     {
         WriteFolders(object.get(), *settings.pinnedFolders);
@@ -704,6 +711,7 @@ Result<Settings> SettingsStore::Load() const
         }
         settings.hiddenMenuEntries = ReadTexts(values, HiddenMenuEntriesName);
         settings.hiddenParts = ReadTexts(values, HiddenPartsName);
+        settings.hiddenCloudFolders = ReadTexts(values, HiddenCloudFoldersName);
         settings.pinnedFolders = ReadFolders(values);
         ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
         settings.collapsedSections = ReadTexts(values, CollapsedSectionsName);

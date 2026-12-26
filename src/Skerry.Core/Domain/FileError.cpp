@@ -33,6 +33,7 @@ FileErrorKind KindOf(unsigned long code)
     case ERROR_NOT_READY:
     case ERROR_INVALID_DRIVE:
     case ERROR_BAD_NETPATH:
+    case RPC_S_SERVER_UNAVAILABLE:
     case ERROR_BAD_NET_NAME:
     case ERROR_NETNAME_DELETED:
     case ERROR_NETWORK_UNREACHABLE:

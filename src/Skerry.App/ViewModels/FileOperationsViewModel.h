@@ -43,6 +43,8 @@ public:
     void Select(std::vector<Item> items);
 
     [[nodiscard]] bool HasSelection() const;
+    // Whether the selected entries can be moved, renamed or deleted. Whole shares cannot.
+    [[nodiscard]] bool CanChangeSelection() const;
     // The selected entries, or the open folder if there are none.
     [[nodiscard]] ActionTarget Target() const;
     // How many entries are selected and how large they are, as a text. Empty without a selection.

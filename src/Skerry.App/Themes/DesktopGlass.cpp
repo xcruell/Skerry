@@ -18,64 +18,6 @@ constexpr const wchar_t* ErrorContext = L"Glass";
 
 constexpr size_t BytesPerPixel = 4;
 
-bool HasOneColor(const Thumbnail& picture)
-{
-    // Differences that nobody notices.
-    constexpr int Tolerance = 12;
-    for (size_t channel = 0; channel < 3; ++channel)
-    {
-        uint8_t darkest = 255;
-        uint8_t brightest = 0;
-        for (size_t index = channel; index < picture.pixels.size(); index += BytesPerPixel)
-        {
-            darkest = std::min(darkest, picture.pixels[index]);
-            brightest = std::max(brightest, picture.pixels[index]);
-        }
-        if (brightest - darkest > Tolerance)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Large, soft spots of light.
-Thumbnail AddLights(Thumbnail picture, const std::array<ColorValue, 2>& lights)
-{
-    struct Spot
-    {
-        // Relative to the width and height of the picture.
-        double x;
-        double y;
-        double radius;
-        size_t light;
-    };
-    constexpr Spot Spots[]{
-        {0.12, 0.15, 0.24, 0}, {0.62, 0.05, 0.18, 1}, {0.9, 0.55, 0.22, 0}, {0.35, 0.95, 0.24, 1}};
-    for (int y = 0; y < picture.size.height; ++y)
-    {
-        for (int x = 0; x < picture.size.width; ++x)
-        {
-            uint8_t* const pixel =
-                &picture.pixels[(static_cast<size_t>(y) * picture.size.width + x) * BytesPerPixel];
-            ColorValue color{255, pixel[2], pixel[1], pixel[0]};
-            for (const Spot& spot : Spots)
-            {
-                const double distance =
-                    std::hypot(x - spot.x * picture.size.width, y - spot.y * picture.size.height) /
-                    (spot.radius * picture.size.width);
-                ColorValue light = lights[spot.light];
-                light.alpha = static_cast<uint8_t>(std::lround(255 * std::exp(-distance * distance)));
-                color = Blend(light, color);
-            }
-            pixel[0] = color.blue;
-            pixel[1] = color.green;
-            pixel[2] = color.red;
-        }
-    }
-    return picture;
-}
-
 Thumbnail Tint(Thumbnail picture, const GlassMaterial& glass)
 {
     for (size_t index = 0; index < picture.pixels.size(); index += BytesPerPixel)
@@ -136,10 +78,13 @@ void DesktopGlass::ObserveWindow()
     });
 }
 
-void DesktopGlass::Show(const std::optional<GlassMaterial>& glass, const std::array<ColorValue, 2>& lights)
+void DesktopGlass::Show(const std::optional<GlassMaterial>& glass)
 {
-    m_glass = glass;
-    m_lights = lights;
+    if (glass != m_glass)
+    {
+        m_glass = glass;
+        Paint();
+    }
     Refresh();
 }
 
@@ -149,23 +94,18 @@ void DesktopGlass::Refresh()
     const bool isVisible = m_glass && !m_contrast.HighContrast();
     const bool canBlur = m_windowsSettings.AdvancedEffectsEnabled();
     m_backdrop->Show(isVisible && canBlur ? m_glass : std::nullopt);
-    if (isVisible && !canBlur)
+    const bool showsPicture = isVisible && !canBlur;
+    m_layer.Visibility(showsPicture ? Visibility::Visible : Visibility::Collapsed);
+    if (showsPicture)
     {
-        ShowPicture();
-        return;
+        ReadPicture();
     }
-    m_layer.Visibility(Visibility::Collapsed);
 }
 
-void DesktopGlass::ShowPicture()
+void DesktopGlass::ReadPicture()
 {
-    // Until the picture is loaded, and next to it.
-    const ColorValue empty = SeeThrough(*m_glass, m_glass->tint);
-    m_layer.Background(Media::SolidColorBrush{{255, empty.red, empty.green, empty.blue}});
-    m_layer.Visibility(Visibility::Visible);
-    Paint();
     m_wallpaper.Read(m_description, [weakSelf = get_weak(), dispatcher = m_layer.DispatcherQueue()](
-                                        DesktopWallpaper::Picture picture) {
+                                        Result<DesktopWallpaper::Picture> picture) {
         PostToUiThread(dispatcher, [weakSelf, picture = std::move(picture)] {
             const auto self = weakSelf.get();
             if (!self)
@@ -173,33 +113,48 @@ void DesktopGlass::ShowPicture()
                 return;
             }
             self->m_errors.Guard(ErrorContext, [&] {
-                self->m_description = picture.description;
-                self->m_desktops.clear();
-                self->m_layer.Children().Clear();
-                for (const BlurredDesktop& desktop : picture.desktops)
+                if (picture.HasValue())
                 {
-                    Image image;
-                    image.Stretch(Media::Stretch::Fill);
-                    self->m_layer.Children().Append(image);
-                    self->m_desktops.push_back({desktop, image});
+                    self->ShowPicture(picture.Value());
                 }
-                self->Paint();
-                self->Arrange();
+                else
+                {
+                    // The glass stays as it was. The next Refresh tries it again.
+                    self->m_errors.Log(ErrorContext, picture.Error().Message());
+                }
             });
         });
     });
 }
 
+void DesktopGlass::ShowPicture(const DesktopWallpaper::Picture& picture)
+{
+    m_description = picture.description;
+    m_desktops.clear();
+    m_layer.Children().Clear();
+    for (const BlurredDesktop& desktop : picture.desktops)
+    {
+        Image image;
+        image.Stretch(Media::Stretch::Fill);
+        m_layer.Children().Append(image);
+        m_desktops.push_back({desktop, image});
+    }
+    Paint();
+    Arrange();
+}
+
 void DesktopGlass::Paint()
 {
-    if (m_glass)
+    if (!m_glass)
     {
-        for (const Desktop& desktop : m_desktops)
-        {
-            const Thumbnail& picture = desktop.blurred.picture;
-            const Thumbnail behind = HasOneColor(picture) ? AddLights(picture, m_lights) : picture;
-            desktop.image.Source(CreateBitmap(Tint(behind, *m_glass)));
-        }
+        return;
+    }
+    // Until the picture is loaded, and next to it.
+    const ColorValue empty = SeeThrough(*m_glass, m_glass->tint);
+    m_layer.Background(Media::SolidColorBrush{{255, empty.red, empty.green, empty.blue}});
+    for (const Desktop& desktop : m_desktops)
+    {
+        desktop.image.Source(CreateBitmap(Tint(desktop.blurred.picture, *m_glass)));
     }
 }
 

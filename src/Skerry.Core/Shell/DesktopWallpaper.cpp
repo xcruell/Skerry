@@ -10,6 +10,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
+#include "Domain/FileTypes.h"
 #include "FileSystem/DirectoryReader.h"
 
 namespace skerry
@@ -58,7 +59,8 @@ WallpaperFit ToFit(DESKTOP_WALLPAPER_POSITION position)
     }
 }
 
-Desktop ReadDesktop()
+Result<Desktop> ReadDesktop()
+try
 {
     // Lives in the process of the desktop.
     const auto wallpaper =
@@ -87,6 +89,10 @@ Desktop ReadDesktop()
              path ? path.get() : L""});
     }
     return desktop;
+}
+catch (const wil::ResultException& error)
+{
+    return FileError::FromHresult(error.GetErrorCode(), {});
 }
 
 std::wstring Describe(const Desktop& desktop)
@@ -253,10 +259,16 @@ ScreenArea PlaceWallpaper(WallpaperFit fit, PixelSize picture, const ScreenArea&
 
 DesktopWallpaper::DesktopWallpaper(ShellThread& thread) noexcept : m_thread{thread} {}
 
-void DesktopWallpaper::Read(std::wstring known, std::function<void(Picture picture)> completed) const
+void DesktopWallpaper::Read(std::wstring known, std::function<void(Result<Picture> picture)> completed) const
 {
     m_thread.Post([known = std::move(known), completed = std::move(completed)] {
-        const Desktop desktop = ReadDesktop();
+        const Result<Desktop> found = ReadDesktop();
+        if (!found.HasValue())
+        {
+            completed(found.Error());
+            return;
+        }
+        const Desktop& desktop = found.Value();
         Picture picture{.description = Describe(desktop)};
         if (picture.description == known)
         {

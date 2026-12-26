@@ -46,7 +46,7 @@ bool StartsWithDrive(std::wstring_view path)
            ((path[0] >= L'A' && path[0] <= L'Z') || (path[0] >= L'a' && path[0] <= L'z'));
 }
 
-// Length of "C:\" or "\\server\share". 0 if the path has no complete root.
+// Length of "C:\", "\\server\share" or "\\server". 0 if the path has no complete root.
 size_t RootLength(std::wstring_view path)
 {
     if (StartsWithDrive(path))
@@ -58,12 +58,12 @@ size_t RootLength(std::wstring_view path)
     {
         return 0;
     }
-    const size_t serverEnd = path.find(L'\\', 2);
-    if (serverEnd == std::wstring_view::npos || serverEnd == 2 || serverEnd + 1 >= path.size())
+    const size_t serverEnd = std::min(path.find(L'\\', 2), path.size());
+    if (path.substr(2, serverEnd - 2).find_first_not_of(L'.') == std::wstring_view::npos)
     {
         return 0;
     }
-    return std::min(path.find(L'\\', serverEnd + 1), path.size());
+    return serverEnd + 1 >= path.size() ? serverEnd : std::min(path.find(L'\\', serverEnd + 1), path.size());
 }
 
 // Resolves "." and "..", without checking whether the path exists.
@@ -132,9 +132,23 @@ std::optional<FolderPath> FolderPath::Parent() const
     const size_t rootLength = RootLength(m_text);
     if (m_text.size() == rootLength)
     {
-        return std::nullopt;
+        // A share lies on its server.
+        return StartsWithDrive(m_text) || IsServer(m_text)
+                   ? std::nullopt
+                   : std::optional{FolderPath{m_text.substr(0, m_text.rfind(L'\\'))}};
     }
     return FolderPath{m_text.substr(0, std::max(m_text.rfind(L'\\'), rootLength))};
+}
+
+std::vector<FolderPath> FolderPath::Trail() const
+{
+    std::vector<FolderPath> trail{*this};
+    while (auto parent = trail.back().Parent())
+    {
+        trail.push_back(std::move(*parent));
+    }
+    std::ranges::reverse(trail);
+    return trail;
 }
 
 std::wstring FolderPath::PathOf(std::wstring_view entryName) const
@@ -167,6 +181,16 @@ bool IsSamePath(std::wstring_view left, std::wstring_view right) noexcept
 std::wstring_view RootOf(std::wstring_view path)
 {
     return path.substr(0, RootLength(path));
+}
+
+bool IsRoot(std::wstring_view path)
+{
+    return !path.empty() && RootLength(path) == path.size();
+}
+
+bool IsServer(std::wstring_view path)
+{
+    return IsRoot(path) && path.starts_with(L"\\\\") && path.find(L'\\', 2) == std::wstring_view::npos;
 }
 
 std::wstring ToExtendedPath(std::wstring_view path)

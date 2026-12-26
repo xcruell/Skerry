@@ -8,6 +8,7 @@
 #include "Controls/FileDrag.h"
 #include "Controls/SectionResizing.h"
 #include "Controls/WheelScrolling.h"
+#include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/FolderTabs.h"
 #include "ViewModels/MenuOptions.h"
 #include "ViewModels/SidebarViewModel.h"
@@ -19,15 +20,17 @@ namespace winrt::Skerry::implementation
 
 struct SidebarView : SidebarViewT<SidebarView>
 {
-    SidebarView(com_ptr<skerry::SidebarViewModel> sidebar, com_ptr<skerry::FolderTabs> tabs,
-                const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
-                skerry::CollapsibleSections& sections, skerry::ViewOptions& options,
-                skerry::WindowParts& parts, skerry::UserSettings& settings, skerry::IconProvider& icons,
-                skerry::ErrorReporter& errors);
+    SidebarView(com_ptr<skerry::SidebarViewModel> sidebar, com_ptr<skerry::CloudFoldersViewModel> cloud,
+                com_ptr<skerry::FolderTabs> tabs, const skerry::MenuOptions& menuOptions,
+                skerry::WheelScrolling& scrolling, skerry::CollapsibleSections& sections,
+                skerry::ViewOptions& options, skerry::WindowParts& parts, skerry::UserSettings& settings,
+                skerry::IconProvider& icons, skerry::ErrorReporter& errors);
 
     ~SidebarView();
 
     void InitializeComponent();
+    void ExpandCloudFolder(Windows::Foundation::IInspectable const& sender,
+                           Microsoft::UI::Xaml::RoutedEventArgs const& args);
 
 private:
     // The names of a template and of the sizes that belong to it.
@@ -39,8 +42,9 @@ private:
         const wchar_t* iconSize;
         const wchar_t* fontSize;
     };
-    [[nodiscard]] const Arrangement& CurrentArrangement() const;
-    [[nodiscard]] double EntryHeight() const;
+    [[nodiscard]] static const Arrangement& ArrangementOf(skerry::QuickAccessLayout layout);
+    [[nodiscard]] double EntryHeight(skerry::QuickAccessLayout layout) const;
+    [[nodiscard]] skerry::GridMeasures MeasuresOf(skerry::QuickAccessLayout layout) const;
     void ConnectSizes();
     void ConnectParts();
     void ShowParts();
@@ -49,14 +53,22 @@ private:
     void ObserveScale();
     // Gives everything the chosen size.
     void ApplySize();
-    void ScaleTile(Microsoft::UI::Xaml::FrameworkElement const& tile) const;
+    void ScaleTile(Microsoft::UI::Xaml::FrameworkElement const& tile, skerry::QuickAccessLayout layout) const;
+    // The cloud section always is a list.
+    [[nodiscard]] skerry::QuickAccessLayout LayoutOf(
+        Microsoft::UI::Xaml::Controls::ItemsRepeater const& tiles);
     void ShowMenu(Microsoft::UI::Xaml::FrameworkElement const& tile,
                   Microsoft::UI::Xaml::Input::ContextRequestedEventArgs const& args);
     [[nodiscard]] std::optional<skerry::DropOffer> OfferDrop(Microsoft::UI::Xaml::DragEventArgs const& args,
                                                              const skerry::DraggedFiles& files);
+    void ShowCloudTexts();
+    // What a tile stands for.
+    [[nodiscard]] skerry::ActionTarget TargetOf(Microsoft::UI::Xaml::FrameworkElement const& tile) const;
+    [[nodiscard]] std::array<Microsoft::UI::Xaml::Controls::ItemsRepeater, 5> AllTiles();
     void ConnectTiles(Microsoft::UI::Xaml::Controls::ItemsRepeater const& tiles);
 
     com_ptr<skerry::SidebarViewModel> m_sidebar;
+    com_ptr<skerry::CloudFoldersViewModel> m_cloud;
     com_ptr<skerry::FolderTabs> m_tabs;
     const skerry::MenuOptions& m_menuOptions;
     skerry::WheelScrolling& m_scrolling;
@@ -69,6 +81,8 @@ private:
     const com_ptr<skerry::EntryGridLayout> m_folderLayout{make_self<skerry::EntryGridLayout>()};
     const com_ptr<skerry::EntryGridLayout> m_computerLayout{make_self<skerry::EntryGridLayout>()};
     const com_ptr<skerry::EntryGridLayout> m_driveLayout{make_self<skerry::EntryGridLayout>()};
+    const com_ptr<skerry::EntryGridLayout> m_computerDriveLayout{make_self<skerry::EntryGridLayout>()};
+    const com_ptr<skerry::EntryGridLayout> m_cloudLayout{make_self<skerry::EntryGridLayout>()};
     std::shared_ptr<skerry::SectionResizing> m_resizing;
     // Of the screen.
     double m_screenScale{1};
@@ -76,6 +90,7 @@ private:
     event_token m_layoutChanged;
     event_token m_optionsChanged;
     event_token m_partsChanged;
+    event_token m_cloudChanged;
 };
 
 } // namespace winrt::Skerry::implementation

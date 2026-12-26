@@ -10,6 +10,7 @@ constexpr Texts Italian{
     .close = L"Chiudi",
     .cancel = L"Annulla",
     .address = L"Indirizzo",
+    .foldersAbove = L"Cartelle superiori",
     .folderContents = L"Contenuto della cartella",
     .searchHere = L"Cerca in questa cartella",
     .quickActions = L"Azioni rapide",
@@ -226,6 +227,13 @@ constexpr Texts Italian{
     .mouseAndKeyboard = L"Mouse e tastiera",
     .visibleInHeader = L"Mostra nell’intestazione",
     .visibleInSidebar = L"Mostra nella barra laterale",
+    .drivesInThisPc = L"Unità in “Questo PC”",
+    .cloudFolders = L"Cartelle cloud",
+    .noCloudFolders = L"Nessuna cartella cloud trovata.",
+    .noCloudServiceChosen = L"Nessun servizio è attivo.",
+    .cloudFoldersHint = L"Se “Cartelle cloud” è attivo, Skerry cerca le cartelle che programmi come "
+                        L"Nextcloud, OneDrive o Google Drive hanno registrato in Windows. Se è disattivato, "
+                        L"non le cerca. Non legge né scarica mai file per questo.",
     .logoAndName = L"Logo e nome",
     .hubButton = L"Pulsante dell’hub",
     .viewButton = L"Pulsante della vista",
@@ -237,6 +245,10 @@ constexpr Texts Italian{
     .glassHint = L"Nessuna sfocatura? Attiva «Effetti di trasparenza» in Windows: Impostazioni > "
                  L"Personalizzazione > Colori. Fino ad allora Skerry mostra invece lo sfondo del desktop "
                  L"sfocato. Fai clic per aprire quella pagina.",
+    .glassClarity = L"Trasparenza",
+    .glassBlur = L"Sfocatura",
+    .clearGlassHint = L"Oltre il 50 % di trasparenza, il testo può risultare difficile da leggere a seconda "
+                      L"di ciò che si trova dietro la finestra.",
     .mode = L"Modalità",
     .light = L"Chiaro",
     .dark = L"Scuro",
@@ -304,8 +316,10 @@ constexpr Texts Italian{
     .updateFoundSelfBuilt = L"È disponibile la versione {0}: github.com/xcruell/Skerry/releases. Questo "
                             L"Skerry è stato compilato dai sorgenti e non può aggiornarsi da solo.",
     .updateDownloading = L"Download della versione {0}: {1}%",
-    .updateDownloaded = L"La versione {0} è stata scaricata e verificata. Skerry si riavvia per installarla. "
-                        L"I vecchi file del programma vanno nel Cestino.",
+    .updateDownloaded = L"La versione {0} è stata scaricata e verificata. Verrà installata appena chiudi "
+                        L"Skerry, oppure subito con «{1}». I vecchi file del programma vanno nel Cestino.",
+    .updateBlocked = L"Chiudi prima le altre finestre di Skerry, poi fai di nuovo clic. Finché sono aperte, "
+                     L"il programma non può essere sostituito.",
     .updateInstalling = L"Skerry si sta riavviando…",
     .download = L"Scarica",
     .installAndRestart = L"Installa e riavvia",

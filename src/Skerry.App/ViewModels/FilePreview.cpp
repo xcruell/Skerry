@@ -2,6 +2,7 @@
 #include "ViewModels/FilePreview.h"
 
 #include "Composition/UiThread.h"
+#include "Domain/FileTypes.h"
 #include "FileSystem/TextStart.h"
 #include "ViewModels/ThumbnailBitmap.h"
 
@@ -19,25 +20,17 @@ constexpr double LargestIcon = 256;
 
 } // namespace
 
-FilePreview::FilePreview(ThumbnailService& thumbnails, FolderLooks& looks, IconProvider& icons,
-                         ErrorReporter& errors)
-    : m_thumbnails{thumbnails}, m_looks{looks}, m_icons{icons}, m_errors{errors}
+FilePreview::FilePreview(ThumbnailService& thumbnails, IconProvider& icons, ErrorReporter& errors)
+    : m_thumbnails{thumbnails}, m_icons{icons}, m_errors{errors}
 {
 }
 
 void FilePreview::Load(const std::wstring& path, const FileItem& item, Space space, std::stop_token stop,
                        Shown shown)
 {
-    if (item.isFolder)
-    {
-        const auto own = m_looks.OwnIcon(path);
-        const double size = std::min({LargestIcon, space.width, space.height});
-        shown({.image = own ? own : m_icons.Get(Icon::Folder), .width = size, .height = size});
-        return;
-    }
     Request request{path, item, space, std::move(stop), std::move(shown)};
     // Reading the text of a cloud file would download it.
-    if (item.isContentLocal && !IsImageFile(path))
+    if (item.isContentLocal && PreviewKindOf(item) == PreviewKind::Text)
     {
         LoadText(std::move(request));
         return;

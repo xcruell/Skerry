@@ -45,7 +45,8 @@ template <typename Brush> Brush FindBrush(ResourceDictionary const& colors, cons
 void SetGlow(ResourceDictionary const& colors, const wchar_t* name, ColorValue value)
 {
     // New stops instead of new colors: RadialGradientBrush does not notice changes inside a stop.
-    const auto stops = FindBrush<RadialGradientBrush>(colors, name).GradientStops();
+    const auto brush = FindBrush<RadialGradientBrush>(colors, name);
+    const auto stops = brush.GradientStops();
     stops.Clear();
     const auto addStop = [&](ColorValue color, double offset) {
         GradientStop stop;
@@ -53,10 +54,17 @@ void SetGlow(ResourceDictionary const& colors, const wchar_t* name, ColorValue v
         stop.Offset(offset);
         stops.Append(stop);
     };
-    addStop(value, 0);
-    // The same color, so that the light does not turn gray on its way out.
-    value.alpha = 0;
-    addStop(value, 1);
+    // Fades out along a wave. With only two stops, the middle and the edge would be visible as soon as
+    // nothing blurs the light. The color stays the same, so that it does not turn gray on its way out.
+    constexpr int Steps = 16;
+    // Of the brush: the few levels of a weak color would be too coarse for a smooth curve.
+    brush.Opacity(value.alpha / 255.0);
+    for (int step = 0; step <= Steps; ++step)
+    {
+        const double offset = static_cast<double>(step) / Steps;
+        value.alpha = static_cast<uint8_t>(std::lround(255 * (1 + std::cos(offset * std::numbers::pi)) / 2));
+        addStop(value, offset);
+    }
 }
 
 void SetGlass(ResourceDictionary const& colors, const wchar_t* name, const GlassMaterial& glass)
@@ -65,21 +73,12 @@ void SetGlass(ResourceDictionary const& colors, const wchar_t* name, const Glass
     winrt::get_self<winrt::Skerry::implementation::GlassBrush>(brush)->Show(glass);
 }
 
-void SetEdge(ResourceDictionary const& colors, const ThemedPalette& palette)
-{
-    const auto stops = FindBrush<LinearGradientBrush>(colors, L"PaneEdge").GradientStops();
-    stops.GetAt(0).Color(ToColor(palette.brightEdge));
-    stops.GetAt(1).Color(ToColor(palette.darkEdge));
-    stops.GetAt(2).Color(ToColor(palette.darkEdge));
-}
-
 void Fill(ResourceDictionary const& colors, const ThemedPalette& themed)
 {
-    SetGlass(colors, L"Pane", themed.pane);
     SetGlass(colors, L"DialogBackground", themed.dialog);
-    SetEdge(colors, themed);
-    for (const auto& [brush, color] : {std::pair{L"Window", themed.window}, std::pair{L"Card", themed.card},
-                                       std::pair{L"Popup", themed.popup}})
+    SetGlass(colors, L"PopupGlass", themed.popupGlass);
+    for (const auto& [brush, color] : {std::pair{L"Window", themed.window}, std::pair{L"Pane", themed.pane},
+                                       std::pair{L"Card", themed.card}, std::pair{L"Popup", themed.popup}})
     {
         FindBrush<SolidColorBrush>(colors, brush).Color(ToColor(color));
     }
@@ -156,16 +155,16 @@ ThemeService::ThemeService(UserSettings& settings, ErrorReporter& errors)
     ApplyStyle();
 }
 
-void ThemeService::Connect(FrameworkElement const& windowContent, std::vector<UIElement> decorations,
+void ThemeService::Connect(FrameworkElement const& windowContent, std::vector<UIElement> backLayers,
                            winrt::com_ptr<DesktopGlass> glass)
 {
     m_windowContents.push_back(windowContent);
-    std::ranges::copy(decorations, std::back_inserter(m_decorations));
+    std::ranges::copy(backLayers, std::back_inserter(m_backLayers));
     m_glass = std::move(glass);
     windowContent.ActualThemeChanged(
         [this](auto&&, auto&&) { m_errors.Guard(L"Theme", [&] { ShowDesktop(); }); });
     ApplyAppearance();
-    ArrangeDecorations();
+    ArrangeLayers();
     ShowDesktop();
 }
 
@@ -179,7 +178,35 @@ void ThemeService::Choose(const WindowTheme& theme)
     m_theme = &theme;
     m_settings.Change([&theme](Settings& settings) { settings.theme = theme.id; });
     ApplyStyle();
-    ArrangeDecorations();
+    ArrangeLayers();
+}
+
+WindowTheme ThemeService::AdjustedTheme() const noexcept
+{
+    return Adjust(*m_theme, Glass());
+}
+
+GlassLook ThemeService::Glass() const noexcept
+{
+    // The file may contain any number.
+    const Settings& settings = m_settings.Current();
+    constexpr GlassLook Standard;
+    return {.clarity = std::clamp(settings.glassClarity.value_or(Standard.clarity), GlassLook::LowestClarity,
+                                  GlassLook::HighestClarity),
+            .blur = std::clamp(settings.glassBlur.value_or(Standard.blur), GlassLook::LowestBlur,
+                               GlassLook::HighestBlur)};
+}
+
+void ThemeService::GlassClarity(std::optional<double> clarity)
+{
+    m_settings.Change([clarity](Settings& settings) { settings.glassClarity = clarity; });
+    ApplyStyle();
+}
+
+void ThemeService::GlassBlur(std::optional<double> blur)
+{
+    m_settings.Change([blur](Settings& settings) { settings.glassBlur = blur; });
+    ApplyStyle();
 }
 
 void ThemeService::ShowDesktop() const
@@ -194,20 +221,20 @@ void ThemeService::ShowDesktop() const
         {
             const bool isDark = element.ActualTheme() == ElementTheme::Dark;
             const ColorPalette& colors = isDark ? m_style->dark : m_style->light;
-            m_glass->Show(ApplyTheme(*m_theme, colors, isDark).desktop,
-                          {colors.windowGlow, colors.cornerGlow});
+            m_glass->Show(ApplyTheme(AdjustedTheme(), colors, isDark).desktop);
         }
     }
 }
 
-void ThemeService::ArrangeDecorations() const
+void ThemeService::ArrangeLayers() const
 {
-    for (const auto& decoration : m_decorations)
+    const int count = static_cast<int>(m_backLayers.size());
+    for (int index = 0; index < count; ++index)
     {
-        if (const auto element = decoration.get())
+        if (const auto layer = m_backLayers[index].get())
         {
             // Everything else in the window has 0.
-            Controls::Canvas::SetZIndex(element, m_theme->isClear ? -1 : 0);
+            Controls::Canvas::SetZIndex(layer, m_theme->isClear ? index - count : 0);
         }
     }
 }
@@ -292,8 +319,9 @@ void ThemeService::ComposeCustomStyle()
 
 void ThemeService::ApplyStyle() const
 {
-    FillEverywhere(Application::Current().Resources(), ApplyTheme(*m_theme, m_style->dark, true),
-                   ApplyTheme(*m_theme, m_style->light, false));
+    const WindowTheme theme = AdjustedTheme();
+    FillEverywhere(Application::Current().Resources(), ApplyTheme(theme, m_style->dark, true),
+                   ApplyTheme(theme, m_style->light, false));
     ShowDesktop();
 }
 

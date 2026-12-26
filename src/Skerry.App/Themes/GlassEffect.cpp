@@ -15,12 +15,26 @@ using namespace winrt::Windows::Graphics::Effects;
 namespace
 {
 
+constexpr const wchar_t* BlurName = L"Blur";
+constexpr const wchar_t* RadiusName = L"Radius";
+constexpr const wchar_t* LevelsName = L"Levels";
+constexpr std::array SlopeNames{L"RedSlope", L"GreenSlope", L"BlueSlope", L"AlphaSlope"};
+constexpr std::array OffsetNames{L"RedOffset", L"GreenOffset", L"BlueOffset", L"AlphaOffset"};
+
+struct Property
+{
+    IPropertyValue value;
+    // Only needed to change it later.
+    std::wstring name;
+};
+
 // One of the effects that are built into Direct2D, with its properties in the order of Direct2D.
 struct BuiltInEffect : winrt::implements<BuiltInEffect, IGraphicsEffect, IGraphicsEffectSource,
                                          ABI::Windows::Graphics::Effects::IGraphicsEffectD2D1Interop>
 {
-    BuiltInEffect(const GUID& id, std::vector<IPropertyValue> properties, IGraphicsEffectSource source)
-        : m_id{id}, m_properties{std::move(properties)}, m_source{std::move(source)}
+    BuiltInEffect(const GUID& id, const wchar_t* name, std::vector<Property> properties,
+                  IGraphicsEffectSource source)
+        : m_id{id}, m_properties{std::move(properties)}, m_source{std::move(source)}, m_name{name}
     {
     }
 
@@ -40,11 +54,16 @@ struct BuiltInEffect : winrt::implements<BuiltInEffect, IGraphicsEffect, IGraphi
         return S_OK;
     }
 
-    // Only needed to change properties of a finished effect.
     IFACEMETHODIMP GetNamedPropertyMapping(
-        LPCWSTR, UINT*, ABI::Windows::Graphics::Effects::GRAPHICS_EFFECT_PROPERTY_MAPPING*) noexcept override
+        LPCWSTR name, UINT* index,
+        ABI::Windows::Graphics::Effects::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override
     {
-        return E_NOTIMPL;
+        RETURN_HR_IF(E_POINTER, !name || !index || !mapping);
+        const auto property = std::ranges::find(m_properties, name, &Property::name);
+        RETURN_HR_IF(E_INVALIDARG, *name == L'\0' || property == m_properties.end());
+        *index = static_cast<UINT>(property - m_properties.begin());
+        *mapping = ABI::Windows::Graphics::Effects::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+        return S_OK;
     }
 
     IFACEMETHODIMP GetPropertyCount(UINT* count) noexcept override
@@ -58,7 +77,7 @@ struct BuiltInEffect : winrt::implements<BuiltInEffect, IGraphicsEffect, IGraphi
     {
         RETURN_HR_IF_NULL(E_POINTER, value);
         RETURN_HR_IF(E_BOUNDS, index >= m_properties.size());
-        winrt::copy_to_abi(m_properties[index], *reinterpret_cast<void**>(value));
+        winrt::copy_to_abi(m_properties[index].value, *reinterpret_cast<void**>(value));
         return S_OK;
     }
 
@@ -80,39 +99,70 @@ struct BuiltInEffect : winrt::implements<BuiltInEffect, IGraphicsEffect, IGraphi
 
 private:
     GUID m_id;
-    std::vector<IPropertyValue> m_properties;
+    std::vector<Property> m_properties;
     IGraphicsEffectSource m_source;
     winrt::hstring m_name;
 };
 
-template <typename... Values> std::vector<IPropertyValue> CreateProperties(Values... values)
+Property Number(float value, const wchar_t* name = L"")
 {
-    return {values.template as<IPropertyValue>()...};
+    return {PropertyValue::CreateSingle(value).as<IPropertyValue>(), name};
+}
+
+Property Option(uint32_t value)
+{
+    return {PropertyValue::CreateUInt32(value).as<IPropertyValue>(), {}};
+}
+
+Property Switch(bool isOn)
+{
+    return {PropertyValue::CreateBoolean(isOn).as<IPropertyValue>(), {}};
 }
 
 } // namespace
 
 IGraphicsEffect CreateGlassEffect(const GlassMaterial& glass, IGraphicsEffectSource const& source)
 {
-    IGraphicsEffectSource blurred = source;
-    if (glass.blur > 0)
-    {
-        blurred = winrt::make<BuiltInEffect>(
-            CLSID_D2D1GaussianBlur,
-            CreateProperties(PropertyValue::CreateSingle(glass.blur),
-                             PropertyValue::CreateUInt32(D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED),
-                             // Otherwise the edges would fade out.
-                             PropertyValue::CreateUInt32(D2D1_BORDER_MODE_HARD)),
-            source);
-    }
-
-    // Colors arrive multiplied with their alpha, as the matrix expects it.
-    return winrt::make<BuiltInEffect>(
-        CLSID_D2D1ColorMatrix,
-        CreateProperties(PropertyValue::CreateSingleArray(GlassMatrix(glass)),
-                         PropertyValue::CreateUInt32(D2D1_COLORMATRIX_ALPHA_MODE_STRAIGHT),
-                         PropertyValue::CreateBoolean(true)),
+    const auto blurred = winrt::make<BuiltInEffect>(
+        CLSID_D2D1GaussianBlur, BlurName,
+        std::vector{Number(glass.blur, RadiusName), Option(D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED),
+                    // Otherwise the edges would fade out.
+                    Option(D2D1_BORDER_MODE_HARD)},
+        source);
+    const auto saturated = winrt::make<BuiltInEffect>(
+        CLSID_D2D1ColorMatrix, L"Saturation",
+        std::vector{
+            Property{PropertyValue::CreateSingleArray(SaturationMatrix(glass)).as<IPropertyValue>(), {}},
+            Option(D2D1_COLORMATRIX_ALPHA_MODE_STRAIGHT), Switch(true)},
         blurred);
+
+    const GlassLevels levels = LevelsOf(glass);
+    std::vector<Property> properties;
+    for (size_t channel = 0; channel < levels.slopes.size(); ++channel)
+    {
+        properties.push_back(Number(levels.offsets[channel], OffsetNames[channel]));
+        properties.push_back(Number(levels.slopes[channel], SlopeNames[channel]));
+        // Whether to leave the channel out.
+        properties.push_back(Switch(false));
+    }
+    // Whether to limit the result to valid colors.
+    properties.push_back(Switch(true));
+    return winrt::make<BuiltInEffect>(CLSID_D2D1LinearTransfer, LevelsName, std::move(properties), saturated);
+}
+
+std::vector<std::pair<winrt::hstring, float>> ChangeableProperties(const GlassMaterial& glass)
+{
+    const auto nameOf = [](const wchar_t* effect, const wchar_t* property) {
+        return winrt::hstring{std::format(L"{}.{}", effect, property)};
+    };
+    const GlassLevels levels = LevelsOf(glass);
+    std::vector<std::pair<winrt::hstring, float>> properties{{nameOf(BlurName, RadiusName), glass.blur}};
+    for (size_t channel = 0; channel < levels.slopes.size(); ++channel)
+    {
+        properties.emplace_back(nameOf(LevelsName, SlopeNames[channel]), levels.slopes[channel]);
+        properties.emplace_back(nameOf(LevelsName, OffsetNames[channel]), levels.offsets[channel]);
+    }
+    return properties;
 }
 
 } // namespace skerry

@@ -21,7 +21,7 @@ struct FileItem
     bool isLink{};
     // 0 for folders.
     uint64_t size{};
-    // FILETIME: 100 ns steps since 1601, UTC.
+    // FILETIME: 100 ns steps since 1601, UTC. 0 if unknown, as for the shares of a server.
     uint64_t modified{};
 
     // Location and name.

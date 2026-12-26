@@ -93,6 +93,7 @@
   <ItemGroup>
     <Midl Include="Controls\SectionStack.idl" />
     <Midl Include="Controls\WindowTitleBar.idl" />
+    <Midl Include="ViewModels\CloudEntryViewModel.idl" />
     <Midl Include="ViewModels\DriveViewModel.idl" />
     <Midl Include="ViewModels\FileItemViewModel.idl" />
     <Midl Include="Themes\DriveTemplates.idl" />
@@ -127,6 +128,7 @@
     <ClInclude Include="Controls\CommandButton.h" />
     <ClInclude Include="Controls\CommandMenu.h" />
     <ClInclude Include="Controls\DeletionQuestion.h" />
+    <ClInclude Include="Controls\DragPicture.h" />
     <ClInclude Include="Controls\FileDrag.h" />
     <ClInclude Include="Controls\Dialog.h" />
     <ClInclude Include="Controls\EntryGridLayout.h" />
@@ -161,6 +163,8 @@
     <ClInclude Include="Themes\IconProvider.h" />
     <ClInclude Include="Themes\ThemeResource.h" />
     <ClInclude Include="Themes\ThemeService.h" />
+    <ClInclude Include="ViewModels\CloudEntryViewModel.h" />
+    <ClInclude Include="ViewModels\CloudFoldersViewModel.h" />
     <ClInclude Include="ViewModels\CommandRegistry.h" />
     <ClInclude Include="ViewModels\DriveViewModel.h" />
     <ClInclude Include="ViewModels\FileItemViewModel.h" />
@@ -224,6 +228,7 @@
     <ClCompile Include="Controls\CommandButton.cpp" />
     <ClCompile Include="Controls\CommandMenu.cpp" />
     <ClCompile Include="Controls\DeletionQuestion.cpp" />
+    <ClCompile Include="Controls\DragPicture.cpp" />
     <ClCompile Include="Controls\FileDrag.cpp" />
     <ClCompile Include="Controls\Dialog.cpp" />
     <ClCompile Include="Controls\EntryGridLayout.cpp" />
@@ -256,6 +261,8 @@
     <ClCompile Include="Themes\BackgroundImage.cpp" />
     <ClCompile Include="Themes\IconProvider.cpp" />
     <ClCompile Include="Themes\ThemeService.cpp" />
+    <ClCompile Include="ViewModels\CloudEntryViewModel.cpp" />
+    <ClCompile Include="ViewModels\CloudFoldersViewModel.cpp" />
     <ClCompile Include="ViewModels\CommandRegistry.cpp" />
     <ClCompile Include="ViewModels\DriveViewModel.cpp" />
     <ClCompile Include="ViewModels\FileItemViewModel.cpp" />

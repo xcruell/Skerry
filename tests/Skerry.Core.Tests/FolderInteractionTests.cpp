@@ -243,6 +243,12 @@ public:
         Assert::IsTrue(ChooseDropAction({L"C:\\x"}, L"C:\\", false, true) == DropAction::None);
         Assert::IsTrue(ChooseDropAction({L"C:\\a\\x"}, L"C:\\a", true, false) == DropAction::Copy);
         Assert::IsTrue(ChooseDropAction({}, L"C:\\a", false, false) == DropAction::None);
+        Assert::IsTrue(ChooseDropAction({L"C:\\a"}, L"\\\\nas", false, false) == DropAction::None);
+    }
+
+    TEST_METHOD(WholeSharesAreOnlyCopied)
+    {
+        Assert::IsTrue(ChooseDropAction({L"\\\\nas\\data"}, L"C:\\a", false, true) == DropAction::Copy);
     }
 };
 

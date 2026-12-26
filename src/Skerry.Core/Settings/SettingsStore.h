@@ -126,15 +126,22 @@ struct Settings
     // Between the entries and for the whole sidebar, in device-independent pixels. Empty: the standard.
     std::optional<double> sidebarSpacing;
     std::optional<double> sidebarWidth;
-    // Of the sections "This PC" and "Drives", in device-independent pixels. Empty: as high as necessary.
+    // Of the sections "This PC", "Drives" and "Cloud folders", in device-independent pixels. Empty: as high
+    // as necessary.
     std::optional<double> computerSectionHeight;
     std::optional<double> driveSectionHeight;
+    std::optional<double> cloudSectionHeight;
     // How fast the mouse wheel scrolls, 1 is normal. Empty: the standard speed.
     std::optional<double> scrollSpeed;
     // Ids of entries that the user removed from the context menu.
     std::vector<std::wstring> hiddenMenuEntries;
     // Ids of parts of the window that the user has hidden.
     std::vector<std::wstring> hiddenParts;
+    // Paths of the cloud folders that the user does not want to see.
+    std::vector<std::wstring> hiddenCloudFolders;
+    bool showsDrivesInThisPc{};
+    // While this is off, Skerry does not look for them at all.
+    bool showsCloudFolders{};
     // The quick access of Skerry. Empty until the folders pinned in Windows were taken over once.
     std::optional<std::vector<PinnedFolder>> pinnedFolders;
     QuickAccessLayout quickAccessLayout{QuickAccessLayout::Tiles};
@@ -150,6 +157,9 @@ struct Settings
     ImageArea backgroundArea{ImageArea::Window};
     // From 0 for invisible to 1. Empty: the standard.
     std::optional<double> backgroundOpacity;
+    // How clear and how blurred glass is, compared to the standard. Empty: the standard.
+    std::optional<double> glassClarity;
+    std::optional<double> glassBlur;
 };
 
 // Reads and writes the settings file. Entries of the file it does not know, for example from a newer version

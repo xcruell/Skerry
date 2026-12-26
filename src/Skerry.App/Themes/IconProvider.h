@@ -67,6 +67,7 @@ enum class Icon
     Language,
     Update,
     Sidebar,
+    Cloud,
 };
 
 // The only place that knows icon files. Use it only on the UI thread.

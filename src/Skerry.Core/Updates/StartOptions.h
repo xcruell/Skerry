@@ -22,6 +22,8 @@ struct StartOptions
     std::optional<Installation> installation;
     // The process that has just installed this version. Its download folder is no longer needed.
     std::optional<unsigned long> finishedInstaller;
+    // False if the user has closed Skerry and does not expect it to come back after the update.
+    bool opensWindow{true};
 
     [[nodiscard]] static StartOptions Parse(const wchar_t* commandLine);
     // Everything behind the program name.

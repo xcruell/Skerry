@@ -95,6 +95,19 @@ public:
         Assert::IsTrue(Read(folder.Path()).Value().empty());
     }
 
+    TEST_METHOD(ListsTheSharesOfAServer)
+    {
+        // This computer is a server as well. Its shares for administrators are hidden.
+        const auto shares = Read(L"\\\\localhost");
+        Assert::IsTrue(shares.HasValue());
+        for (const FileItem& share : shares.Value())
+        {
+            Assert::IsTrue(share.isFolder && share.isHidden == share.name.ends_with(L'$'),
+                           share.name.c_str());
+            Assert::AreNotEqual(L"IPC$", share.name.c_str());
+        }
+    }
+
     TEST_METHOD(ReportsErrorsInsteadOfAnEmptyList)
     {
         const TestFolder folder;

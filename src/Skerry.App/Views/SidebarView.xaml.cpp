@@ -20,14 +20,15 @@ using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 using skerry::ThemeResource;
 
-SidebarView::SidebarView(com_ptr<skerry::SidebarViewModel> sidebar, com_ptr<skerry::FolderTabs> tabs,
+SidebarView::SidebarView(com_ptr<skerry::SidebarViewModel> sidebar,
+                         com_ptr<skerry::CloudFoldersViewModel> cloud, com_ptr<skerry::FolderTabs> tabs,
                          const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
                          skerry::CollapsibleSections& sections, skerry::ViewOptions& options,
                          skerry::WindowParts& parts, skerry::UserSettings& settings,
                          skerry::IconProvider& icons, skerry::ErrorReporter& errors)
-    : m_sidebar{std::move(sidebar)}, m_tabs{std::move(tabs)}, m_menuOptions{menuOptions},
-      m_scrolling{scrolling}, m_sections{sections}, m_options{options}, m_parts{parts}, m_settings{settings},
-      m_icons{icons}, m_errors{errors}
+    : m_sidebar{std::move(sidebar)}, m_cloud{std::move(cloud)}, m_tabs{std::move(tabs)},
+      m_menuOptions{menuOptions}, m_scrolling{scrolling}, m_sections{sections}, m_options{options},
+      m_parts{parts}, m_settings{settings}, m_icons{icons}, m_errors{errors}
 {
 }
 
@@ -38,16 +39,23 @@ void SidebarView::InitializeComponent()
     m_sections.Connect(FolderHeading(), texts.quickAccess(), L"quickAccess", FolderTiles());
     m_sections.Connect(ComputerHeading(), texts.thisPc(), L"thisPc", ComputerScroller());
     m_sections.Connect(DriveHeading(), texts.drives(), L"drives", DriveScroller());
+    m_sections.Connect(CloudHeading(), texts.cloudFolders(), L"cloudFolders", CloudScroller());
+    ShowCloudTexts();
     m_scrolling.Enable(FolderScroller());
     m_scrolling.Enable(ComputerScroller());
     m_scrolling.Enable(DriveScroller());
+    m_scrolling.Enable(CloudScroller());
     FolderTiles().Layout(*m_folderLayout);
     ComputerTiles().Layout(*m_computerLayout);
     DriveTiles().Layout(*m_driveLayout);
-    ConnectTiles(FolderTiles());
-    ConnectTiles(ComputerTiles());
-    ConnectTiles(DriveTiles());
+    ComputerDriveTiles().Layout(*m_computerDriveLayout);
+    CloudTiles().Layout(*m_cloudLayout);
+    for (const ItemsRepeater& tiles : AllTiles())
+    {
+        ConnectTiles(tiles);
+    }
     DriveTiles().ItemsSource(m_sidebar->Drives());
+    CloudTiles().ItemsSource(m_cloud->Entries());
     ConnectSizes();
     ConnectParts();
     m_layoutChanged = m_sidebar->LayoutChanged([weakSelf = get_weak()] {
@@ -76,6 +84,12 @@ SidebarView::~SidebarView()
     m_sidebar->LayoutChanged(m_layoutChanged);
     m_options.Changed(m_optionsChanged);
     m_parts.Changed(m_partsChanged);
+    m_cloud->Changed(m_cloudChanged);
+}
+
+std::array<ItemsRepeater, 5> SidebarView::AllTiles()
+{
+    return {FolderTiles(), ComputerTiles(), ComputerDriveTiles(), DriveTiles(), CloudTiles()};
 }
 
 void SidebarView::ConnectParts()
@@ -83,7 +97,17 @@ void SidebarView::ConnectParts()
     m_partsChanged = m_parts.Changed([weakSelf = get_weak()] {
         if (const auto self = weakSelf.get())
         {
-            self->m_errors.Guard(L"Sidebar", [&] { self->ShowParts(); });
+            self->m_errors.Guard(L"Sidebar", [&] {
+                self->ShowParts();
+                self->m_sidebar->Refresh();
+                self->m_cloud->Refresh();
+            });
+        }
+    });
+    m_cloudChanged = m_cloud->Changed([weakSelf = get_weak()] {
+        if (const auto self = weakSelf.get())
+        {
+            self->ShowCloudTexts();
         }
     });
     using skerry::Settings;
@@ -92,7 +116,8 @@ void SidebarView::ConnectParts()
         std::vector<skerry::SectionResizing::Section>{
             {FolderSection(), FolderHeading(), FolderTiles(), nullptr},
             {ComputerSection(), ComputerHeading(), ComputerScroller(), &Settings::computerSectionHeight},
-            {DriveSection(), DriveHeading(), DriveScroller(), &Settings::driveSectionHeight}},
+            {DriveSection(), DriveHeading(), DriveScroller(), &Settings::driveSectionHeight},
+            {CloudSection(), CloudHeading(), CloudScroller(), &Settings::cloudSectionHeight}},
         m_settings, m_icons, m_errors);
     m_resizing->Connect();
     ShowParts();
@@ -107,23 +132,45 @@ void SidebarView::ShowParts()
     show(FolderSection(), WindowPart::QuickAccess);
     show(ComputerSection(), WindowPart::ThisPc);
     show(DriveSection(), WindowPart::Drives);
+    show(CloudSection(), WindowPart::CloudFolders);
+    const bool showsComputerDrives = m_parts.IsVisible(WindowPart::DrivesInThisPc);
+    show(ComputerDriveTiles(), WindowPart::DrivesInThisPc);
+    ComputerDriveTiles().ItemsSource(showsComputerDrives ? m_sidebar->Drives() : nullptr);
     m_resizing->Update();
+}
+
+void SidebarView::ShowCloudTexts()
+{
+    CloudHeading().Content(box_value(hstring{m_cloud->Title()}));
+    const std::wstring note = m_cloud->Note();
+    CloudNote().Text(note);
+    CloudNote().Visibility(note.empty() ? Visibility::Collapsed : Visibility::Visible);
+}
+
+void SidebarView::ExpandCloudFolder(IInspectable const& sender, RoutedEventArgs const&)
+{
+    m_errors.Guard(L"Sidebar", [&] {
+        const auto chevron = sender.as<Primitives::ToggleButton>();
+        // Bound to the path in the template.
+        m_cloud->Expand(std::wstring{unbox_value<hstring>(chevron.Tag())}, chevron.IsChecked().Value());
+    });
 }
 
 void SidebarView::ConnectSizes()
 {
-    for (const ItemsRepeater& tiles : {FolderTiles(), ComputerTiles(), DriveTiles()})
+    for (const ItemsRepeater& tiles : AllTiles())
     {
-        tiles.ElementPrepared(m_errors.Handler(
-            get_weak(), L"Sidebar",
-            [](SidebarView& self, auto&&, ItemsRepeaterElementPreparedEventArgs const& args) {
-                self.ScaleTile(args.Element().as<FrameworkElement>());
-            }));
+        tiles.ElementPrepared(m_errors.Handler(get_weak(), L"Sidebar",
+                                               [](SidebarView& self, ItemsRepeater const& sender,
+                                                  ItemsRepeaterElementPreparedEventArgs const& args) {
+                                                   self.ScaleTile(args.Element().as<FrameworkElement>(),
+                                                                  self.LayoutOf(sender));
+                                               }));
     }
     skerry::EnableWheelSizing(Root(), m_options, skerry::SizeKind::Sidebar, m_errors);
     Loaded(m_errors.Handler(get_weak(), L"Sidebar", [](SidebarView& self, auto&&, auto&&) {
         for (const ScrollView& scroller :
-             {self.FolderScroller(), self.ComputerScroller(), self.DriveScroller()})
+             {self.FolderScroller(), self.ComputerScroller(), self.DriveScroller(), self.CloudScroller()})
         {
             // WinUI makes the inner area up to two pixels too small, depending on the height, and centers it.
             // The entries would tremble while the user changes the height of a section.
@@ -146,7 +193,7 @@ void SidebarView::ConnectSizes()
     });
 }
 
-const SidebarView::Arrangement& SidebarView::CurrentArrangement() const
+const SidebarView::Arrangement& SidebarView::ArrangementOf(skerry::QuickAccessLayout layout)
 {
     using skerry::QuickAccessLayout;
     static const std::map<QuickAccessLayout, Arrangement> Arrangements{
@@ -165,17 +212,23 @@ const SidebarView::Arrangement& SidebarView::CurrentArrangement() const
          {L"IconTemplate", L"SidebarIconTileSize", L"SidebarIconTilePadding", L"SidebarIconOnlySize",
           L"CaptionFontSize"}},
     };
-    return Arrangements.at(m_sidebar->Layout());
+    return Arrangements.at(layout);
+}
+
+skerry::QuickAccessLayout SidebarView::LayoutOf(ItemsRepeater const& tiles)
+{
+    return tiles == CloudTiles() ? skerry::QuickAccessLayout::List : m_sidebar->Layout();
 }
 
 void SidebarView::ApplyLayout()
 {
-    const auto itemTemplate = Resources().Lookup(box_value(CurrentArrangement().itemTemplate));
-    // Otherwise tiles that are on the screen would keep the previous template.
-    FolderTiles().ItemsSource(nullptr);
-    ComputerTiles().ItemsSource(nullptr);
-    FolderTiles().ItemTemplate(itemTemplate);
-    ComputerTiles().ItemTemplate(itemTemplate);
+    const auto itemTemplate = Resources().Lookup(box_value(ArrangementOf(m_sidebar->Layout()).itemTemplate));
+    for (const ItemsRepeater& tiles : {FolderTiles(), ComputerTiles()})
+    {
+        // Otherwise tiles that are on the screen would keep the previous template.
+        tiles.ItemsSource(nullptr);
+        tiles.ItemTemplate(itemTemplate);
+    }
     ApplySize();
     FolderTiles().ItemsSource(m_sidebar->PinnedFolders());
     ComputerTiles().ItemsSource(m_sidebar->ComputerFolders());
@@ -191,17 +244,17 @@ void SidebarView::ObserveScale()
     }
 }
 
-double SidebarView::EntryHeight() const
+double SidebarView::EntryHeight(skerry::QuickAccessLayout layout) const
 {
     using skerry::QuickAccessLayout;
     using skerry::SizeKind;
-    const Arrangement& arrangement = CurrentArrangement();
+    const Arrangement& arrangement = ArrangementOf(layout);
     const double icon = m_options.Size(SizeKind::Sidebar) * ThemeResource<double>(arrangement.iconSize);
     const double text = m_options.Size(SizeKind::SidebarText) * ThemeResource<double>(arrangement.fontSize) *
                         ThemeResource<double>(L"TextLineRatio");
     const double padding =
         m_options.Size(SizeKind::SidebarPadding) * ThemeResource<double>(arrangement.padding);
-    switch (m_sidebar->Layout())
+    switch (layout)
     {
     case QuickAccessLayout::List:
         return std::max(icon, text) + padding;
@@ -215,40 +268,50 @@ double SidebarView::EntryHeight() const
     FAIL_FAST();
 }
 
+skerry::GridMeasures SidebarView::MeasuresOf(skerry::QuickAccessLayout layout) const
+{
+    const double spacing = m_options.Size(skerry::SizeKind::SidebarSpacing);
+    return {.minWidth = m_options.Size(skerry::SizeKind::Sidebar) *
+                        ThemeResource<double>(ArrangementOf(layout).minWidth),
+            .height = EntryHeight(layout),
+            .columnSpacing = spacing,
+            .rowSpacing = spacing,
+            .fillsWidth = true,
+            .isSingleColumn = layout == skerry::QuickAccessLayout::List};
+}
+
 void SidebarView::ApplySize()
 {
     const double scale = m_options.Size(skerry::SizeKind::Sidebar);
-    const Arrangement& arrangement = CurrentArrangement();
     const double spacing = m_options.Size(skerry::SizeKind::SidebarSpacing);
-    const skerry::GridMeasures measures{.minWidth = scale * ThemeResource<double>(arrangement.minWidth),
-                                        .height = EntryHeight(),
-                                        .columnSpacing = spacing,
-                                        .rowSpacing = spacing,
-                                        .fillsWidth = true,
-                                        .isSingleColumn =
-                                            m_sidebar->Layout() == skerry::QuickAccessLayout::List};
+    const skerry::GridMeasures measures = MeasuresOf(m_sidebar->Layout());
     m_folderLayout->Arrange(measures, m_screenScale);
     m_computerLayout->Arrange(measures, m_screenScale);
+    m_cloudLayout->Arrange(MeasuresOf(skerry::QuickAccessLayout::List), m_screenScale);
     const double driveContent =
         std::max(scale * ThemeResource<double>(L"SidebarIconSize"),
                  ThemeResource<double>(L"DriveBarHeight") + m_options.Size(skerry::SizeKind::SidebarText) *
                                                                 ThemeResource<double>(L"DriveTextHeight"));
-    m_driveLayout->Arrange({.height = driveContent + m_options.Size(skerry::SizeKind::SidebarPadding) *
-                                                         ThemeResource<double>(L"DrivePaddingHeight"),
-                            .rowSpacing = spacing,
-                            .isSingleColumn = true},
-                           m_screenScale);
-    for (const ItemsRepeater& tiles : {FolderTiles(), ComputerTiles(), DriveTiles()})
+    const skerry::GridMeasures driveMeasures{.height = driveContent +
+                                                       m_options.Size(skerry::SizeKind::SidebarPadding) *
+                                                           ThemeResource<double>(L"DrivePaddingHeight"),
+                                             .rowSpacing = spacing,
+                                             .isSingleColumn = true};
+    m_driveLayout->Arrange(driveMeasures, m_screenScale);
+    ComputerDriveTiles().Margin({0, spacing, 0, 0});
+    m_computerDriveLayout->Arrange(driveMeasures, m_screenScale);
+    for (const ItemsRepeater& tiles : AllTiles())
     {
         const int32_t count = Media::VisualTreeHelper::GetChildrenCount(tiles);
         for (int32_t index = 0; index < count; ++index)
         {
-            ScaleTile(Media::VisualTreeHelper::GetChild(tiles, index).as<FrameworkElement>());
+            ScaleTile(Media::VisualTreeHelper::GetChild(tiles, index).as<FrameworkElement>(),
+                      LayoutOf(tiles));
         }
     }
 }
 
-void SidebarView::ScaleTile(FrameworkElement const& tile) const
+void SidebarView::ScaleTile(FrameworkElement const& tile, skerry::QuickAccessLayout layout) const
 {
     const double scale = m_options.Size(skerry::SizeKind::Sidebar);
     const double textScale = m_options.Size(skerry::SizeKind::SidebarText);
@@ -266,7 +329,7 @@ void SidebarView::ScaleTile(FrameworkElement const& tile) const
         }
     };
     // Every template contains only some of them.
-    const Arrangement& arrangement = CurrentArrangement();
+    const Arrangement& arrangement = ArrangementOf(layout);
     scaleIcon(L"FolderIcon", arrangement.iconSize);
     scaleText(L"FolderName", arrangement.fontSize);
     scaleIcon(L"DriveIcon", L"SidebarIconSize");
@@ -306,18 +369,26 @@ std::optional<skerry::DropOffer> SidebarView::OfferDrop(DragEventArgs const& arg
             [sidebar = m_sidebar, path = files.paths.front()] { sidebar->PinFolder(path); }};
     }
     // Parts of the tiles may be scrolled out of view, and those of a closed or hidden section are not there.
-    const ItemsRepeater tiles = isOver(DriveSection()) && isOver(DriveScroller())         ? DriveTiles()
-                                : isOver(ComputerSection()) && isOver(ComputerScroller()) ? ComputerTiles()
-                                : isOver(FolderSection()) && isOver(FolderTiles()) ? FolderTiles()
-                                                                                   : ItemsRepeater{nullptr};
+    const ItemsRepeater tiles =
+        isOver(DriveSection()) && isOver(DriveScroller())   ? DriveTiles()
+        : isOver(CloudSection()) && isOver(CloudScroller()) ? CloudTiles()
+        : isOver(ComputerSection()) && isOver(ComputerScroller()) && isOver(ComputerDriveTiles())
+            ? ComputerDriveTiles()
+        : isOver(ComputerSection()) && isOver(ComputerScroller()) ? ComputerTiles()
+        : isOver(FolderSection()) && isOver(FolderTiles())        ? FolderTiles()
+                                                                  : ItemsRepeater{nullptr};
     const int32_t index = tiles ? skerry::FindIndexAt(tiles, args.GetPosition(tiles)) : -1;
     if (index < 0)
     {
         return std::nullopt;
     }
     const auto tile = tiles.TryGetElement(index).as<FrameworkElement>();
-    // Bound to the path in the template.
-    return skerry::OfferFolder(args, files, std::wstring{unbox_value<hstring>(tile.Tag())},
+    const skerry::ActionTarget target = TargetOf(tile);
+    if (!target.isFolder)
+    {
+        return std::nullopt;
+    }
+    return skerry::OfferFolder(args, files, target.paths.front(),
                                std::wstring{Automation::AutomationProperties::GetName(tile)}, tile,
                                m_tabs->Active()->files);
 }
@@ -328,9 +399,10 @@ void SidebarView::ConnectTiles(ItemsRepeater const& tiles)
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(L"Sidebar", [&] {
-                // Bound to the path in the template.
-                self->m_tabs->Active()->folder->GoTo(
-                    unbox_value<hstring>(sender.as<FrameworkElement>().Tag()));
+                self->m_tabs->Active()
+                    ->commands
+                    ->ForTarget(skerry::CommandId::Open, self->TargetOf(sender.as<FrameworkElement>()))
+                    .execute();
             });
         }
     };
@@ -343,29 +415,42 @@ void SidebarView::ConnectTiles(ItemsRepeater const& tiles)
             }
         };
     // Tiles are reused. Every one gets the handlers only once, when it is created.
-    tiles.ElementPrepared(
-        [open, showMenu, tabs = m_tabs, &errors = m_errors, connected = std::vector<weak_ref<Button>>{}](
-            auto&&, ItemsRepeaterElementPreparedEventArgs const& args) mutable {
-            const auto button = args.Element().as<Button>();
-            if (std::ranges::none_of(connected, [&](const auto& known) { return known.get() == button; }))
+    tiles.ElementPrepared([open, showMenu, weakSelf = get_weak(), &errors = m_errors,
+                           connected = std::vector<weak_ref<Button>>{}](
+                              auto&&, ItemsRepeaterElementPreparedEventArgs const& args) mutable {
+        const auto button = args.Element().as<Button>();
+        if (std::ranges::none_of(connected, [&](const auto& known) { return known.get() == button; }))
+        {
+            button.Click(open);
+            button.ContextRequested(showMenu);
+            // Only the tiles without a visible name have one that can be opened. The others wait as
+            // usual.
+            if (const auto toolTip = ToolTipService::GetToolTip(button).try_as<ToolTip>())
             {
-                button.Click(open);
-                button.ContextRequested(showMenu);
-                // Only the tiles without a visible name have one that can be opened. The others wait as
-                // usual.
-                if (const auto toolTip = ToolTipService::GetToolTip(button).try_as<ToolTip>())
-                {
-                    skerry::ShowInstantly(toolTip, button, errors);
-                }
-                skerry::OnMiddleClick(button, errors, [tabs, weakButton = make_weak(button)](auto&&) {
-                    if (const auto tile = weakButton.get())
-                    {
-                        tabs->OpenInBackground(std::wstring{unbox_value<hstring>(tile.Tag())});
-                    }
-                });
-                connected.push_back(button);
+                skerry::ShowInstantly(toolTip, button, errors);
             }
-        });
+            skerry::OnMiddleClick(button, errors, [weakSelf, weakButton = make_weak(button)](auto&&) {
+                const auto self = weakSelf.get();
+                const auto tile = weakButton.get();
+                if (!self || !tile)
+                {
+                    return;
+                }
+                if (const skerry::ActionTarget target = self->TargetOf(tile); target.isFolder)
+                {
+                    self->m_tabs->OpenInBackground(target.paths.front());
+                }
+            });
+            connected.push_back(button);
+        }
+    });
+}
+
+skerry::ActionTarget SidebarView::TargetOf(FrameworkElement const& tile) const
+{
+    // Bound to the path in the template.
+    const std::wstring path{unbox_value<hstring>(tile.Tag())};
+    return {.paths = {path}, .isFolder = !m_cloud->IsFile(path)};
 }
 
 void SidebarView::ShowMenu(FrameworkElement const& tile, Input::ContextRequestedEventArgs const& args)
@@ -374,10 +459,8 @@ void SidebarView::ShowMenu(FrameworkElement const& tile, Input::ContextRequested
     // No position if a key was used.
     Windows::Foundation::Point position;
     const bool hasPosition = args.TryGetPosition(tile, position);
-    // Bound to the path in the template.
-    const std::wstring path{unbox_value<hstring>(tile.Tag())};
     skerry::ShowContextMenu(skerry::ContextMenuKind::SidebarTile, m_menuOptions, *m_tabs->Active()->commands,
-                            {{path}, true}, m_icons, m_errors, tile,
+                            TargetOf(tile), m_icons, m_errors, tile,
                             hasPosition ? std::optional{position} : std::nullopt);
 }
 
