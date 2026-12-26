@@ -1,21 +1,21 @@
-# Stil von Skerry
+# The style of Skerry
 
-**Übernommene Stimmung** (aus den Screenshots vom ApexDownloader): dunkle, leicht blaue Flächen, die sich nur in der Helligkeit unterscheiden. Inhalte liegen auf abgerundeten Karten, die Leiste oben geht ohne Kante in das Fenster über. Farbe steht nur dort, wo sie etwas bedeutet.
+**Mood taken over** (from the screenshots of the ApexDownloader): dark, slightly blue areas that differ only in brightness. Content is on rounded cards, and the bar at the top blends into the window without an edge. Color appears only where it means something.
 
-**Was Skerry anders macht:**
+**What Skerry does differently:**
 
-- Flächen statt Linien: Skerry trennt Bereiche durch Helligkeit und Abstand, nicht durch die feinen Rahmen der Vorlage.
-- Gefüllte, farbige Icons mit Verlauf statt dünner Outline-Icons.
-- Ordner sind Kacheln in einem Raster, keine Menüliste.
-- Kühles Blau als Standard statt Gelb, dazu weitere Farbstile. Hell ist gleichwertig zu Dunkel und eigens abgestimmt.
-- Etwas weichere Rundungen und mehr Luft um Gruppen, aber dichte Dateilisten.
+- Areas instead of lines: Skerry separates parts by brightness and space, not by the fine frames of the model.
+- Filled, colorful icons with gradients instead of thin outline icons.
+- Folders are tiles in a grid, not a menu list.
+- Cool blue by default instead of yellow, plus more color styles. Light is equal to dark and tuned separately.
+- Slightly softer corners and more room around groups, but dense file lists.
 
-**Fensterknöpfe:** schlichte Linienzeichen in Textfarbe, abgerundete Hover-Fläche, Rot nur bei Schließen. Die Klickfläche reicht bis in die Fensterecke, auch wenn die sichtbare Fläche kleiner ist.
+**Window buttons:** plain line symbols in the text color, a rounded hover area, red only for closing. The clickable area reaches into the corner of the window even where the visible one is smaller.
 
-**Farbschein:** Zwei weiche Lichter, oben links in der Akzentfarbe (`WindowGlow`), unten rechts in einer zweiten Farbe des Stils (`CornerGlow`). Text darauf muss 4,5:1 Kontrast behalten, das prüfen die Tests.
+**Glow:** Two soft lights, at the top left in the accent color (`WindowGlow`), at the bottom right in a second color of the style (`CornerGlow`). Text on them must keep a contrast of 4.5:1, which the tests check.
 
-**Kopfzeile:** Navigation, Adresse und Suche liegen in der Titelleiste, damit darunter nur Tabs und Dateien stehen. Die Suche ist schmal und wird erst beim Benutzen breiter.
+**Header:** Navigation, address and search are in the title bar, so that only tabs and files are below it. The search is narrow and gets wider only while it is in use.
 
-**Farbstile und Themes:** Die sechs Farbstile teilen sich denselben Look. Dazu kommt „Eigene“ mit vier wählbaren Farben. Dort warnt Skerry bei zu wenig Kontrast, verbietet aber nichts.
+**Color styles and themes:** The six color styles share the same look. In addition there is "Custom" with four colors to choose. Skerry warns there if the contrast is too low, but forbids nothing.
 
-Das Theme bestimmt, woraus die Flächen bestehen, und passt zu jedem Farbstil. „Standard“ ist deckend. „Glas“ ist Milchglas: Hinter dem Fenster scheint der Bildschirm weichgezeichnet durch, Flächen und Kacheln sind leicht aufgehellt, und die Kanten fangen oben links Licht. Dialoge sind ebenfalls Glas, aber dichter. Menüs bleiben deckend, weil darunter alles Mögliche liegen kann. Sind in Windows die Transparenzeffekte aus, zeigt Skerry stattdessen das weichgezeichnete Hintergrundbild des Desktops; ein Warnsymbol neben der Auswahl erklärt, wo man sie einschaltet. Text muss auf jeder Glasfläche 4,5:1 Kontrast behalten; für Hintergrundbilder kann das niemand garantieren.
+The theme determines what the areas are made of and goes with every color style. "Standard" is opaque. "Glass" is frosted glass: the blurred screen behind the window shines through, areas and tiles are slightly brightened, and the edges catch light at the top left. Dialogs and menus are glass too, but denser; only menus that reach beyond the window and small flyouts are opaque. If the transparency effects are off in Windows, Skerry shows the blurred wallpaper of the desktop instead, and a warning symbol next to the choice explains where to turn them on. Text must keep a contrast of 4.5:1 on every glass area up to the default transparency; nobody can guarantee that for background images.
