@@ -30,7 +30,9 @@
     <ClInclude Include="Domain\DropAction.h" />
     <ClInclude Include="Domain\BatchNames.h" />
     <ClInclude Include="Domain\EntryGrid.h" />
+    <ClInclude Include="Domain\FileAddress.h" />
     <ClInclude Include="Domain\SectionHeights.h" />
+    <ClInclude Include="Domain\SectionOrder.h" />
     <ClInclude Include="Domain\TypeAhead.h" />
     <ClInclude Include="Domain\FolderArrangement.h" />
     <ClInclude Include="Domain\FolderLook.h" />
@@ -98,7 +100,9 @@
     <ClCompile Include="Domain\DropAction.cpp" />
     <ClCompile Include="Domain\BatchNames.cpp" />
     <ClCompile Include="Domain\EntryGrid.cpp" />
+    <ClCompile Include="Domain\FileAddress.cpp" />
     <ClCompile Include="Domain\SectionHeights.cpp" />
+    <ClCompile Include="Domain\SectionOrder.cpp" />
     <ClCompile Include="Domain\TypeAhead.cpp" />
     <ClCompile Include="Domain\HubGrid.cpp" />
     <ClCompile Include="Domain\PathMap.cpp" />

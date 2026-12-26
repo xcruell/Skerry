@@ -106,6 +106,13 @@ constexpr Texts English{
     .largeTiles = L"Large tiles",
     .iconsOnly = L"Icons only",
     .loading = L"Loading …",
+    .cannotPlay = L"Windows cannot play this file. It may be damaged, or the codec for it is missing.",
+    .play = L"Play",
+    .pause = L"Pause",
+    .mute = L"Mute",
+    .unmute = L"Sound on",
+    .volume = L"Volume",
+    .playbackPosition = L"Position",
     .emptyFolder = L"This folder is empty.",
     .nothingFound = L"Nothing found.",
     .searchSubfolders = L"Also search subfolders",
@@ -228,6 +235,9 @@ constexpr Texts English{
     .visibleInHeader = L"Show in the header",
     .visibleInSidebar = L"Show in the sidebar",
     .drivesInThisPc = L"Drives in “This PC”",
+    .hideDriveUsage = L"Hide disk usage and bar",
+    .sidebarOrderHint =
+        L"Drag the sections into the order you want, or move them with Ctrl+Shift and the arrow keys.",
     .networkDrives = L"Network drives and shares",
     .networkDrivesHint = L"While “Network drives and shares” is on, Skerry shows those already connected in "
                          L"Windows, and reads their free space. While it is off, it does not look for them. "
@@ -296,6 +306,7 @@ constexpr Texts English{
     .resetSizes = L"Reset sizes",
     .behavior = L"Behavior",
     .restoreTabs = L"Restore tabs at start",
+    .playPreviewAtOnce = L"Start videos and audio in the preview automatically",
     .startWithHub = L"Show the hub at start",
     .rememberViews = L"Remember the view of every folder",
     .outsideDrop = L"Files dragged to other programs",

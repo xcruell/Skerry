@@ -21,6 +21,9 @@ enum class PreviewKind
     None,
     Image,
     Text,
+    // Played with what Windows can decode.
+    Video,
+    Audio,
 };
 // What the large preview shows of an entry. Judges only by the name.
 [[nodiscard]] PreviewKind PreviewKindOf(const FileItem& item);

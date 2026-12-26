@@ -29,7 +29,7 @@ using Windows::System::VirtualKeyModifiers;
 
 FolderItemsView::FolderItemsView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
                                  const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
-                                 skerry::IconProvider& icons, const skerry::UserSettings& settings,
+                                 skerry::IconProvider& icons, skerry::UserSettings& settings,
                                  skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
                                  skerry::ErrorReporter& errors)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
@@ -521,7 +521,7 @@ void FolderItemsView::ShowPreview(Skerry::FileItemViewModel const& item)
                 self->m_focus->MoveTo(*index);
             }
         },
-        m_previews, m_dialogs, m_errors);
+        {m_previews, m_settings, m_icons, m_dialogs, m_errors});
 }
 
 void FolderItemsView::ApplySelectionRequest()

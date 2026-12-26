@@ -14,6 +14,7 @@ struct PinnedFolderViewModel : PinnedFolderViewModelT<PinnedFolderViewModel>
     const skerry::PinnedFolder& Folder() const noexcept;
 
     hstring Name() const;
+    void Name(std::wstring name);
     hstring Path() const;
     Microsoft::UI::Xaml::Media::ImageSource Icon() const;
     void Icon(Microsoft::UI::Xaml::Media::ImageSource const& icon);

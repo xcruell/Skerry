@@ -64,7 +64,8 @@ public:
             m_isDragging = true;
             Highlight(tiles, true);
         }
-        if (const int32_t target = FindIndexAt(tiles, position); target != None && target != m_index)
+        if (const int32_t target = FindIndexAt(tiles, position);
+            target != None && target != m_index && HasPassed(tiles, position, target))
         {
             MoveTo(tiles, target);
             Highlight(tiles, true);
@@ -96,7 +97,9 @@ public:
         {
             MoveTo(tiles, target);
             // It may lie outside of the visible area, where elements do not exist yet.
-            tiles.GetOrCreateElement(target).Focus(FocusState::Keyboard);
+            const auto moved = tiles.GetOrCreateElement(target);
+            const auto first = Input::FocusManager::FindFirstFocusableElement(moved).try_as<UIElement>();
+            (first && !moved.try_as<Control>() ? first : moved).Focus(FocusState::Keyboard);
             m_finished();
         }
         m_index = None;
@@ -114,6 +117,22 @@ private:
                 action(element);
             }
         }
+    }
+
+    // Whether the dragged tile would lie below the mouse after changing places. Otherwise a small one and a
+    // large one would change back and forth.
+    [[nodiscard]] bool HasPassed(ItemsRepeater const& tiles, Point position, int32_t target) const
+    {
+        const auto dragged = tiles.TryGetElement(m_index);
+        const auto other = tiles.TryGetElement(target);
+        if (!dragged || !other)
+        {
+            return true;
+        }
+        const float height = dragged.ActualSize().y;
+        const float top = other.TransformToVisual(tiles).TransformPoint({0, 0}).Y;
+        return target > m_index ? position.Y >= top + other.ActualSize().y - height
+                                : position.Y <= top + height;
     }
 
     [[nodiscard]] bool IsBlocked(UIElement const& element) const

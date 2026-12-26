@@ -68,6 +68,10 @@ enum class Icon
     Update,
     Sidebar,
     Cloud,
+    Play,
+    Pause,
+    Sound,
+    SoundOff,
 };
 
 // The only place that knows icon files. Use it only on the UI thread.

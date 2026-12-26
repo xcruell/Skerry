@@ -36,6 +36,7 @@ constexpr const wchar_t* AppearanceName = L"appearance";
 constexpr const wchar_t* ViewModeName = L"viewMode";
 constexpr const wchar_t* HiddenMenuEntriesName = L"hiddenMenuEntries";
 constexpr const wchar_t* HiddenPartsName = L"hiddenParts";
+constexpr const wchar_t* SidebarSectionsName = L"sidebarSections";
 constexpr const wchar_t* HiddenCloudFoldersName = L"hiddenCloudFolders";
 constexpr const wchar_t* PinnedFoldersName = L"pinnedFolders";
 constexpr const wchar_t* FolderNameName = L"name";
@@ -77,6 +78,7 @@ constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
     {&Settings::usesRandomColorStyle, L"randomColorStyle"},
     {&Settings::remembersArrangements, L"rememberFolderViews"},
     {&Settings::restoresTabs, L"restoreTabs"},
+    {&Settings::playsPreviewAtOnce, L"playPreviewAtOnce"},
     {&Settings::startsWithHub, L"startWithHub"},
     {&Settings::loadsWebsiteIcons, L"loadWebsiteIcons"},
     {&Settings::suggestsWebsiteNames, L"suggestWebsiteNames"},
@@ -103,6 +105,7 @@ constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNam
     {&Settings::backgroundOpacity, L"backgroundOpacity"},
     {&Settings::glassClarity, L"glassClarity"},
     {&Settings::glassBlur, L"glassBlur"},
+    {&Settings::previewVolume, L"previewVolume"},
 };
 constexpr std::pair<uint32_t CustomColors::*, const wchar_t*> CustomColorNames[]{
     {&CustomColors::primary, L"primary"},
@@ -582,6 +585,7 @@ JsonObject CreateEntries(const Settings& settings)
     WriteChoice(object.get(), HubPlacementName, HubPlacementNames, settings.hubPlacement);
     WriteTexts(object.get(), HiddenMenuEntriesName, settings.hiddenMenuEntries);
     WriteTexts(object.get(), HiddenPartsName, settings.hiddenParts);
+    WriteTexts(object.get(), SidebarSectionsName, settings.sidebarSections);
     WriteTexts(object.get(), HiddenCloudFoldersName, settings.hiddenCloudFolders);
     if (settings.pinnedFolders)
     {
@@ -712,6 +716,7 @@ Result<Settings> SettingsStore::Load() const
         }
         settings.hiddenMenuEntries = ReadTexts(values, HiddenMenuEntriesName);
         settings.hiddenParts = ReadTexts(values, HiddenPartsName);
+        settings.sidebarSections = ReadTexts(values, SidebarSectionsName);
         settings.hiddenCloudFolders = ReadTexts(values, HiddenCloudFoldersName);
         settings.pinnedFolders = ReadFolders(values);
         ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);

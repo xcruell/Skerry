@@ -81,9 +81,7 @@ private:
     // Several sliders and a button that resets them.
     void AddSizes(StackPanel const& card, std::vector<skerry::SizeKind> kinds);
     void AddTextSize(StackPanel const& card);
-    void AddParts(StackPanel const& card, bool areInSidebar);
-    // One switch for each service that was found.
-    void AddCloudServices(StackPanel const& card);
+    void AddPart(StackPanel const& card, skerry::WindowPart part);
     // Runs now, and whenever a setting changes elsewhere, as long as the topic is shown.
     void KeepUpdated(std::function<void()> update);
     void Update();

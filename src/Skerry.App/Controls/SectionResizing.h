@@ -9,7 +9,7 @@ namespace skerry
 {
 
 // Lets the user release a section of the sidebar with a right click on its heading, drag its edge, and fix it
-// again. The first section takes what the others leave, so its edge changes the next one.
+// again. One section, the filler, takes what the others leave, so its edge changes the one beside it.
 class SectionResizing : public std::enable_shared_from_this<SectionResizing>
 {
 public:
@@ -22,7 +22,7 @@ public:
         FrameworkElement heading{nullptr};
         // Only visible while the section is open.
         FrameworkElement content{nullptr};
-        // Null for the first section.
+        // Null for the filler, of which there is exactly one.
         std::optional<double> Settings::* height{};
     };
 
@@ -32,7 +32,7 @@ public:
 
     // Call it once, directly after the constructor.
     void Connect();
-    // Call it after sections were hidden or shown.
+    // Call it after sections were hidden, shown or moved.
     void Update();
 
 private:
@@ -42,6 +42,11 @@ private:
         winrt::Microsoft::UI::Xaml::Controls::Primitives::Thumb grip{nullptr};
     };
 
+    [[nodiscard]] const Section& Filler() const;
+    [[nodiscard]] bool IsFillerVisible() const;
+    [[nodiscard]] uint32_t PlaceOf(const Section& section) const;
+    // Between such a section and the filler, its upper edge moves. All others grow downwards.
+    [[nodiscard]] bool IsBelowFiller(size_t index) const;
     [[nodiscard]] bool IsOpen(size_t index) const;
     [[nodiscard]] bool IsFree(size_t index) const;
     // The section whose height changes with the edge of this one. Empty if there is none.

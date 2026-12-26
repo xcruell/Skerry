@@ -24,6 +24,15 @@ hstring PinnedFolderViewModel::Name() const
     return hstring{m_folder.name};
 }
 
+void PinnedFolderViewModel::Name(std::wstring name)
+{
+    if (m_folder.name != name)
+    {
+        m_folder.name = std::move(name);
+        m_propertyChanged(*this, Data::PropertyChangedEventArgs{L"Name"});
+    }
+}
+
 hstring PinnedFolderViewModel::Path() const
 {
     return hstring{m_folder.path};

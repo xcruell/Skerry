@@ -48,6 +48,7 @@ private:
     void ConnectSizes();
     void ConnectParts();
     void ShowParts();
+    void ArrangeSections();
     // Shows the folders in the chosen form.
     void ApplyLayout();
     void ObserveScale();
@@ -78,6 +79,12 @@ private:
     skerry::UserSettings& m_settings;
     skerry::IconProvider& m_icons;
     skerry::ErrorReporter& m_errors;
+    // WinUI keeps unused elements with their template, and gives them to every list that has the same one.
+    // That fails while several lists change at once, so each one has its own.
+    const Skerry::FolderTemplates m_folderTemplates;
+    const Skerry::FolderTemplates m_computerTemplates;
+    const Skerry::DriveTemplates m_driveTemplates;
+    const Skerry::DriveTemplates m_computerDriveTemplates;
     const com_ptr<skerry::EntryGridLayout> m_folderLayout{make_self<skerry::EntryGridLayout>()};
     const com_ptr<skerry::EntryGridLayout> m_computerLayout{make_self<skerry::EntryGridLayout>()};
     const com_ptr<skerry::EntryGridLayout> m_driveLayout{make_self<skerry::EntryGridLayout>()};

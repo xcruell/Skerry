@@ -1,6 +1,6 @@
 namespace Skerry
 {
-    // The sections of the sidebar below each other. The first one gets the height that the others leave.
+    // The sections of the sidebar below each other. One of them gets the height that the others leave.
     [default_interface]
     runtimeclass SectionStack : Microsoft.UI.Xaml.Controls.Panel
     {

@@ -16,6 +16,9 @@ namespace
 constexpr std::wstring_view DecodedImages{L" .png .bmp .gif .jpg .jpeg .jfif .tif .tiff .webp "};
 // Need the shell or, like .heic, an extension of Windows that not everybody has.
 constexpr std::wstring_view OtherImages{L" .svg .ico .heic .heif .avif "};
+// Without .ts, which is far more often TypeScript.
+constexpr std::wstring_view Videos{L" .mp4 .m4v .mov .mkv .webm .avi .wmv .mpg .mpeg .3gp .3g2 .mts .m2ts "};
+constexpr std::wstring_view Sounds{L" .mp3 .m4a .aac .flac .wav .wma .ogg .oga .opus .amr "};
 constexpr std::wstring_view Texts{
     L" .txt .text .log .md .markdown .rst .adoc .tex .bib .srt .vtt .csv .tsv .diff .patch"
     L" .json .jsonc .json5 .jsonl .mcmeta .xml .xaml .xsd .xsl .fxml .plist .yaml .yml .toml"
@@ -86,6 +89,14 @@ PreviewKind PreviewKindOf(const FileItem& item)
     if (IsImageFile(item.name) || Contains(OtherImages, extension))
     {
         return PreviewKind::Image;
+    }
+    if (Contains(Videos, extension))
+    {
+        return PreviewKind::Video;
+    }
+    if (Contains(Sounds, extension))
+    {
+        return PreviewKind::Audio;
     }
     const bool isText = extension.empty() ? Contains(TextNames, item.name) : Contains(Texts, extension);
     return isText ? PreviewKind::Text : PreviewKind::None;

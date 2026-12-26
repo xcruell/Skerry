@@ -1,0 +1,9 @@
+namespace Skerry
+{
+    // How a folder looks in the sidebar.
+    [default_interface]
+    runtimeclass FolderTemplates : Microsoft.UI.Xaml.ResourceDictionary
+    {
+        FolderTemplates();
+    }
+}

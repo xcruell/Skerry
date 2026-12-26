@@ -9,6 +9,7 @@
 #include <Shlwapi.h>
 #include <shcore.h>
 
+#include "Domain/FileAddress.h"
 #include "Domain/FolderDrawing.h"
 #include "Platform/KnownFolders.h"
 #include "Themes/FolderChoices.h"
@@ -23,6 +24,14 @@ const wchar_t* PathOf(Icon icon)
 {
     switch (icon)
     {
+    case Icon::Play:
+        return L"custom/play";
+    case Icon::Pause:
+        return L"custom/pause";
+    case Icon::Sound:
+        return L"custom/speaker";
+    case Icon::SoundOff:
+        return L"custom/speaker-off";
     case Icon::Skerry:
         return L"app/skerry";
     case Icon::Back:
@@ -253,11 +262,8 @@ IconProvider::ImageSource IconProvider::ForOwnImage(const std::wstring& name)
     {
         return loaded->second;
     }
-    std::array<wchar_t, INTERNET_MAX_URL_LENGTH> address{};
-    auto length = static_cast<DWORD>(address.size());
-    THROW_IF_FAILED(UrlCreateFromPathW(path.c_str(), address.data(), &length, 0));
     const winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage image{
-        winrt::Windows::Foundation::Uri{address.data()}};
+        winrt::Windows::Foundation::Uri{FileAddress(path)}};
     m_loaded.emplace(path, image);
     return image;
 }

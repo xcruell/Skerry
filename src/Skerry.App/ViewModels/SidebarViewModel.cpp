@@ -21,9 +21,16 @@ namespace
 
 constexpr const wchar_t* ErrorContext = L"Sidebar";
 
+winrt::com_ptr<FolderImplementation> ImplementationOf(const IInspectable& entry)
+{
+    return winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>())
+        ->get_strong();
+}
+
 const PinnedFolder& FolderOf(const IInspectable& entry)
 {
-    return winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>())->Folder();
+    // The list keeps the entry.
+    return ImplementationOf(entry)->Folder();
 }
 
 const wchar_t* NameOf(SpecialFolder folder)
@@ -70,6 +77,7 @@ SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconP
     {
         m_computerFolders.Append(CreateEntry({NameOf(folder), path.wstring()}));
     }
+    m_computerFolderCount = m_computerFolders.Size();
     m_looksChanged = m_looks.Changed([this] { m_errors.Guard(ErrorContext, [&] { ShowLooks(); }); });
 }
 
@@ -80,15 +88,15 @@ SidebarViewModel::~SidebarViewModel()
 
 void SidebarViewModel::ShowLooks()
 {
-    for (const ItemList& folders : {m_pinnedFolders, m_computerFolders})
-    {
-        for (const auto& entry : folders)
+    const auto show = [&](const ItemList& folders, uint32_t count) {
+        for (uint32_t index = 0; index < count; ++index)
         {
-            const auto folder =
-                winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>());
+            const auto folder = ImplementationOf(folders.GetAt(index));
             folder->Icon(m_looks.IconOf(folder->Folder().path));
         }
-    }
+    };
+    show(m_pinnedFolders, m_pinnedFolders.Size());
+    show(m_computerFolders, m_computerFolderCount);
 }
 
 SidebarViewModel::ItemList SidebarViewModel::PinnedFolders() const
@@ -229,8 +237,7 @@ void SidebarViewModel::ShowCurrentFolder(const std::wstring& path)
     {
         for (const auto& entry : folders)
         {
-            const auto folder =
-                winrt::get_self<FolderImplementation>(entry.as<winrt::Skerry::PinnedFolderViewModel>());
+            const auto folder = ImplementationOf(entry);
             folder->IsCurrent(IsSamePath(folder->Path(), path));
         }
     }
@@ -258,6 +265,7 @@ void SidebarViewModel::RefreshDrives()
             const Icon icon = drive.kind == DriveKind::Network ? Icon::NetworkDrive : Icon::LocalDrive;
             m_drives.Append(winrt::make<DriveImplementation>(drive, m_icons.Get(icon)));
         }
+        UpdateDriveFolders();
     }
     for (const Drive& drive : m_shownDrives)
     {
@@ -309,6 +317,50 @@ void SidebarViewModel::ShowSpace(const Drive& drive, const Result<DriveSpace>& s
             shown->ShowSpace(space);
         }
     }
+    // The name of a drive is only known now.
+    UpdateDriveFolders();
+}
+
+void SidebarViewModel::ListDrivesAsFolders(bool isWanted)
+{
+    m_listsDrivesAsFolders = isWanted;
+    UpdateDriveFolders();
+}
+
+void SidebarViewModel::UpdateDriveFolders()
+{
+    std::vector<winrt::Skerry::DriveViewModel> drives;
+    if (m_listsDrivesAsFolders)
+    {
+        std::ranges::transform(m_drives, std::back_inserter(drives), [](const IInspectable& entry) {
+            return entry.as<winrt::Skerry::DriveViewModel>();
+        });
+    }
+    // Entries that stay are not replaced, so that they keep the focus.
+    bool isSame = m_computerFolders.Size() == m_computerFolderCount + drives.size();
+    for (uint32_t index = 0; isSame && index < drives.size(); ++index)
+    {
+        isSame =
+            FolderOf(m_computerFolders.GetAt(m_computerFolderCount + index)).path == drives[index].Path();
+    }
+    while (!isSame && m_computerFolders.Size() > m_computerFolderCount)
+    {
+        m_computerFolders.RemoveAtEnd();
+    }
+    for (uint32_t index = 0; index < drives.size(); ++index)
+    {
+        std::wstring name = winrt::get_self<DriveImplementation>(drives[index])->ShortName();
+        if (isSame)
+        {
+            ImplementationOf(m_computerFolders.GetAt(m_computerFolderCount + index))->Name(std::move(name));
+        }
+        else
+        {
+            m_computerFolders.Append(winrt::make<FolderImplementation>(
+                PinnedFolder{std::move(name), std::wstring{drives[index].Path()}}, drives[index].Icon()));
+        }
+    }
+    ShowCurrentFolder(m_currentPath);
 }
 
 } // namespace skerry

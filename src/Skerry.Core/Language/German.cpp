@@ -106,6 +106,14 @@ constexpr Texts German{
     .largeTiles = L"Große Kacheln",
     .iconsOnly = L"Nur Symbole",
     .loading = L"Wird geladen …",
+    .cannotPlay = L"Windows kann diese Datei nicht abspielen. Vielleicht ist sie beschädigt, oder der "
+                  L"passende Codec fehlt.",
+    .play = L"Abspielen",
+    .pause = L"Pause",
+    .mute = L"Ton aus",
+    .unmute = L"Ton an",
+    .volume = L"Lautstärke",
+    .playbackPosition = L"Position",
     .emptyFolder = L"Dieser Ordner ist leer.",
     .nothingFound = L"Nichts gefunden.",
     .searchSubfolders = L"Auch in Unterordnern suchen",
@@ -230,6 +238,9 @@ constexpr Texts German{
     .visibleInHeader = L"In der Kopfzeile anzeigen",
     .visibleInSidebar = L"In der Seitenleiste anzeigen",
     .drivesInThisPc = L"Laufwerke in „Dieser PC“",
+    .hideDriveUsage = L"Belegung und Balken ausblenden",
+    .sidebarOrderHint = L"Ziehe die Abschnitte in die gewünschte Reihenfolge, oder verschiebe sie mit "
+                        L"Strg+Umschalt und den Pfeiltasten.",
     .networkDrives = L"Netzlaufwerke und Freigaben",
     .networkDrivesHint =
         L"Ist „Netzlaufwerke und Freigaben“ eingeschaltet, zeigt Skerry alle, die in Windows schon verbunden "
@@ -299,6 +310,7 @@ constexpr Texts German{
     .resetSizes = L"Größen zurücksetzen",
     .behavior = L"Verhalten",
     .restoreTabs = L"Tabs beim Start wiederherstellen",
+    .playPreviewAtOnce = L"Videos und Audio in der Vorschau automatisch starten",
     .startWithHub = L"Beim Start den Hub zeigen",
     .rememberViews = L"Ansicht für jeden Ordner merken",
     .outsideDrop = L"In andere Programme gezogene Dateien",

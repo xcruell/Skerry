@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -24,6 +25,9 @@ struct PixelSize
 
 // "Ordner", or the name Windows has for the type of a file, for example "Textdokument".
 [[nodiscard]] std::wstring DescribeType(const FileItem& item);
+
+// For example 3:07 or 1:02:09.
+[[nodiscard]] std::wstring FormatDuration(std::chrono::seconds duration);
 
 // The short line below the name: "Folder", "1.46 KB" or "16 × 16 · 1.46 KB".
 [[nodiscard]] std::wstring DescribeItem(const FileItem& item, std::optional<PixelSize> imageSize);

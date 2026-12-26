@@ -8,8 +8,8 @@
 namespace skerry
 {
 
-// Loads what a file looks like in large: its image, or the beginning of its text. Only for files that have a
-// PreviewKind. Use it only on the UI thread.
+// Loads what a file looks like in large: its image, or the beginning of its text. MediaPlayback plays the
+// rest. Only for files that have a PreviewKind. Use it only on the UI thread.
 class FilePreview
 {
 public:

@@ -106,6 +106,14 @@ constexpr Texts Spanish{
     .largeTiles = L"Mosaicos grandes",
     .iconsOnly = L"Solo iconos",
     .loading = L"Cargando…",
+    .cannotPlay =
+        L"Windows no puede reproducir este archivo. Puede estar dañado o faltar el códec necesario.",
+    .play = L"Reproducir",
+    .pause = L"Pausa",
+    .mute = L"Silenciar",
+    .unmute = L"Activar sonido",
+    .volume = L"Volumen",
+    .playbackPosition = L"Posición",
     .emptyFolder = L"Esta carpeta está vacía.",
     .nothingFound = L"No se encontró nada.",
     .searchSubfolders = L"Buscar también en las subcarpetas",
@@ -228,6 +236,9 @@ constexpr Texts Spanish{
     .visibleInHeader = L"Mostrar en la cabecera",
     .visibleInSidebar = L"Mostrar en la barra lateral",
     .drivesInThisPc = L"Unidades en «Este equipo»",
+    .hideDriveUsage = L"Ocultar el espacio usado y la barra",
+    .sidebarOrderHint =
+        L"Arrastra las secciones al orden que quieras, o muévelas con Ctrl+Mayús y las teclas de flecha.",
     .networkDrives = L"Unidades y recursos de red",
     .networkDrivesHint = L"Si «Unidades y recursos de red» está activado, Skerry muestra los que ya están "
                          L"conectados en Windows y lee su espacio libre. Si está desactivado, no los busca. "
@@ -296,6 +307,7 @@ constexpr Texts Spanish{
     .resetSizes = L"Restablecer tamaños",
     .behavior = L"Comportamiento",
     .restoreTabs = L"Restaurar pestañas al iniciar",
+    .playPreviewAtOnce = L"Reproducir automáticamente vídeos y audio en la vista previa",
     .startWithHub = L"Mostrar el hub al iniciar",
     .rememberViews = L"Recordar la vista de cada carpeta",
     .outsideDrop = L"Archivos arrastrados a otros programas",

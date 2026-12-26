@@ -242,7 +242,10 @@ FrameworkElement HubTiles::CreateDrives(const Tile& tile)
                     m_scale);
     ItemsRepeater drives;
     drives.Layout(*layout);
-    drives.ItemTemplate(m_driveTemplates.Lookup(winrt::box_value(L"DriveTemplate")).as<DataTemplate>());
+    // One for each widget, see SidebarView. The template needs the dictionary as long as it is used.
+    const winrt::Skerry::DriveTemplates templates;
+    drives.Resources(templates);
+    drives.ItemTemplate(templates.Lookup(winrt::box_value(L"DriveTemplate")).as<DataTemplate>());
     const RoutedEventHandler open = [action = m_actions.open,
                                      &errors = m_services.errors](IInspectable const& sender, auto&&) {
         errors.Guard(ErrorContext, [&] {

@@ -40,7 +40,7 @@ Windows may show a blue warning at the first start, because Skerry is not signed
 - **An address bar with clickable folders**: drop files onto them, or open them in a new tab with the middle mouse button. Network servers show their shares
 - **Copy, move, rename and undo**, with a clipboard shared with the Windows Explorer. Deleted files go to the recycle bin. Where there is none, such as on network drives, Skerry asks first
 - **Rename many files at once** and see the new names before anything happens
-- **Quick preview** of images and text with the space bar
+- **Quick preview** of images, text, videos and music with the space bar
 - **Search** in the open folder, with or without its subfolders
 - **Drag and drop** within Skerry and to and from other programs
 

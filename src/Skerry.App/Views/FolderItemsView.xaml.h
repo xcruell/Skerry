@@ -22,7 +22,7 @@ struct FolderItemsView : FolderItemsViewT<FolderItemsView>
 {
     FolderItemsView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
                     const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
-                    skerry::IconProvider& icons, const skerry::UserSettings& settings,
+                    skerry::IconProvider& icons, skerry::UserSettings& settings,
                     skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
                     skerry::ErrorReporter& errors);
     ~FolderItemsView();
@@ -95,7 +95,7 @@ private:
     skerry::WheelScrolling& m_scrolling;
     const skerry::CommandRegistry& m_commands;
     skerry::IconProvider& m_icons;
-    const skerry::UserSettings& m_settings;
+    skerry::UserSettings& m_settings;
     skerry::FilePreview& m_previews;
     skerry::DialogQueue& m_dialogs;
     skerry::ErrorReporter& m_errors;

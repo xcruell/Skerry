@@ -46,22 +46,25 @@ void DriveViewModel::ShowSpace(const skerry::Result<skerry::DriveSpace>& space)
     }
 }
 
-hstring DriveViewModel::Name() const
+std::wstring DriveViewModel::Label() const
 {
-    if (!m_drive.name.empty())
-    {
-        return hstring{m_drive.name};
-    }
-    const std::wstring letter = m_drive.root.substr(0, 2);
     if (!m_label.empty())
     {
-        return hstring{std::format(L"{} ({})", m_label, letter)};
+        return m_label;
     }
-    return hstring{std::format(L"{} ({})",
-                               m_drive.kind == skerry::DriveKind::Network
-                                   ? skerry::CurrentTexts().networkDrive()
-                                   : skerry::CurrentTexts().localDrive(),
-                               letter)};
+    return m_drive.kind == skerry::DriveKind::Network ? skerry::CurrentTexts().networkDrive()
+                                                      : skerry::CurrentTexts().localDrive();
+}
+
+hstring DriveViewModel::Name() const
+{
+    return hstring{m_drive.name.empty() ? std::format(L"{} ({})", Label(), m_drive.root.substr(0, 2))
+                                        : m_drive.name};
+}
+
+std::wstring DriveViewModel::ShortName() const
+{
+    return m_drive.name.empty() ? std::format(L"{} {}", m_drive.root.substr(0, 2), Label()) : m_drive.name;
 }
 
 hstring DriveViewModel::Path() const

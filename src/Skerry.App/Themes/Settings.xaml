@@ -157,6 +157,26 @@
         <Setter Property="Margin" Value="{StaticResource ColorButtonMargin}" />
     </Style>
 
+    <!-- Shows that a row can be dragged. -->
+    <Style x:Key="DragHandleStyle" TargetType="ContentControl">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid Background="Transparent" Padding="{StaticResource DragHandlePadding}">
+                        <Path
+                            Width="{StaticResource DragHandleWidth}"
+                            Height="{StaticResource DragHandleHeight}"
+                            VerticalAlignment="Center"
+                            Data="M0,1.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M5,1.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M0,6.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M5,6.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M0,11.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M5,11.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z"
+                            Fill="{ThemeResource TextSecondary}"
+                            Stretch="Uniform" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="SwitchStyle" TargetType="ToggleButton">
         <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
         <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />

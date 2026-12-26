@@ -21,6 +21,7 @@
 #include <format>
 #include <functional>
 #include <map>
+#include <numeric>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -48,6 +49,8 @@
 #include <winrt/Windows.Graphics.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Media.Core.h>
+#include <winrt/Windows.Media.Playback.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Microsoft.UI.h>

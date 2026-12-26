@@ -21,9 +21,8 @@ struct FolderView : FolderViewT<FolderView>
 {
     FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
                const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
-               skerry::IconProvider& icons, const skerry::UserSettings& settings,
-               skerry::FilePreview& previews, skerry::DialogQueue& dialogs, skerry::ErrorReporter& errors,
-               std::function<void()> activate);
+               skerry::IconProvider& icons, skerry::UserSettings& settings, skerry::FilePreview& previews,
+               skerry::DialogQueue& dialogs, skerry::ErrorReporter& errors, std::function<void()> activate);
     ~FolderView();
 
     void InitializeComponent();
@@ -63,7 +62,7 @@ private:
     const skerry::CommandRegistry& m_commands;
     skerry::IconProvider& m_icons;
     skerry::FilePreview& m_previews;
-    const skerry::UserSettings& m_settings;
+    skerry::UserSettings& m_settings;
     skerry::DialogQueue& m_dialogs;
     skerry::ErrorReporter& m_errors;
     std::function<void()> m_activate;

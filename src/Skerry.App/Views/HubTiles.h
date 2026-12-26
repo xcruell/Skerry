@@ -85,8 +85,6 @@ private:
     winrt::com_ptr<SidebarViewModel> m_sidebar;
     Actions m_actions;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
-    // The template needs it as long as it is used.
-    const winrt::Skerry::DriveTemplates m_driveTemplates;
     double m_scale{1};
     double m_step{};
     std::vector<Clock> m_clocks;

@@ -88,6 +88,7 @@ public:
         const SettingsStore store{folder.Path() / L"settings.json"};
         Settings settings;
         Assert::IsTrue(settings.remembersArrangements && settings.restoresTabs);
+        Assert::IsFalse(settings.playsPreviewAtOnce);
         settings.remembersArrangements = false;
         settings.arrangement = {ViewMode::List, {SortKey::Size, true}};
         settings.folderArrangements = {{L"C:\\Bücher", {ViewMode::Details, {SortKey::Modified, true}}}};
@@ -274,11 +275,14 @@ public:
         Assert::IsFalse(standard.showsDrivesInThisPc || standard.showsCloudFolders ||
                         standard.showsNetworkDrives);
         Assert::IsFalse(store
-                            .Save({.loadsWebsiteIcons = false,
+                            .Save({.playsPreviewAtOnce = true,
+                                   .loadsWebsiteIcons = false,
                                    .suggestsWebsiteNames = false,
                                    .hubPlacement = HubPlacement::Free,
                                    .cloudSectionHeight = 120,
+                                   .previewVolume = 0.25,
                                    .hiddenParts = {L"drives"},
+                                   .sidebarSections = {L"drives", L"thisPc"},
                                    .hiddenCloudFolders = {L"C:\\OneDrive"},
                                    .showsDrivesInThisPc = true,
                                    .showsCloudFolders = true,
@@ -295,6 +299,9 @@ public:
         Assert::IsTrue(loaded.showsDrivesInThisPc && loaded.showsCloudFolders && loaded.showsNetworkDrives);
         Assert::AreEqual(120.0, loaded.cloudSectionHeight.value());
         Assert::IsTrue(loaded.hiddenParts == std::vector<std::wstring>{L"drives"});
+        Assert::IsTrue(loaded.sidebarSections == std::vector<std::wstring>{L"drives", L"thisPc"});
+        Assert::AreEqual(0.25, loaded.previewVolume.value());
+        Assert::IsTrue(loaded.playsPreviewAtOnce);
         Assert::IsTrue(loaded.hiddenCloudFolders == std::vector<std::wstring>{L"C:\\OneDrive"});
         Assert::AreEqual(L"C:\\Bilder\\ä.png", loaded.backgroundImage.c_str());
         Assert::IsTrue(loaded.backgroundArea == ImageArea::Content);

@@ -65,6 +65,15 @@ std::wstring DescribeType(const FileItem& item)
     return CurrentTexts().fileOfType(type);
 }
 
+std::wstring FormatDuration(std::chrono::seconds duration)
+{
+    const std::chrono::hh_mm_ss parts{duration};
+    const auto minutes = parts.minutes().count();
+    const auto seconds = parts.seconds().count();
+    return parts.hours().count() > 0 ? std::format(L"{}:{:02}:{:02}", parts.hours().count(), minutes, seconds)
+                                     : std::format(L"{}:{:02}", minutes, seconds);
+}
+
 std::wstring DescribeItem(const FileItem& item, std::optional<PixelSize> imageSize)
 {
     if (item.isFolder)

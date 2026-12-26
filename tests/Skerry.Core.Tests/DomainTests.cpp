@@ -2,11 +2,13 @@
 #include <CppUnitTest.h>
 
 #include "Domain/BatchNames.h"
+#include "Domain/FileAddress.h"
 #include "Domain/FileItemFormatter.h"
 #include "Domain/FileTypes.h"
 #include "Domain/FolderPath.h"
 #include "Domain/NavigationHistory.h"
 #include "Domain/SectionHeights.h"
+#include "Domain/SectionOrder.h"
 #include "Domain/SortOrder.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -229,7 +231,7 @@ public:
 TEST_CLASS(FileTypesTests)
 {
 public:
-    TEST_METHOD(OnlyImagesAndTextsHaveAPreview)
+    TEST_METHOD(OnlyWhatCanBeShownHasAPreview)
     {
         const auto kindOf = [](const wchar_t* name) { return PreviewKindOf({.name = name}); };
         for (const wchar_t* name : {L"a.png", L"A.JPG", L"logo.svg", L"photo.heic", L"app.ico"})
@@ -241,6 +243,15 @@ public:
         {
             Assert::IsTrue(kindOf(name) == PreviewKind::Text, name);
         }
+        for (const wchar_t* name : {L"film.mp4", L"Clip.MKV", L"a.b.webm"})
+        {
+            Assert::IsTrue(kindOf(name) == PreviewKind::Video, name);
+        }
+        for (const wchar_t* name : {L"song.mp3", L"Take 1.WAV", L"voice.opus"})
+        {
+            Assert::IsTrue(kindOf(name) == PreviewKind::Audio, name);
+        }
+        Assert::IsTrue(kindOf(L"main.ts") == PreviewKind::Text);
         for (const wchar_t* name : {L"setup.exe", L"Game.lnk", L"colors.act", L"art.psd", L"a.zip",
                                     L"unknown", L"", L".", L"a.", L"a.txt .md b", L"txt"})
         {
@@ -268,6 +279,54 @@ public:
         const FileError other = FileError::FromHresult(E_NOTIMPL, L"");
         Assert::IsTrue(other.kind == FileErrorKind::Other);
         Assert::IsTrue(other.Message().find(L"0x80004001") != std::wstring::npos);
+    }
+};
+
+TEST_CLASS(FileAddressTests)
+{
+public:
+    TEST_METHOD(KeepsSpecialCharactersOfNames)
+    {
+        Assert::AreEqual(L"file:///C:/a%20b/%231%20100%25.mp4", FileAddress(L"C:\\a b\\#1 100%.mp4").c_str());
+        Assert::AreEqual(L"file:///D:/\u00E4\u97F3%5B1%5D.png",
+                         FileAddress(L"D:\\\u00E4\u97F3[1].png").c_str());
+        Assert::AreEqual(L"file://nas/share/a.mp3", FileAddress(L"\\\\nas\\share\\a.mp3").c_str());
+    }
+
+    TEST_METHOD(HasNoLimitForTheLength)
+    {
+        const std::wstring name(5000, L'a');
+        Assert::AreEqual(L"file:///C:/" + name, FileAddress(L"C:\\" + name));
+    }
+};
+
+TEST_CLASS(DurationTests)
+{
+public:
+    TEST_METHOD(ShowsHoursOnlyIfThereAreSome)
+    {
+        using namespace std::chrono_literals;
+        Assert::AreEqual(L"0:00", FormatDuration(0s).c_str());
+        Assert::AreEqual(L"3:07", FormatDuration(187s).c_str());
+        Assert::AreEqual(L"1:02:09", FormatDuration(3729s).c_str());
+        Assert::AreEqual(L"30:00:00", FormatDuration(30h).c_str());
+    }
+};
+
+TEST_CLASS(SectionOrderTests)
+{
+public:
+    TEST_METHOD(KeepsTheChosenOrder)
+    {
+        Assert::IsTrue(CompleteOrder({L"c", L"a", L"b"}, {L"a", L"b", L"c"}) ==
+                       std::vector<std::wstring>{L"c", L"a", L"b"});
+        Assert::IsTrue(CompleteOrder({}, {L"a", L"b"}) == std::vector<std::wstring>{L"a", L"b"});
+    }
+
+    TEST_METHOD(RepairsDamagedLists)
+    {
+        Assert::IsTrue(CompleteOrder({L"b", L"old", L"b"}, {L"a", L"b", L"c"}) ==
+                       std::vector<std::wstring>{L"b", L"a", L"c"});
     }
 };
 

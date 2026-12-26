@@ -15,6 +15,8 @@ struct DriveViewModel : DriveViewModelT<DriveViewModel>
     void ShowSpace(const skerry::Result<skerry::DriveSpace>& space);
 
     hstring Name() const;
+    // Begins with the letter, so that it stays visible in a small tile.
+    [[nodiscard]] std::wstring ShortName() const;
     hstring Path() const;
     hstring Status() const;
     Microsoft::UI::Xaml::Media::ImageSource Icon() const;
@@ -26,6 +28,9 @@ struct DriveViewModel : DriveViewModelT<DriveViewModel>
     void PropertyChanged(event_token const& token) noexcept;
 
 private:
+    // The name that the user gave the drive, or what kind of drive it is.
+    [[nodiscard]] std::wstring Label() const;
+
     skerry::Drive m_drive;
     Microsoft::UI::Xaml::Media::ImageSource m_icon;
     std::wstring m_label;

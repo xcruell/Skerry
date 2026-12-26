@@ -67,6 +67,7 @@
     <Page Include="Themes\SelectionFrame.xaml" />
     <Page Include="Themes\Dialog.xaml" />
     <Page Include="Themes\DriveTemplates.xaml" />
+    <Page Include="Themes\FolderTemplates.xaml" />
     <Page Include="Themes\Hub.xaml" />
     <Page Include="Themes\Menu.xaml" />
     <Page Include="Themes\IconButton.xaml" />
@@ -97,6 +98,7 @@
     <Midl Include="ViewModels\DriveViewModel.idl" />
     <Midl Include="ViewModels\FileItemViewModel.idl" />
     <Midl Include="Themes\DriveTemplates.idl" />
+    <Midl Include="Themes\FolderTemplates.idl" />
     <Midl Include="Themes\GlassBrush.idl" />
     <Midl Include="ViewModels\PinnedFolderViewModel.idl" />
     <Midl Include="Views\AppearanceView.idl" />
@@ -133,6 +135,7 @@
     <ClInclude Include="Controls\Dialog.h" />
     <ClInclude Include="Controls\EntryGridLayout.h" />
     <ClInclude Include="Controls\ItemsFocus.h" />
+    <ClInclude Include="Controls\MediaPlayback.h" />
     <ClInclude Include="Controls\HubLayout.h" />
     <ClInclude Include="Controls\InstantToolTip.h" />
     <ClInclude Include="Controls\MiddleClick.h" />
@@ -196,6 +199,7 @@
     <ClInclude Include="Views\SearchView.xaml.h"><DependentUpon>Views\SearchView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\TabStripView.xaml.h"><DependentUpon>Views\TabStripView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Themes\DriveTemplates.xaml.h"><DependentUpon>Themes\DriveTemplates.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="Themes\FolderTemplates.xaml.h"><DependentUpon>Themes\FolderTemplates.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\HubView.xaml.h"><DependentUpon>Views\HubView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\HubItemDialog.h" />
     <ClInclude Include="ViewModels\FilePreview.h" />
@@ -205,6 +209,7 @@
     <ClInclude Include="Views\PreviewDialog.h" />
     <ClInclude Include="Views\HubTiles.h" />
     <ClInclude Include="Views\ShortcutOverview.h" />
+    <ClInclude Include="Views\SidebarSections.h" />
     <ClInclude Include="Views\SettingsView.xaml.h"><DependentUpon>Views\SettingsView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\SidebarView.xaml.h"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\FolderLookDialog.h" />
@@ -233,6 +238,7 @@
     <ClCompile Include="Controls\Dialog.cpp" />
     <ClCompile Include="Controls\EntryGridLayout.cpp" />
     <ClCompile Include="Controls\ItemsFocus.cpp" />
+    <ClCompile Include="Controls\MediaPlayback.cpp" />
     <ClCompile Include="Controls\HubLayout.cpp" />
     <ClCompile Include="Controls\InstantToolTip.cpp" />
     <ClCompile Include="Controls\MiddleClick.cpp" />
@@ -294,6 +300,7 @@
     <ClCompile Include="Views\SearchView.xaml.cpp"><DependentUpon>Views\SearchView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\TabStripView.xaml.cpp"><DependentUpon>Views\TabStripView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Themes\DriveTemplates.xaml.cpp"><DependentUpon>Themes\DriveTemplates.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="Themes\FolderTemplates.xaml.cpp"><DependentUpon>Themes\FolderTemplates.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\HubView.xaml.cpp"><DependentUpon>Views\HubView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\HubItemDialog.cpp" />
     <ClCompile Include="ViewModels\FilePreview.cpp" />
@@ -303,6 +310,7 @@
     <ClCompile Include="Views\PreviewDialog.cpp" />
     <ClCompile Include="Views\HubTiles.cpp" />
     <ClCompile Include="Views\ShortcutOverview.cpp" />
+    <ClCompile Include="Views\SidebarSections.cpp" />
     <ClCompile Include="Views\SettingsView.xaml.cpp"><DependentUpon>Views\SettingsView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\SidebarView.xaml.cpp"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\FolderLookDialog.cpp" />
@@ -387,6 +395,10 @@
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\folder-zip.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\download.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\music.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\play.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\pause.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\speaker.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\speaker-off.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\hard-drive.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\network-drive.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\home.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>

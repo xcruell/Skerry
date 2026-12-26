@@ -1,30 +1,31 @@
 #include "pch.h"
 #include "ViewModels/WindowParts.h"
 
+#include "Domain/SectionOrder.h"
+
 namespace skerry
 {
 
 namespace
 {
 
-constexpr WindowParts::Description Parts[]{
-    {WindowPart::LogoAndName, L"logoAndName", &Texts::logoAndName, false},
-    {WindowPart::HubButton, L"hubButton", &Texts::hubButton, false},
-    {WindowPart::ViewButton, L"viewButton", &Texts::viewButton, false},
-    {WindowPart::QuickAccess, L"quickAccess", &Texts::quickAccess, true},
-    {WindowPart::ThisPc, L"thisPc", &Texts::thisPc, true},
-    {WindowPart::DrivesInThisPc, nullptr, &Texts::drivesInThisPc, true, &Settings::showsDrivesInThisPc},
-    {WindowPart::Drives, L"drives", &Texts::drives, true},
-    {WindowPart::NetworkDrives, nullptr, &Texts::networkDrives, true, &Settings::showsNetworkDrives},
-    {WindowPart::CloudFolders, nullptr, &Texts::cloudFolders, true, &Settings::showsCloudFolders},
-};
+using Place = WindowParts::Place;
 
-const WindowParts::Description& Describe(WindowPart part)
-{
-    const auto found = std::ranges::find(Parts, part, &WindowParts::Description::part);
-    FAIL_FAST_IF(found == std::end(Parts));
-    return *found;
-}
+constexpr WindowParts::Description Parts[]{
+    {WindowPart::LogoAndName, L"logoAndName", &Texts::logoAndName, Place::Header},
+    {WindowPart::HubButton, L"hubButton", &Texts::hubButton, Place::Header},
+    {WindowPart::ViewButton, L"viewButton", &Texts::viewButton, Place::Header},
+    {WindowPart::QuickAccess, L"quickAccess", &Texts::quickAccess, Place::SidebarSection},
+    {WindowPart::ThisPc, L"thisPc", &Texts::thisPc, Place::SidebarSection},
+    {WindowPart::DrivesInThisPc, nullptr, &Texts::drivesInThisPc, Place::SidebarOption,
+     &Settings::showsDrivesInThisPc},
+    {WindowPart::DriveUsage, L"driveUsage", &Texts::hideDriveUsage, Place::SidebarOption},
+    {WindowPart::Drives, L"drives", &Texts::drives, Place::SidebarSection},
+    {WindowPart::NetworkDrives, nullptr, &Texts::networkDrives, Place::SidebarOption,
+     &Settings::showsNetworkDrives},
+    {WindowPart::CloudFolders, L"cloudFolders", &Texts::cloudFolders, Place::SidebarSection,
+     &Settings::showsCloudFolders},
+};
 
 } // namespace
 
@@ -36,6 +37,43 @@ WindowParts::WindowParts(UserSettings& settings)
 std::span<const WindowParts::Description> WindowParts::All() noexcept
 {
     return Parts;
+}
+
+const WindowParts::Description& WindowParts::Describe(WindowPart part)
+{
+    const auto found = std::ranges::find(Parts, part, &Description::part);
+    FAIL_FAST_IF(found == std::end(Parts));
+    return *found;
+}
+
+std::vector<WindowPart> WindowParts::Sections() const
+{
+    std::vector<std::wstring> known;
+    for (const Description& part : Parts)
+    {
+        if (part.place == Place::SidebarSection)
+        {
+            known.emplace_back(part.id);
+        }
+    }
+    std::vector<WindowPart> sections;
+    for (const std::wstring& id : CompleteOrder(m_settings.Current().sidebarSections, known))
+    {
+        const auto isSection = [&](const Description& part) {
+            return part.place == Place::SidebarSection && part.id == id;
+        };
+        sections.push_back(std::ranges::find_if(Parts, isSection)->part);
+    }
+    return sections;
+}
+
+void WindowParts::ArrangeSections(const std::vector<WindowPart>& sections)
+{
+    std::vector<std::wstring> ids;
+    std::ranges::transform(sections, std::back_inserter(ids),
+                           [](WindowPart part) { return Describe(part).id; });
+    m_settings.Change([&](Settings& settings) { settings.sidebarSections = std::move(ids); });
+    m_changed();
 }
 
 bool WindowParts::IsVisible(WindowPart part) const

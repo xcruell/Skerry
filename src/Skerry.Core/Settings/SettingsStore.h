@@ -94,6 +94,8 @@ struct Settings
     PathMap<FolderArrangement> folderArrangements;
     PathMap<FolderLook> folderLooks;
     bool restoresTabs{true};
+    // Whether the preview starts videos and sounds itself.
+    bool playsPreviewAtOnce{};
     OpenTabs openTabs;
     // How much of the space the left pane takes in the split view, from 0 to 1. Empty: half of it.
     std::optional<double> splitShare;
@@ -131,12 +133,16 @@ struct Settings
     std::optional<double> computerSectionHeight;
     std::optional<double> driveSectionHeight;
     std::optional<double> cloudSectionHeight;
+    // How loud videos and sounds are in the preview, from 0 to 1. Empty: the standard.
+    std::optional<double> previewVolume;
     // How fast the mouse wheel scrolls, 1 is normal. Empty: the standard speed.
     std::optional<double> scrollSpeed;
     // Ids of entries that the user removed from the context menu.
     std::vector<std::wstring> hiddenMenuEntries;
     // Ids of parts of the window that the user has hidden.
     std::vector<std::wstring> hiddenParts;
+    // Ids of the sections of the sidebar from top to bottom. Empty: the usual order.
+    std::vector<std::wstring> sidebarSections;
     // Paths of the cloud folders that the user does not want to see.
     std::vector<std::wstring> hiddenCloudFolders;
     bool showsDrivesInThisPc{};

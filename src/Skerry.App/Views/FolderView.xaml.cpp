@@ -24,7 +24,7 @@ using Windows::System::VirtualKeyModifiers;
 
 FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
                        const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
-                       skerry::IconProvider& icons, const skerry::UserSettings& settings,
+                       skerry::IconProvider& icons, skerry::UserSettings& settings,
                        skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
                        skerry::ErrorReporter& errors, std::function<void()> activate)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},

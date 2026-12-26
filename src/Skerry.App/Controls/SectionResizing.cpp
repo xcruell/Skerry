@@ -31,11 +31,18 @@ SectionResizing::SectionResizing(winrt::com_ptr<winrt::Skerry::implementation::S
 
 void SectionResizing::Connect()
 {
-    m_stack->HeightsFrom([weakSelf = weak_from_this()](uint32_t index) -> std::optional<double> {
-        const auto self = weakSelf.lock();
-        const auto height = self ? self->m_sections.at(index).height : nullptr;
-        return height && self->IsOpen(index) ? self->m_settings.Current().*height : std::nullopt;
-    });
+    m_stack->HeightsFrom(
+        [weakSelf = weak_from_this()](UIElement const& section) -> std::optional<double> {
+            const auto self = weakSelf.lock();
+            if (!self)
+            {
+                return std::nullopt;
+            }
+            const auto found = std::ranges::find(self->m_sections, section, &Section::root);
+            const bool isOpen = self->IsOpen(static_cast<size_t>(found - self->m_sections.begin()));
+            return isOpen && found->height ? self->m_settings.Current().*found->height : std::nullopt;
+        },
+        Filler().root);
     for (size_t index = 0; index < m_sections.size(); ++index)
     {
         m_frames.push_back(CreateFrame(index));
@@ -76,11 +83,34 @@ void SectionResizing::Update()
         {
             Release(index, false);
         }
-        // Without the first section, the others start at the top, and only their lower edge can move.
-        const bool isAtTop = index > 0 && m_sections.front().root.Visibility() == Visibility::Visible;
+        const auto target = TargetOf(index);
+        const bool isAtTop =
+            m_sections[index].height ? IsBelowFiller(index) : target && !IsBelowFiller(*target);
         m_frames[index].grip.VerticalAlignment(isAtTop ? VerticalAlignment::Top : VerticalAlignment::Bottom);
     }
     m_stack->InvalidateMeasure();
+}
+
+const SectionResizing::Section& SectionResizing::Filler() const
+{
+    return *std::ranges::find(m_sections, nullptr, &Section::height);
+}
+
+bool SectionResizing::IsFillerVisible() const
+{
+    return Filler().root.Visibility() == Visibility::Visible;
+}
+
+uint32_t SectionResizing::PlaceOf(const Section& section) const
+{
+    uint32_t place = 0;
+    FAIL_FAST_IF(!m_stack->Children().IndexOf(section.root, place));
+    return place;
+}
+
+bool SectionResizing::IsBelowFiller(size_t index) const
+{
+    return IsFillerVisible() && PlaceOf(m_sections[index]) > PlaceOf(Filler());
 }
 
 bool SectionResizing::IsOpen(size_t index) const
@@ -101,18 +131,29 @@ std::optional<size_t> SectionResizing::TargetOf(size_t index) const
     {
         return std::nullopt;
     }
-    if (index > 0)
+    if (m_sections[index].height)
     {
         return index;
     }
-    for (size_t next = 1; next < m_sections.size(); ++next)
+    // The nearest one below, otherwise the nearest one above.
+    std::optional<size_t> nearest;
+    for (size_t other = 0; other < m_sections.size(); ++other)
     {
-        if (IsOpen(next))
+        if (other == index || !IsOpen(other))
         {
-            return next;
+            continue;
+        }
+        const uint32_t place = PlaceOf(m_sections[other]);
+        const bool isBelow = IsBelowFiller(other);
+        const bool isNearer = !nearest || (isBelow != IsBelowFiller(*nearest)
+                                               ? isBelow
+                                               : isBelow == (place < PlaceOf(m_sections[*nearest])));
+        if (isNearer)
+        {
+            nearest = other;
         }
     }
-    return std::nullopt;
+    return nearest;
 }
 
 void SectionResizing::Release(size_t index, bool isFree)
@@ -231,16 +272,17 @@ void SectionResizing::Drag(size_t index, double startHeight, double distance)
     {
         return;
     }
-    const bool hasFirst = m_sections.front().root.Visibility() == Visibility::Visible;
     double others = 0;
-    for (size_t other = 1; other < m_sections.size(); ++other)
+    for (size_t other = 0; other < m_sections.size(); ++other)
     {
-        others += other == *target ? 0 : m_sections[other].root.ActualHeight();
+        const bool counts = other != *target && m_sections[other].height;
+        others += counts ? m_sections[other].root.ActualHeight() : 0;
     }
     const double smallest = ThemeResource<double>(L"SidebarSectionMinHeight");
-    const double largest = std::max(smallest, m_stack->ActualHeight() - others - (hasFirst ? smallest : 0));
-    // Below the first section, the upper edge moves.
-    const double height = std::clamp(startHeight + (hasFirst ? -distance : distance), smallest, largest);
+    const double largest =
+        std::max(smallest, m_stack->ActualHeight() - others - (IsFillerVisible() ? smallest : 0));
+    const double height =
+        std::clamp(startHeight + (IsBelowFiller(*target) ? -distance : distance), smallest, largest);
     m_settings.Change([&](Settings& settings) { settings.*m_sections[*target].height = height; });
     m_stack->InvalidateMeasure();
 }

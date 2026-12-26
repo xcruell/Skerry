@@ -1,5 +1,5 @@
 // The only place for the version. Also included by the resource compiler, so it contains nothing but macros.
 #pragma once
 
-#define SKERRY_VERSION_NUMBERS 0, 1, 2, 0
-#define SKERRY_VERSION_TEXT "0.1.2"
+#define SKERRY_VERSION_NUMBERS 0, 2, 0, 0
+#define SKERRY_VERSION_TEXT "0.2.0"

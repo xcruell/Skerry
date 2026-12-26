@@ -105,6 +105,14 @@ constexpr Texts Japanese{
     .largeTiles = L"大きいタイル",
     .iconsOnly = L"アイコンのみ",
     .loading = L"読み込み中…",
+    .cannotPlay =
+        L"Windows でこのファイルを再生できません。破損しているか、必要なコーデックがない可能性があります。",
+    .play = L"再生",
+    .pause = L"一時停止",
+    .mute = L"ミュート",
+    .unmute = L"ミュート解除",
+    .volume = L"音量",
+    .playbackPosition = L"再生位置",
     .emptyFolder = L"このフォルダーは空です。",
     .nothingFound = L"見つかりませんでした。",
     .searchSubfolders = L"サブフォルダーも検索",
@@ -228,6 +236,8 @@ constexpr Texts Japanese{
     .visibleInHeader = L"ヘッダーに表示",
     .visibleInSidebar = L"サイドバーに表示",
     .drivesInThisPc = L"「PC」にドライブを表示",
+    .hideDriveUsage = L"使用量とバーを隠す",
+    .sidebarOrderHint = L"セクションをドラッグして並べ替えます。Ctrl+Shift と方向キーでも移動できます。",
     .networkDrives = L"ネットワークドライブと共有",
     .networkDrivesHint = L"「ネットワークドライブと共有」をオンにすると、Windows "
                          L"で接続済みのものを表示し、空き容量を読み取ります。オフの間は検索しません。ネットワ"
@@ -295,6 +305,7 @@ constexpr Texts Japanese{
     .resetSizes = L"サイズをリセット",
     .behavior = L"動作",
     .restoreTabs = L"起動時にタブを復元",
+    .playPreviewAtOnce = L"プレビューで動画と音声を自動再生",
     .startWithHub = L"起動時にハブを表示",
     .rememberViews = L"フォルダーごとに表示を記憶",
     .outsideDrop = L"他のプログラムにドラッグしたファイル",

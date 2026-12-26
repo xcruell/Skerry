@@ -105,6 +105,13 @@ constexpr Texts Russian{
     .largeTiles = L"Крупная плитка",
     .iconsOnly = L"Только значки",
     .loading = L"Загрузка…",
+    .cannotPlay = L"Windows не может воспроизвести этот файл. Возможно, он повреждён или нет нужного кодека.",
+    .play = L"Воспроизвести",
+    .pause = L"Пауза",
+    .mute = L"Выключить звук",
+    .unmute = L"Включить звук",
+    .volume = L"Громкость",
+    .playbackPosition = L"Позиция",
     .emptyFolder = L"Эта папка пуста.",
     .nothingFound = L"Ничего не найдено.",
     .searchSubfolders = L"Искать и во вложенных папках",
@@ -228,6 +235,9 @@ constexpr Texts Russian{
     .visibleInHeader = L"Показывать в заголовке",
     .visibleInSidebar = L"Показывать на боковой панели",
     .drivesInThisPc = L"Диски в разделе «Этот компьютер»",
+    .hideDriveUsage = L"Скрыть занятое место и полосу",
+    .sidebarOrderHint =
+        L"Перетащите разделы в нужном порядке или перемещайте их клавишами Ctrl+Shift и стрелками.",
     .networkDrives = L"Сетевые диски и папки",
     .networkDrivesHint = L"Если параметр «Сетевые диски и папки» включён, Skerry показывает те, что уже "
                          L"подключены в Windows, и считывает их свободное место. Если выключен, Skerry их не "
@@ -296,6 +306,7 @@ constexpr Texts Russian{
     .resetSizes = L"Сбросить размеры",
     .behavior = L"Поведение",
     .restoreTabs = L"Восстанавливать вкладки при запуске",
+    .playPreviewAtOnce = L"Автоматически воспроизводить видео и аудио в предпросмотре",
     .startWithHub = L"Показывать хаб при запуске",
     .rememberViews = L"Запоминать вид каждой папки",
     .outsideDrop = L"Файлы, перетащенные в другие программы",

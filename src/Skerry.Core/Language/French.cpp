@@ -105,6 +105,14 @@ constexpr Texts French{
     .largeTiles = L"Grandes vignettes",
     .iconsOnly = L"Icônes seules",
     .loading = L"Chargement…",
+    .cannotPlay =
+        L"Windows ne peut pas lire ce fichier. Il est peut-être endommagé, ou le codec nécessaire manque.",
+    .play = L"Lire",
+    .pause = L"Pause",
+    .mute = L"Couper le son",
+    .unmute = L"Activer le son",
+    .volume = L"Volume",
+    .playbackPosition = L"Position",
     .emptyFolder = L"Ce dossier est vide.",
     .nothingFound = L"Aucun résultat.",
     .searchSubfolders = L"Chercher aussi dans les sous-dossiers",
@@ -228,6 +236,9 @@ constexpr Texts French{
     .visibleInHeader = L"Afficher dans l’en-tête",
     .visibleInSidebar = L"Afficher dans la barre latérale",
     .drivesInThisPc = L"Lecteurs dans « Ce PC »",
+    .hideDriveUsage = L"Masquer l’espace utilisé et la barre",
+    .sidebarOrderHint = L"Faites glisser les sections dans l’ordre voulu, ou déplacez-les avec Ctrl+Maj et "
+                        L"les touches fléchées.",
     .networkDrives = L"Lecteurs et partages réseau",
     .networkDrivesHint = L"Si « Lecteurs et partages réseau » est activé, Skerry affiche ceux déjà connectés "
                          L"dans Windows et lit leur espace libre. Sinon, il ne les recherche pas. Vous "
@@ -298,6 +309,7 @@ constexpr Texts French{
     .resetSizes = L"Réinitialiser les tailles",
     .behavior = L"Comportement",
     .restoreTabs = L"Restaurer les onglets au démarrage",
+    .playPreviewAtOnce = L"Lire automatiquement les vidéos et l’audio dans l’aperçu",
     .startWithHub = L"Afficher le hub au démarrage",
     .rememberViews = L"Mémoriser la vue de chaque dossier",
     .outsideDrop = L"Fichiers glissés vers d’autres programmes",

@@ -105,6 +105,14 @@ constexpr Texts Korean{
     .largeTiles = L"큰 타일",
     .iconsOnly = L"아이콘만",
     .loading = L"불러오는 중…",
+    .cannotPlay =
+        L"Windows에서 이 파일을 재생할 수 없습니다. 파일이 손상되었거나 필요한 코덱이 없을 수 있습니다.",
+    .play = L"재생",
+    .pause = L"일시 정지",
+    .mute = L"음소거",
+    .unmute = L"음소거 해제",
+    .volume = L"볼륨",
+    .playbackPosition = L"재생 위치",
     .emptyFolder = L"이 폴더는 비어 있습니다.",
     .nothingFound = L"찾은 항목이 없습니다.",
     .searchSubfolders = L"하위 폴더도 검색",
@@ -226,6 +234,8 @@ constexpr Texts Korean{
     .visibleInHeader = L"머리글에 표시",
     .visibleInSidebar = L"사이드바에 표시",
     .drivesInThisPc = L"“내 PC”에 드라이브 표시",
+    .hideDriveUsage = L"사용량과 막대 숨기기",
+    .sidebarOrderHint = L"섹션을 원하는 순서로 끌어 놓거나 Ctrl+Shift와 화살표 키로 옮기세요.",
     .networkDrives = L"네트워크 드라이브 및 공유",
     .networkDrivesHint =
         L"“네트워크 드라이브 및 공유”를 켜면 Windows에 이미 연결된 항목을 표시하고 남은 공간을 읽습니다. "
@@ -291,6 +301,7 @@ constexpr Texts Korean{
     .resetSizes = L"크기 초기화",
     .behavior = L"동작",
     .restoreTabs = L"시작할 때 탭 복원",
+    .playPreviewAtOnce = L"미리 보기에서 비디오와 오디오 자동 재생",
     .startWithHub = L"시작할 때 허브 표시",
     .rememberViews = L"폴더마다 보기 기억",
     .outsideDrop = L"다른 프로그램으로 끌어 놓은 파일",

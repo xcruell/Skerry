@@ -118,6 +118,13 @@ struct Texts
 
     // Folder
     Phrase<> loading;
+    Phrase<> cannotPlay;
+    Phrase<> play;
+    Phrase<> pause;
+    Phrase<> mute;
+    Phrase<> unmute;
+    Phrase<> volume;
+    Phrase<> playbackPosition;
     Phrase<> emptyFolder;
     Phrase<> nothingFound;
     Phrase<> searchSubfolders;
@@ -243,6 +250,8 @@ struct Texts
     Phrase<> visibleInHeader;
     Phrase<> visibleInSidebar;
     Phrase<> drivesInThisPc;
+    Phrase<> hideDriveUsage;
+    Phrase<> sidebarOrderHint;
     Phrase<> networkDrives;
     Phrase<> networkDrivesHint;
     Phrase<> cloudFolders;
@@ -300,6 +309,7 @@ struct Texts
     Phrase<> resetSizes;
     Phrase<> behavior;
     Phrase<> restoreTabs;
+    Phrase<> playPreviewAtOnce;
     Phrase<> startWithHub;
     Phrase<> rememberViews;
     Phrase<> outsideDrop;

@@ -28,6 +28,8 @@ public:
     [[nodiscard]] ItemList PinnedFolders() const;
     [[nodiscard]] ItemList ComputerFolders() const;
     [[nodiscard]] ItemList Drives() const;
+    // Whether the drives are also listed after the folders of this PC, and look like them.
+    void ListDrivesAsFolders(bool isWanted);
 
     // Looks for changed drives. At the very first start, it also takes over the folders pinned in Windows.
     void Refresh();
@@ -55,6 +57,7 @@ private:
     void ShowLooks();
 
     void RefreshDrives();
+    void UpdateDriveFolders();
     static winrt::fire_and_forget ReadSpaceInBackground(
         winrt::weak_ref<SidebarViewModel> weakSelf,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, Drive drive);
@@ -70,6 +73,9 @@ private:
 
     ItemList m_pinnedFolders;
     ItemList m_computerFolders;
+    // Without the drives that may follow.
+    uint32_t m_computerFolderCount{};
+    bool m_listsDrivesAsFolders{};
     ItemList m_drives;
     std::vector<Drive> m_shownDrives;
     bool m_isDriveErrorReported{};

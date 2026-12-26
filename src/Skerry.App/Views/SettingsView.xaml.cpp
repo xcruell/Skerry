@@ -15,6 +15,7 @@
 #include "Views/AppearanceView.xaml.h"
 #include "Views/QuickAccessView.xaml.h"
 #include "Views/ShortcutOverview.h"
+#include "Views/SidebarSections.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -163,44 +164,11 @@ void SettingsView::AddTextSize(StackPanel const& card)
     });
 }
 
-void SettingsView::AddParts(StackPanel const& card, bool areInSidebar)
+void SettingsView::AddPart(StackPanel const& card, skerry::WindowPart part)
 {
-    for (const skerry::WindowParts::Description& part : skerry::WindowParts::All())
-    {
-        if (part.isInSidebar == areInSidebar)
-        {
-            AddSwitch(card, (skerry::CurrentTexts().*part.text)(), m_services.parts.IsVisible(part.part),
-                      [&parts = m_services.parts, id = part.part](bool isOn) { parts.Show(id, isOn); });
-        }
-    }
-}
-
-void SettingsView::AddCloudServices(StackPanel const& card)
-{
-    StackPanel switches;
-    switches.Margin(skerry::ThemeResource<Thickness>(L"SettingIndent"));
-    card.Children().Append(switches);
-    KeepUpdated([this, switches, shown = std::vector<skerry::PinnedFolder>{}]() mutable {
-        const auto& cloud = m_services.cloud;
-        // The section switch is enough for a single service. While it is off, none is found.
-        auto services = cloud->Services();
-        if (services.size() == 1 && cloud->IsWanted(services.front().path))
-        {
-            services.clear();
-        }
-        // New switches would take the focus away from the one that was just used.
-        if (services == shown)
-        {
-            return;
-        }
-        shown = std::move(services);
-        switches.Children().Clear();
-        for (const skerry::PinnedFolder& service : shown)
-        {
-            AddSwitch(switches, service.name.c_str(), cloud->IsWanted(service.path),
-                      [cloud, path = service.path](bool isOn) { cloud->Want(path, isOn); });
-        }
-    });
+    AddSwitch(card, (skerry::CurrentTexts().*skerry::WindowParts::Describe(part).text)(),
+              m_services.parts.IsVisible(part),
+              [&parts = m_services.parts, part](bool isOn) { parts.Show(part, isOn); });
 }
 
 void SettingsView::ShowAppearance()
@@ -211,7 +179,13 @@ void SettingsView::ShowAppearance()
                                                   m_services.sections, m_services.icons, m_services.errors));
     const auto parts =
         skerry::AddCard(Page(), m_services.sections, texts.visibleInHeader(), L"settings.headerParts");
-    AddParts(parts, false);
+    for (const skerry::WindowParts::Description& part : skerry::WindowParts::All())
+    {
+        if (part.place == skerry::WindowParts::Place::Header)
+        {
+            AddPart(parts, part.part);
+        }
+    }
 }
 
 void SettingsView::ShowSidebar()
@@ -234,8 +208,10 @@ void SettingsView::ShowSidebar()
     });
 
     const auto parts = skerry::AddCard(Page(), sections, texts.visibleInSidebar(), L"settings.sidebarParts");
-    AddParts(parts, true);
-    AddCloudServices(parts);
+    skerry::AddHint(parts, texts.sidebarOrderHint());
+    skerry::AddSidebarSections(parts, m_services.parts, m_services.cloud, m_services.errors,
+                               [this](std::function<void()> update) { KeepUpdated(std::move(update)); });
+    AddPart(parts, skerry::WindowPart::NetworkDrives);
     skerry::AddHint(parts, texts.cloudFoldersHint());
     skerry::AddHint(parts, texts.networkDrivesHint());
 }
@@ -254,6 +230,7 @@ void SettingsView::ShowFolders()
 
     const auto behavior = skerry::AddCard(Page(), sections, texts.behavior(), L"settings.behavior");
     AddSwitch(behavior, texts.restoreTabs(), &skerry::Settings::restoresTabs);
+    AddSwitch(behavior, texts.playPreviewAtOnce(), &skerry::Settings::playsPreviewAtOnce);
     AddSwitch(behavior, texts.rememberViews(), m_services.arrangements.AreRemembered(),
               [&arrangements = m_services.arrangements](bool isOn) { arrangements.AreRemembered(isOn); });
     std::vector<skerry::SettingChoice> drops;

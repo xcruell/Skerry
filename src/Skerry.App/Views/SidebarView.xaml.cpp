@@ -50,6 +50,9 @@ void SidebarView::InitializeComponent()
     DriveTiles().Layout(*m_driveLayout);
     ComputerDriveTiles().Layout(*m_computerDriveLayout);
     CloudTiles().Layout(*m_cloudLayout);
+    const auto driveTemplate = box_value(L"DriveTemplate");
+    DriveTiles().ItemTemplate(m_driveTemplates.Lookup(driveTemplate));
+    ComputerDriveTiles().ItemTemplate(m_computerDriveTemplates.Lookup(driveTemplate));
     for (const ItemsRepeater& tiles : AllTiles())
     {
         ConnectTiles(tiles);
@@ -133,10 +136,35 @@ void SidebarView::ShowParts()
     show(ComputerSection(), WindowPart::ThisPc);
     show(DriveSection(), WindowPart::Drives);
     show(CloudSection(), WindowPart::CloudFolders);
-    const bool showsComputerDrives = m_parts.IsVisible(WindowPart::DrivesInThisPc);
-    show(ComputerDriveTiles(), WindowPart::DrivesInThisPc);
-    ComputerDriveTiles().ItemsSource(showsComputerDrives ? m_sidebar->Drives() : nullptr);
+    // Without their usage, drives look like the folders and lie in the same grid.
+    const bool hasDrives = m_parts.IsVisible(WindowPart::DrivesInThisPc);
+    const bool showsUsage = hasDrives && m_parts.IsVisible(WindowPart::DriveUsage);
+    ComputerDriveTiles().Visibility(showsUsage ? Visibility::Visible : Visibility::Collapsed);
+    ComputerDriveTiles().ItemsSource(showsUsage ? m_sidebar->Drives() : nullptr);
+    m_sidebar->ListDrivesAsFolders(hasDrives && !showsUsage);
+    ArrangeSections();
     m_resizing->Update();
+}
+
+void SidebarView::ArrangeSections()
+{
+    using skerry::WindowPart;
+    const std::map<WindowPart, UIElement> sections{{WindowPart::QuickAccess, FolderSection()},
+                                                   {WindowPart::ThisPc, ComputerSection()},
+                                                   {WindowPart::Drives, DriveSection()},
+                                                   {WindowPart::CloudFolders, CloudSection()}};
+    const auto children = Sections().Children();
+    uint32_t place = 0;
+    for (const WindowPart part : m_parts.Sections())
+    {
+        uint32_t current = 0;
+        FAIL_FAST_IF(!children.IndexOf(sections.at(part), current));
+        if (current != place)
+        {
+            children.Move(current, place);
+        }
+        ++place;
+    }
 }
 
 void SidebarView::ShowCloudTexts()
@@ -222,12 +250,13 @@ skerry::QuickAccessLayout SidebarView::LayoutOf(ItemsRepeater const& tiles)
 
 void SidebarView::ApplyLayout()
 {
-    const auto itemTemplate = Resources().Lookup(box_value(ArrangementOf(m_sidebar->Layout()).itemTemplate));
-    for (const ItemsRepeater& tiles : {FolderTiles(), ComputerTiles()})
+    const auto name = box_value(ArrangementOf(m_sidebar->Layout()).itemTemplate);
+    for (const auto& [tiles, templates] :
+         {std::pair{FolderTiles(), m_folderTemplates}, std::pair{ComputerTiles(), m_computerTemplates}})
     {
         // Otherwise tiles that are on the screen would keep the previous template.
         tiles.ItemsSource(nullptr);
-        tiles.ItemTemplate(itemTemplate);
+        tiles.ItemTemplate(templates.Lookup(name));
     }
     ApplySize();
     FolderTiles().ItemsSource(m_sidebar->PinnedFolders());
