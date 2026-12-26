@@ -112,33 +112,6 @@ void PremultiplyAlpha(std::vector<uint8_t>& pixels)
     }
 }
 
-Thumbnail FromBitmap(HBITMAP bitmap)
-{
-    BITMAP info{};
-    THROW_LAST_ERROR_IF(GetObjectW(bitmap, sizeof(info), &info) == 0);
-    Thumbnail thumbnail{.size = {info.bmWidth, std::abs(info.bmHeight)},
-                        .pixels = {},
-                        .originalSize = {},
-                        .isTransparent = false};
-    thumbnail.pixels.resize(ByteCount(thumbnail.size));
-
-    BITMAPINFO format{};
-    format.bmiHeader.biSize = sizeof(format.bmiHeader);
-    format.bmiHeader.biWidth = thumbnail.size.width;
-    format.bmiHeader.biHeight = -thumbnail.size.height; // negative: top row first
-    format.bmiHeader.biPlanes = 1;
-    format.bmiHeader.biBitCount = BytesPerPixel * 8;
-    format.bmiHeader.biCompression = BI_RGB;
-    const wil::unique_hdc deviceContext{CreateCompatibleDC(nullptr)};
-    THROW_LAST_ERROR_IF_NULL(deviceContext);
-    THROW_LAST_ERROR_IF(GetDIBits(deviceContext.get(), bitmap, 0, static_cast<UINT>(thumbnail.size.height),
-                                  thumbnail.pixels.data(), &format, DIB_RGB_COLORS) == 0);
-
-    PremultiplyAlpha(thumbnail.pixels);
-    thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
-    return thumbnail;
-}
-
 HRESULT GetSharedIcon(IShellItemImageFactory& item, SIZE size, wil::unique_hbitmap& bitmap)
 {
     // If several threads ask for the same new icon at once, the shell gives it to only one of them. The
@@ -315,6 +288,33 @@ PixelSize PixelArtSize(PixelSize original, int targetSize)
     return FitInto(original, targetSize);
 }
 
+Thumbnail ReadBitmap(HBITMAP bitmap)
+{
+    BITMAP info{};
+    THROW_LAST_ERROR_IF(GetObjectW(bitmap, sizeof(info), &info) == 0);
+    Thumbnail thumbnail{.size = {info.bmWidth, std::abs(info.bmHeight)},
+                        .pixels = {},
+                        .originalSize = {},
+                        .isTransparent = false};
+    thumbnail.pixels.resize(ByteCount(thumbnail.size));
+
+    BITMAPINFO format{};
+    format.bmiHeader.biSize = sizeof(format.bmiHeader);
+    format.bmiHeader.biWidth = thumbnail.size.width;
+    format.bmiHeader.biHeight = -thumbnail.size.height; // negative: top row first
+    format.bmiHeader.biPlanes = 1;
+    format.bmiHeader.biBitCount = BytesPerPixel * 8;
+    format.bmiHeader.biCompression = BI_RGB;
+    const wil::unique_hdc deviceContext{CreateCompatibleDC(nullptr)};
+    THROW_LAST_ERROR_IF_NULL(deviceContext);
+    THROW_LAST_ERROR_IF(GetDIBits(deviceContext.get(), bitmap, 0, static_cast<UINT>(thumbnail.size.height),
+                                  thumbnail.pixels.data(), &format, DIB_RGB_COLORS) == 0);
+
+    PremultiplyAlpha(thumbnail.pixels);
+    thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
+    return thumbnail;
+}
+
 bool HasTransparency(const std::vector<uint8_t>& pixels)
 {
     for (size_t i = 3; i < pixels.size(); i += BytesPerPixel)
@@ -347,7 +347,7 @@ Result<std::shared_ptr<const Thumbnail>> LoadTypeIcon(const std::wstring& extens
     {
         return FileError::FromHresult(result, extension);
     }
-    return std::make_shared<const Thumbnail>(FromBitmap(bitmap.get()));
+    return std::make_shared<const Thumbnail>(ReadBitmap(bitmap.get()));
 }
 
 std::shared_ptr<const Thumbnail> FindStoredThumbnail(const ThumbnailRequest& request)
@@ -361,7 +361,7 @@ std::shared_ptr<const Thumbnail> FindStoredThumbnail(const ThumbnailRequest& req
     {
         return nullptr;
     }
-    Thumbnail thumbnail = FromBitmap(bitmap.get());
+    Thumbnail thumbnail = ReadBitmap(bitmap.get());
     // Windows may have kept only a smaller one.
     if (std::max(thumbnail.size.width, thumbnail.size.height) < request.pixelSize)
     {
@@ -394,7 +394,7 @@ Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& r
     {
         return FileError::FromHresult(result, request.path);
     }
-    return std::make_shared<const Thumbnail>(FromBitmap(bitmap.get()));
+    return std::make_shared<const Thumbnail>(ReadBitmap(bitmap.get()));
 }
 
 } // namespace skerry

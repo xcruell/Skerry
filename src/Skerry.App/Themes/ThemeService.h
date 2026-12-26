@@ -18,7 +18,7 @@ public:
 
     // Makes the content of a window follow the chosen appearance. Colors reach it without this.
     // backLayers are the parts of it that lie behind the lights if the theme is clear, the last one in front.
-    // glass is the one of the window.
+    // glass is the one of the window. A window that was connected before is no longer updated.
     void Connect(winrt::Microsoft::UI::Xaml::FrameworkElement const& windowContent,
                  std::vector<winrt::Microsoft::UI::Xaml::UIElement> backLayers,
                  winrt::com_ptr<DesktopGlass> glass);
@@ -63,7 +63,7 @@ private:
     const ColorStyle* m_style;
     // One of WindowThemes().
     const WindowTheme* m_theme;
-    std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement>> m_windowContents;
+    winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> m_windowContent;
     std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement>> m_backLayers;
     winrt::com_ptr<DesktopGlass> m_glass;
 };

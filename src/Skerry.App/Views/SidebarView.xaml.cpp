@@ -11,7 +11,6 @@
 #include "Controls/WheelSizing.h"
 #include "Language/Language.h"
 #include "Themes/ThemeResource.h"
-#include "Views/ContextMenu.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -22,12 +21,12 @@ using skerry::ThemeResource;
 
 SidebarView::SidebarView(com_ptr<skerry::SidebarViewModel> sidebar,
                          com_ptr<skerry::CloudFoldersViewModel> cloud, com_ptr<skerry::FolderTabs> tabs,
-                         const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
+                         skerry::ContextMenu& contextMenu, skerry::WheelScrolling& scrolling,
                          skerry::CollapsibleSections& sections, skerry::ViewOptions& options,
                          skerry::WindowParts& parts, skerry::UserSettings& settings,
                          skerry::IconProvider& icons, skerry::ErrorReporter& errors)
     : m_sidebar{std::move(sidebar)}, m_cloud{std::move(cloud)}, m_tabs{std::move(tabs)},
-      m_menuOptions{menuOptions}, m_scrolling{scrolling}, m_sections{sections}, m_options{options},
+      m_contextMenu{contextMenu}, m_scrolling{scrolling}, m_sections{sections}, m_options{options},
       m_parts{parts}, m_settings{settings}, m_icons{icons}, m_errors{errors}
 {
 }
@@ -488,9 +487,8 @@ void SidebarView::ShowMenu(FrameworkElement const& tile, Input::ContextRequested
     // No position if a key was used.
     Windows::Foundation::Point position;
     const bool hasPosition = args.TryGetPosition(tile, position);
-    skerry::ShowContextMenu(skerry::ContextMenuKind::SidebarTile, m_menuOptions, *m_tabs->Active()->commands,
-                            TargetOf(tile), m_icons, m_errors, tile,
-                            hasPosition ? std::optional{position} : std::nullopt);
+    m_contextMenu.Show(skerry::ContextMenuKind::SidebarTile, *m_tabs->Active()->commands, TargetOf(tile),
+                       tile, hasPosition ? std::optional{position} : std::nullopt);
 }
 
 } // namespace winrt::Skerry::implementation

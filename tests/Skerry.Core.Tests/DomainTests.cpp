@@ -1,6 +1,8 @@
 #include <Windows.h>
 #include <CppUnitTest.h>
 
+#include <fstream>
+
 #include "Domain/BatchNames.h"
 #include "Domain/FileAddress.h"
 #include "Domain/FileItemFormatter.h"
@@ -10,6 +12,8 @@
 #include "Domain/SectionHeights.h"
 #include "Domain/SectionOrder.h"
 #include "Domain/SortOrder.h"
+#include "Platform/ShippedBackgrounds.h"
+#include "TestFolder.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -323,10 +327,48 @@ public:
         Assert::IsTrue(CompleteOrder({}, {L"a", L"b"}) == std::vector<std::wstring>{L"a", L"b"});
     }
 
+    TEST_METHOD(NewEntriesKeepTheirNeighbors)
+    {
+        using Ids = std::vector<std::wstring>;
+        Assert::IsTrue(MergeOrder({}, {L"a", L"b"}) == Ids{L"a", L"b"});
+        Assert::IsTrue(MergeOrder({L"c", L"a", L"old", L"a"}, {L"a", L"b", L"c", L"d"}) ==
+                       Ids{L"c", L"d", L"a", L"b"});
+        Assert::IsTrue(MergeOrder({L"b"}, {L"a", L"b"}) == Ids{L"a", L"b"});
+        Assert::IsTrue(MergeOrder({L"a"}, {}).empty());
+    }
+
     TEST_METHOD(RepairsDamagedLists)
     {
         Assert::IsTrue(CompleteOrder({L"b", L"old", L"b"}, {L"a", L"b", L"c"}) ==
                        std::vector<std::wstring>{L"b", L"a", L"c"});
+    }
+};
+
+TEST_CLASS(ShippedBackgroundsTests)
+{
+public:
+    TEST_METHOD(FindsWhateverLiesInTheFolder)
+    {
+        const TestFolder folder;
+        for (const wchar_t* name : {L"Lake 10.jpg", L"Lake 2.png"})
+        {
+            std::ofstream{folder.Path() / name} << "x";
+        }
+        const auto images = FindShippedBackgrounds(folder.Path());
+        Assert::AreEqual(size_t{2}, images.size());
+        Assert::AreEqual(L"Lake 2", images.at(0).name.c_str());
+        for (const ShippedBackground& image : images)
+        {
+            Assert::IsTrue(ResolveBackground(image.setting, folder.Path()) == image.path);
+        }
+        Assert::IsTrue(FindShippedBackgrounds(folder.Path() / L"fehlt").empty());
+    }
+
+    TEST_METHOD(OwnImagesKeepTheirPath)
+    {
+        Assert::AreEqual(L"D:\\a.png", ResolveBackground(L"D:\\a.png", L"C:\\b").c_str());
+        Assert::AreEqual(L"C:\\b\\c.png", ResolveBackground(L"shipped:..\\..\\c.png", L"C:\\b").c_str());
+        Assert::IsTrue(ResolveBackground(L"", L"C:\\b").empty());
     }
 };
 

@@ -23,13 +23,27 @@ public:
     // Shows a line if entries follow.
     void AddSeparator();
 
+    using Element = winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase;
+    // For menus that arrange their entries themselves.
+    [[nodiscard]] winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem CreateEntry(
+        const Command& command) const;
+    // An entry that opens more of them.
+    [[nodiscard]] winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem CreateGroup(
+        const std::wstring& name, winrt::Microsoft::UI::Xaml::Media::ImageSource const& image) const;
+    [[nodiscard]] winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem CreateOptions(
+        const std::wstring& name, Icon icon, const std::vector<std::vector<Command>>& groups) const;
+    [[nodiscard]] static winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator CreateSeparator();
+    void Append(Element const& item);
+    // Replaces everything from this position on. Entries that stay keep their state, also while the menu is
+    // open.
+    void Arrange(uint32_t first, const std::vector<Element>& items);
+    [[nodiscard]] uint32_t Size() const;
+
     // position is relative to owner. Without it, the menu appears below owner.
     void Show(winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
               std::optional<winrt::Windows::Foundation::Point> position);
 
 private:
-    void Append(winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase const& item);
-    [[nodiscard]] winrt::Microsoft::UI::Xaml::Controls::IconElement IconOf(Icon icon) const;
     [[nodiscard]] std::function<void()> Choose(const Command& command) const;
 
     IconProvider& m_icons;

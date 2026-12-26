@@ -24,8 +24,8 @@
 ## Install
 
 1. Download the newest version from the [releases](https://github.com/xcruell/Skerry/releases/latest):
-   - `Skerry-<version>-x64.exe` is a single file. Just start it.
-   - `Skerry-<version>-x64.zip` is a folder. Unpack all of it and start `Skerry.exe`.
+   - `Skerry-<version>-x64.zip` is recommended. Unpack all of it and start `Skerry.exe`.
+   - `Skerry-<version>-x64.exe` is the same as a single file. A few virus scanners wrongly report it, because it unpacks itself at the first start.
 2. Skerry needs neither an installation nor administrator rights. It runs on 64-bit Windows 10 22H2 and Windows 11.
 
 Windows may show a blue warning at the first start, because Skerry is not signed yet. **More info** and then **Run anyway** starts it.
@@ -41,6 +41,7 @@ Windows may show a blue warning at the first start, because Skerry is not signed
 - **Copy, move, rename and undo**, with a clipboard shared with the Windows Explorer. Deleted files go to the recycle bin. Where there is none, such as on network drives, Skerry asks first
 - **Rename many files at once** and see the new names before anything happens
 - **Quick preview** of images, text, videos and music with the space bar
+- **Create files** of every kind that Windows offers, and choose the program that opens a file
 - **Search** in the open folder, with or without its subfolders
 - **Drag and drop** within Skerry and to and from other programs
 
@@ -48,16 +49,16 @@ Windows may show a blue warning at the first start, because Skerry is not signed
 
 - **Six color styles**, each in light and dark, and one with colors of your choice
 - **A glass theme** with a blurred view of what is behind the window. You decide how clear and how blurred it is
-- **A color and symbol of your own for every folder**, and a background image
+- **A color and symbol of your own for every folder**, and a background image: one of twelve that come with Skerry, or your own
 - **A sidebar** with your quick access as tiles, list or icons, the folders of this PC, drives with their free space and, if you want, the content of your cloud folders
 - **A hub** as your own start page: programs, files, folders, websites, notes, a clock, drives and recent files, on as many pages as you need
 
 ### Everything else
 
-- **Its own context menu**, with the classic Windows menu one click away
+- **Its own context menu** with the entries of other programs such as 7-Zip. You decide what is in it and in which order. The classic Windows menu is one click away
 - **Win+E** can open Skerry instead of the Explorer. Off by default, in the settings under **Mouse and keyboard**
 - **Settings for almost everything**, including which parts of the window and which menu entries are visible
-- **Ten languages**: English, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean
+- **Ten languages**: English, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean. A new choice takes effect at once. All translations are AI-generated. If you are a native speaker and find something wrong, fixes are very welcome
 - **No telemetry**, no account, and [a complete list of every request](#what-skerry-sends)
 
 ## Screenshots
@@ -94,7 +95,7 @@ The option **Network drives and shares** in the settings under **Sidebar** is of
 
 The optional section **Cloud folders** in the sidebar is off by default. While it is on, Skerry looks up in Windows which programs such as Nextcloud or OneDrive have registered a folder, and whether there is a drive called Google Drive. It then lists the content of the folder that the section shows, but never opens the files in it. This happens only on your computer.
 
-Not a request by Skerry itself: websites in the hub open in your browser, files in their own programs, and the classic Windows menu runs extensions of other programs. If you open a file that is only in the cloud, the program of your cloud service downloads it. Previews do not trigger that.
+Not a request by Skerry itself: websites in the hub open in your browser, files in their own programs, and the entries of other programs in the context menu are run by these programs. If you open a file that is only in the cloud, the program of your cloud service downloads it. Previews do not trigger that.
 
 ## Build
 
@@ -110,6 +111,8 @@ Icons:
 
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), © Microsoft Corporation, [MIT License](assets/icons/LICENSE-fluentui-system-icons.txt). The icons in `assets/icons/custom` are partly modified.
 - [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) for file types, © Material Extensions, [MIT License](assets/icons/LICENSE-material-icon-theme.txt).
+
+The background images were made for Skerry and are under its license.
 
 ## License
 

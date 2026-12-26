@@ -35,6 +35,7 @@ private:
     void AddColorButton(const wchar_t* name, std::function<uint32_t(const skerry::CustomColors&)> read,
                         std::function<void(skerry::CustomColors&, uint32_t)> write);
     void ConnectImage();
+    void AddShippedImages();
     void ShowImage();
     void ShowCustomColors();
     // Whether the page is dark at the moment, by choice or because Windows is.

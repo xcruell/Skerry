@@ -237,9 +237,13 @@ public:
         Assert::IsTrue(CreateProcessW(copy.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
                                       nullptr, nullptr, &startup, &process));
         const bool isFound = IsRunningElsewhere(copy);
+        // Gives up, because the program is still running.
+        WaitForProgram(copy, std::chrono::milliseconds{50});
+        const bool isStillFound = IsRunningElsewhere(copy);
         Assert::IsTrue(TerminateProcess(process.hProcess, 0));
-        Assert::AreEqual(WAIT_OBJECT_0, WaitForSingleObject(process.hProcess, INFINITE));
-        Assert::IsTrue(isFound);
+        WaitForProgram(copy, std::chrono::seconds{30});
+        Assert::AreEqual(WAIT_OBJECT_0, WaitForSingleObject(process.hProcess, 0));
+        Assert::IsTrue(isFound && isStillFound);
     }
 
     TEST_METHOD(ZipFilesAreUnpacked)

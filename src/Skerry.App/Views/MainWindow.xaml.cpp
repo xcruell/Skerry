@@ -21,8 +21,9 @@
 namespace winrt::Skerry::implementation
 {
 
-MainWindow::MainWindow(skerry::AppServices& services)
-    : m_services{services},
+MainWindow::MainWindow(skerry::AppServices& services, std::function<void()> changeLanguage,
+                       std::optional<Takeover> takeover)
+    : m_services{services}, m_changeLanguage{std::move(changeLanguage)}, m_takeover{std::move(takeover)},
       m_sidebar{make_self<skerry::SidebarViewModel>(services.quickAccess, services.icons, services.looks,
                                                     services.settings, services.errors)},
       m_cloud{make_self<skerry::CloudFoldersViewModel>(services.directoryReader, services.thumbnails,
@@ -33,8 +34,9 @@ MainWindow::MainWindow(skerry::AppServices& services)
       m_tabs{make_self<skerry::FolderTabs>(
           TabCreator(services, m_sidebar, m_hub),
           skerry::FolderPath::Parse(skerry::UserDirectory().wstring()).Value(),
-          services.settings.Current().restoresTabs ? services.settings.Current().openTabs
-                                                   : skerry::OpenTabs{},
+          m_takeover                                 ? m_takeover->tabs
+          : services.settings.Current().restoresTabs ? services.settings.Current().openTabs
+                                                     : skerry::OpenTabs{},
           services.errors)}
 {
 }
@@ -43,26 +45,25 @@ skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& servic
                                                      com_ptr<skerry::SidebarViewModel> sidebar,
                                                      com_ptr<skerry::HubViewModel> hub)
 {
-    return
-        [&services, sidebar = std::move(sidebar), hub = std::move(hub),
-         undo = std::make_shared<skerry::UndoHistory>()](skerry::FolderTabs& tabs, skerry::FolderPath start) {
-            auto tab = std::make_shared<skerry::FolderTab>();
-            tab->folder = make_self<skerry::FolderViewModel>(
-                std::move(start), services.directoryReader, services.thumbnails, services.fileLauncher,
-                services.arrangements, services.looks, services.icons, services.errors);
-            tab->files = make_self<skerry::FileOperationsViewModel>(
-                tab->folder, services.fileOperations, services.clipboard, undo,
-                [&services](const std::wstring& oldPath, const std::wstring& newPath) {
-                    services.looks.FollowRename(oldPath, newPath);
-                    services.arrangements.FollowRename(oldPath, newPath);
-                },
-                services.errors);
-            tab->commands = std::make_unique<skerry::CommandRegistry>(
-                tab->folder, tab->files, services.viewOptions, tabs,
-                skerry::TargetActions{tab->folder, sidebar, tabs, services.looks, hub, services.fileLauncher,
-                                      services.classicMenu});
-            return tab;
-        };
+    return [&services, sidebar = std::move(sidebar), hub = std::move(hub)](skerry::FolderTabs& tabs,
+                                                                           skerry::FolderPath start) {
+        auto tab = std::make_shared<skerry::FolderTab>();
+        tab->folder = make_self<skerry::FolderViewModel>(
+            std::move(start), services.directoryReader, services.thumbnails, services.fileLauncher,
+            services.arrangements, services.looks, services.icons, services.errors);
+        tab->files = make_self<skerry::FileOperationsViewModel>(
+            tab->folder, services.fileOperations, services.clipboard, services.undo,
+            [&services](const std::wstring& oldPath, const std::wstring& newPath) {
+                services.looks.FollowRename(oldPath, newPath);
+                services.arrangements.FollowRename(oldPath, newPath);
+            },
+            services.errors);
+        tab->commands = std::make_unique<skerry::CommandRegistry>(
+            tab->folder, tab->files, services.viewOptions, tabs,
+            skerry::TargetActions{tab->folder, sidebar, tabs, services.looks, hub, services.fileLauncher,
+                                  services.classicMenu, services.foreignMenu});
+        return tab;
+    };
 }
 
 void MainWindow::InitializeComponent()
@@ -89,7 +90,7 @@ void MainWindow::InitializeComponent()
         }));
     TabStripHost().Child(make<TabStripView>(m_tabs, m_services.icons, m_services.looks, m_services.errors));
     SidebarHost().Child(make<SidebarView>(
-        m_sidebar, m_cloud, m_tabs, m_services.menuOptions, m_services.scrolling, m_services.sections,
+        m_sidebar, m_cloud, m_tabs, m_services.contextMenu, m_services.scrolling, m_services.sections,
         m_services.viewOptions, m_services.parts, m_services.settings, m_services.icons, m_services.errors));
 
     m_panes.emplace(std::vector{SurfaceHost(), ContentHost()}, m_services.settings, m_services.errors);
@@ -108,7 +109,7 @@ void MainWindow::InitializeComponent()
     ConnectParts();
     ConnectViewButton();
     ConnectPages();
-    m_services.looks.Asked([weakWindow = get_weak()](const std::wstring& path) {
+    m_lookAsked = m_services.looks.Asked([weakWindow = get_weak()](const std::wstring& path) {
         if (const auto self = weakWindow.get())
         {
             skerry::AskForFolderLook(self->WindowSurface(), path, self->m_services.looks,
@@ -134,14 +135,7 @@ void MainWindow::InitializeComponent()
     Closed([weakWindow = get_weak()](auto&&, auto&&) {
         if (const auto self = weakWindow.get())
         {
-            self->m_services.errors.Guard(L"Glass", [&] { self->m_glass->Disconnect(); });
-            // A folder that is still being read must not change the title of a closed window.
-            self->m_tabs->Changed(self->m_tabsChanged);
-            // Work that the user has not finished must not get lost.
-            self->m_hub->SaveEditing();
-            self->m_services.dialogs.Clear();
-            self->m_services.errors.Guard(L"Settings", [&] { self->m_services.settings.SaveNow(); });
-            self->m_services.errors.Guard(L"Update", [&] { self->m_services.updates.InstallAfterClosing(); });
+            self->Finish();
         }
     });
 
@@ -151,6 +145,19 @@ void MainWindow::InitializeComponent()
             self->m_services.errors.Guard(L"Main window", [&] { self->ShowTabs(); });
         }
     });
+    ShowFirstContent();
+}
+
+void MainWindow::ShowFirstContent()
+{
+    if (auto takeover = std::exchange(m_takeover, std::nullopt))
+    {
+        // The user has just changed the language there.
+        ShowPage(PageKind::Settings);
+        get_self<SettingsView>(PageHost().Child().as<Skerry::SettingsView>())->GoToLanguage();
+        m_frame->TakePlace(takeover->place, std::move(takeover->arrived));
+        return;
+    }
     // Whoever starts Skerry for the first time gets to know the hub, which creates its tiles then.
     if (m_services.settings.Current().startsWithHub || !m_services.settings.Current().hub)
     {
@@ -158,6 +165,33 @@ void MainWindow::InitializeComponent()
         return;
     }
     ShowTabs();
+}
+
+MainWindow::Takeover MainWindow::HandOver(std::function<void()> arrived)
+{
+    m_isReplaced = true;
+    m_hub->SaveEditing();
+    m_frame->SkipAnimations(true);
+    return {m_tabs->Remember(), m_frame->Place(), std::move(arrived)};
+}
+
+void MainWindow::Finish()
+{
+    m_services.errors.Guard(L"Glass", [&] { m_glass->Disconnect(); });
+    // Nothing must change the content of a closed window any more, such as a folder that is still being read.
+    m_tabs->Changed(m_tabsChanged);
+    m_services.looks.Asked(m_lookAsked);
+    m_services.parts.Changed(m_partsChanged);
+    m_services.viewOptions.Changed(m_viewOptionsChanged);
+    if (m_isReplaced)
+    {
+        return;
+    }
+    // Work that the user has not finished must not get lost.
+    m_hub->SaveEditing();
+    m_services.dialogs.Clear();
+    m_services.errors.Guard(L"Settings", [&] { m_services.settings.SaveNow(); });
+    m_services.errors.Guard(L"Update", [&] { m_services.updates.InstallAfterClosing(); });
 }
 
 void MainWindow::ConnectParts()
@@ -171,8 +205,8 @@ void MainWindow::ConnectParts()
         };
     };
     // The services live longer than the window.
-    m_services.parts.Changed(guarded(&MainWindow::ShowParts));
-    m_services.viewOptions.Changed(guarded(&MainWindow::ShowSidebarWidth));
+    m_partsChanged = m_services.parts.Changed(guarded(&MainWindow::ShowParts));
+    m_viewOptionsChanged = m_services.viewOptions.Changed(guarded(&MainWindow::ShowSidebarWidth));
     ShowParts();
 }
 
@@ -278,7 +312,8 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateSettings()
                                     .openFolder = withWindow([](MainWindow& self, std::wstring path) {
                                         self.m_tabs->Active()->folder->GoTo(path);
                                     }),
-                                    .closeProgram = withWindow([](MainWindow& self) { self.Close(); })});
+                                    .closeProgram = withWindow([](MainWindow& self) { self.Close(); }),
+                                    .changeLanguage = m_changeLanguage});
 }
 
 Microsoft::UI::Xaml::Controls::Control MainWindow::CreateHub()
@@ -442,7 +477,7 @@ com_ptr<FolderView> MainWindow::ViewOf(const skerry::FolderTabs::Tab& tab)
         return known->second;
     }
     const auto view =
-        make_self<FolderView>(tab, m_services.viewOptions, m_services.menuOptions, m_services.scrolling,
+        make_self<FolderView>(tab, m_services.viewOptions, m_services.contextMenu, m_services.scrolling,
                               m_services.icons, m_services.settings, m_services.previews, m_services.dialogs,
                               m_services.errors, [weakTabs = make_weak(m_tabs)] {
                                   if (const auto tabs = weakTabs.get())

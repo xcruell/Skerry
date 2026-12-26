@@ -15,6 +15,7 @@
 #include "Shell/FileChooser.h"
 #include "Shell/FileClipboard.h"
 #include "Shell/FileLauncher.h"
+#include "Shell/ForeignMenu.h"
 #include "Shell/IconStore.h"
 #include "Shell/QuickAccessService.h"
 #include "Shell/ShellContextMenu.h"
@@ -23,6 +24,7 @@
 #include "Themes/BackgroundImage.h"
 #include "Themes/ThemeService.h"
 #include "Updates/UpdateService.h"
+#include "ViewModels/FileOperationsViewModel.h"
 #include "ViewModels/FolderArrangements.h"
 #include "ViewModels/FilePreview.h"
 #include "ViewModels/FolderLooks.h"
@@ -30,6 +32,7 @@
 #include "ViewModels/WindowParts.h"
 #include "ViewModels/UpdateViewModel.h"
 #include "ViewModels/ViewOptions.h"
+#include "Views/ContextMenu.h"
 #include "Websites/WebsiteDetails.h"
 
 namespace skerry
@@ -56,6 +59,11 @@ struct AppServices
     // Blocked as long as a menu or the choice of a file is open.
     ShellThread menuThread;
     ShellContextMenu classicMenu;
+    // Shared by all tabs.
+    std::shared_ptr<UndoHistory> undo{std::make_shared<UndoHistory>()};
+    // Waits for the menu host.
+    ShellThread foreignMenuThread;
+    ForeignMenu foreignMenu;
     IconStore iconStore;
     IconProvider icons;
     FileChooser fileChooser;
@@ -74,6 +82,7 @@ struct AppServices
     WheelScrolling scrolling;
     CollapsibleSections sections;
     MenuOptions menuOptions;
+    ContextMenu contextMenu;
     WindowParts parts;
     UpdateService updateService;
     UpdateViewModel updates;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Composition/ErrorReporter.h"
+#include "Platform/ShellThread.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/CommandRegistry.h"
 #include "ViewModels/MenuOptions.h"
@@ -18,11 +19,45 @@ enum class ContextMenuKind
     SidebarTile,
 };
 
-// Decides which commands a right click offers. options says which of them the user does not want. position is
-// relative to owner. Without it, for example when a key was used, the menu appears below owner.
-void ShowContextMenu(ContextMenuKind kind, const MenuOptions& options, const CommandRegistry& commands,
-                     ActionTarget target, IconProvider& icons, ErrorReporter& errors,
-                     winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
-                     std::optional<winrt::Windows::Foundation::Point> position);
+class OpeningMenu;
+
+// Decides what a right click offers: the commands of Skerry, and what other programs add. Use it only on the
+// UI thread.
+class ContextMenu
+{
+public:
+    // thread looks up what new files can be created.
+    ContextMenu(MenuOptions& options, ShellThread& thread, IconProvider& icons, ErrorReporter& errors);
+    ~ContextMenu();
+    ContextMenu(const ContextMenu&) = delete;
+    ContextMenu& operator=(const ContextMenu&) = delete;
+
+    // position is relative to owner. Without it, for example when a key was used, the menu appears below
+    // owner. commands must live as long as the menu is open.
+    void Show(ContextMenuKind kind, const CommandRegistry& commands, ActionTarget target,
+              winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
+              std::optional<winrt::Windows::Foundation::Point> position);
+
+    struct NewFile
+    {
+        NewFileType type;
+        // Only for types that Skerry has no icon for.
+        std::shared_ptr<const Thumbnail> icon;
+    };
+    struct Services
+    {
+        MenuOptions& options;
+        ShellThread& thread;
+        IconProvider& icons;
+        ErrorReporter& errors;
+        // Read once, when they are needed for the first time.
+        std::shared_ptr<const std::vector<NewFile>> newFiles;
+    };
+
+private:
+    Services m_services;
+    // The latest one. It may still wait for what other programs add.
+    winrt::com_ptr<OpeningMenu> m_menu;
+};
 
 } // namespace skerry

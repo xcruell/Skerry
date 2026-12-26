@@ -2,6 +2,7 @@
 #include "ViewModels/CommandRegistry.h"
 
 #include "Language/Language.h"
+#include "ViewModels/ThumbnailBitmap.h"
 #include "ViewModels/FolderTabs.h"
 #include "ViewModels/ShortcutText.h"
 
@@ -61,6 +62,14 @@ std::optional<Icon> IconOf(CommandId id)
         return Icon::Open;
     case CommandId::ShowInFolder:
         return Icon::Folder;
+    case CommandId::ShowTarget:
+        return Icon::Folder;
+    case CommandId::RunAsAdministrator:
+        return Icon::Administrator;
+    case CommandId::OpenTerminal:
+        return Icon::Terminal;
+    case CommandId::CreateLink:
+        return Icon::Shortcut;
     case CommandId::OpenWith:
         return Icon::OpenWith;
     case CommandId::Pin:
@@ -243,6 +252,9 @@ void CommandRegistry::AddFileOperations()
         &Model::CanChangeSelection, &Model::DeletePermanently);
     add(CommandId::InvertSelection, texts.invertSelection(), {VirtualKey::A, Control | Shift},
         &Model::CanSelect, &Model::InvertSelection);
+    m_commands.push_back({CommandId::CreateLink, texts.createLink(), std::nullopt,
+                          [files = m_files] { return files->HasSelection() && files->CanCreate(); },
+                          [files = m_files] { files->CreateLinks(); }, Never, true});
     add(CommandId::Undo, texts.undo(), {VirtualKey::Z, Control}, &Model::CanUndo, &Model::Undo);
 }
 
@@ -297,6 +309,12 @@ void CommandRegistry::AddTargetActions()
          &Actions::Open},
         {CommandId::ShowInFolder, texts.showInFolder(), std::nullopt, &Actions::CanShowInFolder,
          &Actions::ShowInFolder},
+        {CommandId::ShowTarget, texts.openTargetLocation(), std::nullopt, &Actions::IsLink,
+         &Actions::ShowTarget},
+        {CommandId::RunAsAdministrator, texts.runAsAdministrator(), std::nullopt, &Actions::IsProgram,
+         &Actions::RunAsAdministrator},
+        {CommandId::OpenTerminal, texts.openTerminal(), std::nullopt, &Actions::CanOpenTerminal,
+         &Actions::OpenTerminal},
         {CommandId::OpenInNewTab, texts.openInNewTab(),
          Shortcut{VirtualKey::None, VirtualKeyModifiers::None, CurrentTexts().middleClick()},
          &Actions::CanOpenInNewTab, &Actions::OpenInNewTab},
@@ -333,6 +351,39 @@ Command CommandRegistry::ForTarget(CommandId id, ActionTarget target) const
     command.canExecute = [this, can = found->canExecute, target] { return (m_actions.*can)(target); };
     command.execute = [this, execute = found->execute, target] { (m_actions.*execute)(target); };
     return command;
+}
+
+Command CommandRegistry::ForNewFile(NewFileType type) const
+{
+    const std::wstring name = type.name;
+    return {.name = name,
+            .canExecute = [files = m_files] { return files->CanCreate(); },
+            .execute = [files = m_files, type = std::move(type)] { files->CreateFile(type); },
+            .isChecked = Never};
+}
+
+Command CommandRegistry::ForProgram(ProgramChoice program, ActionTarget target) const
+{
+    return {.name = program.name,
+            .canExecute = Always,
+            .execute = [this, id = program.id,
+                        target = std::move(target)] { m_actions.OpenWithProgram(target, id); },
+            .isChecked = Never,
+            .image = program.icon ? CreateBitmap(*program.icon) : nullptr};
+}
+
+Command CommandRegistry::ForForeignEntry(const ForeignEntry& entry) const
+{
+    return {.name = entry.text,
+            .canExecute = [isEnabled = entry.isEnabled] { return isEnabled; },
+            .execute = [this, command = entry.command] { m_actions.RunForeignEntry(command); },
+            .isChecked = [isChecked = entry.isChecked] { return isChecked; },
+            .image = entry.icon ? CreateBitmap(*entry.icon) : nullptr};
+}
+
+const TargetActions& CommandRegistry::Actions() const noexcept
+{
+    return m_actions;
 }
 
 } // namespace skerry

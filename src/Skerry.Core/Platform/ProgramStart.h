@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -22,6 +23,9 @@ void WaitForProcess(unsigned long processId);
 
 // Whether another process than this one runs this program file.
 [[nodiscard]] bool IsRunningElsewhere(const std::filesystem::path& program);
+
+// Waits until no other process runs this program file, but not longer than limit.
+void WaitForProgram(const std::filesystem::path& program, std::chrono::milliseconds limit);
 
 // A program that starts now may be ended at any moment.
 [[nodiscard]] bool IsWindowsShuttingDown() noexcept;

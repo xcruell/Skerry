@@ -4,6 +4,7 @@
 #include <winrt/Windows.Graphics.Imaging.h>
 
 #include "Domain/FileError.h"
+#include "Platform/ShippedBackgrounds.h"
 #include "Themes/ThemeResource.h"
 
 namespace skerry
@@ -98,7 +99,7 @@ winrt::fire_and_forget BackgroundImage::Load()
 {
     const auto self = get_strong();
     const uint64_t version = ++m_version;
-    const std::wstring path = Path();
+    const std::wstring path = ResolveBackground(Path(), BackgroundDirectory()).wstring();
     std::wstring problem;
     ImageBrush brush{nullptr};
     try

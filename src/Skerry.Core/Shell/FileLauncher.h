@@ -6,6 +6,7 @@
 
 #include "Domain/FileError.h"
 #include "Platform/ShellThread.h"
+#include "Shell/ProgramChoices.h"
 
 namespace skerry
 {
@@ -23,6 +24,16 @@ public:
     void Open(std::wstring path, FailureHandler onFailure);
     // Lets the user choose a program.
     void OpenWith(std::wstring path, FailureHandler onFailure);
+    // Opens the file with one of its programs.
+    void OpenWith(std::wstring path, std::wstring programId, FailureHandler onFailure);
+    // found runs on the shell thread, too.
+    void FindPrograms(std::wstring path, int iconSize, std::function<void(std::vector<ProgramChoice>)> found);
+    // Where a shortcut leads to. found runs on the shell thread, too.
+    void FindTarget(std::wstring link, std::function<void(std::wstring)> found, FailureHandler onFailure);
+    // Windows asks the user for permission.
+    void RunAsAdministrator(std::wstring path, FailureHandler onFailure);
+    // Windows Terminal, or PowerShell where it is not installed.
+    void OpenTerminal(std::wstring folder, FailureHandler onFailure);
     // Common properties if there are several paths. All must lie in the same folder.
     void ShowProperties(std::vector<std::wstring> paths, FailureHandler onFailure);
 

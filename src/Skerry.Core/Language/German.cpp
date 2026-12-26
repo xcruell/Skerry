@@ -77,13 +77,24 @@ constexpr Texts German{
     .openInNewTab = L"In neuem Tab öffnen",
     .openBeside = L"Daneben öffnen",
     .showInFolder = L"Im Ordner zeigen",
-    .openWith = L"Öffnen mit …",
+    .openWith = L"Öffnen mit",
+    .newEntry = L"Neu",
+    .newFile = L"Neue Datei",
+    .chooseProgram = L"Anderes Programm wählen …",
+    .foreignEntryFailed = L"Der Eintrag konnte nicht ausgeführt werden.",
     .pin = L"An Schnellzugriff anheften",
     .unpin = L"Vom Schnellzugriff lösen",
     .addToHub = L"Zum Hub hinzufügen",
     .changeLook = L"Farbe und Symbol …",
     .pinAndUnpin = L"An Schnellzugriff anheften und lösen",
     .copyPath = L"Pfad kopieren",
+    .openTargetLocation = L"Speicherort der Zieldatei öffnen",
+    .runAsAdministrator = L"Als Administrator ausführen",
+    .openTerminal = L"Terminal hier öffnen",
+    .createLink = L"Verknüpfung erstellen",
+    .linkName = L"{0} - Verknüpfung",
+    .targetMissing = L"Das Ziel dieser Verknüpfung lässt sich nicht zeigen.",
+    .terminalFailed = L"Das Terminal lässt sich nicht öffnen.",
     .invertSelection = L"Auswahl umkehren",
     .properties = L"Eigenschaften",
     .classicMenu = L"Weitere Optionen",
@@ -241,9 +252,10 @@ constexpr Texts German{
     .hideDriveUsage = L"Belegung und Balken ausblenden",
     .sidebarOrderHint = L"Ziehe die Abschnitte in die gewünschte Reihenfolge, oder verschiebe sie mit "
                         L"Strg+Umschalt und den Pfeiltasten.",
-    .networkDrives = L"Netzlaufwerke und Freigaben",
+    .networkDrives = L"Netzwerklaufwerke und Freigaben",
     .networkDrivesHint =
-        L"Ist „Netzlaufwerke und Freigaben“ eingeschaltet, zeigt Skerry alle, die in Windows schon verbunden "
+        L"Ist „Netzwerklaufwerke und Freigaben“ eingeschaltet, zeigt Skerry alle, die in Windows schon "
+        L"verbunden "
         L"sind, und liest ihren freien Speicher. Ausgeschaltet sucht Skerry nicht danach. Netzwerkordner "
         L"lassen sich trotzdem über die Adresszeile öffnen.",
     .cloudFolders = L"Cloud-Ordner",
@@ -272,12 +284,17 @@ constexpr Texts German{
     .dark = L"Dunkel",
     .language = L"Sprache",
     .languageLikeWindows = L"Wie Windows",
-    .languageHint = L"Eine andere Sprache gilt ab dem nächsten Start von Skerry.",
+    .languageHint = L"Eine andere Sprache gilt sofort.",
     .scrolling = L"Scrollen",
     .scrollSpeed = L"Scrollgeschwindigkeit in Prozent",
     .contextMenu = L"Rechtsklickmenü",
-    .contextMenuHint = L"Welche Einträge sollen erscheinen? Tastenkürzel funktionieren auch für "
-                       L"ausgeblendete Einträge. Alle übrigen sind immer da.",
+    .contextMenuHint =
+        L"Schalte Einträge aus oder ziehe sie an eine andere Stelle, auch mit Strg+Umschalt+Pfeiltasten. "
+        L"Tastenkürzel funktionieren auch für ausgeblendete Einträge.",
+    .foreignEntries = L"Einträge anderer Programme",
+    .foreignEntriesHint = L"Programme wie WinRAR oder 7-Zip ergänzen das Menü. Ihre Einträge stehen unten in "
+                          L"der Liste, sobald sie einmal im Menü erschienen sind.",
+    .resetOrder = L"Reihenfolge zurücksetzen",
     .updates = L"Updates",
     .about = L"Über Skerry",
     .license = L"Skerry {0}, veröffentlicht unter der MIT-Lizenz.",

@@ -158,8 +158,8 @@ ThemeService::ThemeService(UserSettings& settings, ErrorReporter& errors)
 void ThemeService::Connect(FrameworkElement const& windowContent, std::vector<UIElement> backLayers,
                            winrt::com_ptr<DesktopGlass> glass)
 {
-    m_windowContents.push_back(windowContent);
-    std::ranges::copy(backLayers, std::back_inserter(m_backLayers));
+    m_windowContent = windowContent;
+    m_backLayers.assign(backLayers.begin(), backLayers.end());
     m_glass = std::move(glass);
     windowContent.ActualThemeChanged(
         [this](auto&&, auto&&) { m_errors.Guard(L"Theme", [&] { ShowDesktop(); }); });
@@ -215,14 +215,11 @@ void ThemeService::ShowDesktop() const
     {
         return;
     }
-    for (const auto& content : m_windowContents)
+    if (const auto element = m_windowContent.get())
     {
-        if (const auto element = content.get())
-        {
-            const bool isDark = element.ActualTheme() == ElementTheme::Dark;
-            const ColorPalette& colors = isDark ? m_style->dark : m_style->light;
-            m_glass->Show(ApplyTheme(AdjustedTheme(), colors, isDark).desktop);
-        }
+        const bool isDark = element.ActualTheme() == ElementTheme::Dark;
+        const ColorPalette& colors = isDark ? m_style->dark : m_style->light;
+        m_glass->Show(ApplyTheme(AdjustedTheme(), colors, isDark).desktop);
     }
 }
 
@@ -327,12 +324,9 @@ void ThemeService::ApplyStyle() const
 
 void ThemeService::ApplyAppearance() const
 {
-    for (const auto& content : m_windowContents)
+    if (const auto element = m_windowContent.get())
     {
-        if (const auto element = content.get())
-        {
-            element.RequestedTheme(ToElementTheme(CurrentAppearance()));
-        }
+        element.RequestedTheme(ToElementTheme(CurrentAppearance()));
     }
 }
 

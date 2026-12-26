@@ -24,6 +24,12 @@ const wchar_t* PathOf(Icon icon)
 {
     switch (icon)
     {
+    case Icon::Administrator:
+        return L"fluent-color/shield";
+    case Icon::Terminal:
+        return L"fluent-color/code-block";
+    case Icon::Shortcut:
+        return L"fluent-color/link-multiple";
     case Icon::Play:
         return L"custom/play";
     case Icon::Pause:

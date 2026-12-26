@@ -16,9 +16,23 @@ namespace winrt::Skerry::implementation
 
 struct MainWindow : MainWindowT<MainWindow>
 {
-    explicit MainWindow(skerry::AppServices& services);
+    // What a window takes over from the one that it replaces.
+    struct Takeover
+    {
+        skerry::OpenTabs tabs;
+        skerry::WindowPlace place;
+        // Runs when the new window is visible.
+        std::function<void()> arrived;
+    };
+
+    // changeLanguage runs after the user has chosen another one.
+    MainWindow(skerry::AppServices& services, std::function<void()> changeLanguage,
+               std::optional<Takeover> takeover);
 
     void InitializeComponent();
+
+    // Another window continues where this one is. Afterwards, this one only has to be closed.
+    [[nodiscard]] Takeover HandOver(std::function<void()> arrived);
 
 private:
     // Pages take the place of the folders, one at a time. They exist only while they are open.
@@ -32,6 +46,8 @@ private:
                                                                   com_ptr<skerry::SidebarViewModel> sidebar,
                                                                   com_ptr<skerry::HubViewModel> hub);
     void ConnectParts();
+    void ShowFirstContent();
+    void Finish();
     // Hides what the user does not want to see.
     void ShowParts();
     void ShowSidebarWidth();
@@ -59,11 +75,18 @@ private:
     [[nodiscard]] com_ptr<FolderView> ActiveView();
 
     skerry::AppServices& m_services;
+    std::function<void()> m_changeLanguage;
+    // Only until the window is set up.
+    std::optional<Takeover> m_takeover;
+    bool m_isReplaced{false};
     com_ptr<skerry::SidebarViewModel> m_sidebar;
     com_ptr<skerry::CloudFoldersViewModel> m_cloud;
     com_ptr<skerry::HubViewModel> m_hub;
     com_ptr<skerry::FolderTabs> m_tabs;
     event_token m_tabsChanged;
+    event_token m_lookAsked;
+    event_token m_partsChanged;
+    event_token m_viewOptionsChanged;
     std::vector<std::pair<skerry::FolderTabs::Tab, com_ptr<FolderView>>> m_views;
     std::optional<skerry::SplitPanes> m_panes;
     struct OpenPage

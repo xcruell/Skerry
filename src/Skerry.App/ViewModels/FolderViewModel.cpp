@@ -222,9 +222,31 @@ std::wstring FolderViewModel::PathOf(winrt::Skerry::FileItemViewModel const& ite
 
 void FolderViewModel::ShowInItsFolder(const std::wstring& path)
 {
-    const std::wstring relativePath = path.substr(Folder().PathOf({}).size());
-    Visit(Folder().Child(relativePath.substr(0, relativePath.rfind(L'\\'))));
+    // Without a parent, it is a drive.
+    const auto parsed = FolderPath::Parse(path);
+    if (!parsed.HasValue())
+    {
+        ShowNotice(parsed.Error().Message());
+        return;
+    }
+    const auto folder = parsed.Value().Parent();
+    Visit(folder.value_or(parsed.Value()));
     m_selectionRequest = {{NameIn(path)}, false};
+}
+
+void FolderViewModel::ShowLinkTarget(const std::wstring& link)
+{
+    m_launcher.FindTarget(
+        link,
+        [weakSelf = get_weak(), dispatcher = m_dispatcher](std::wstring target) {
+            PostToUiThread(dispatcher, [weakSelf, target = std::move(target)] {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_errors.Guard(L"Show target", [&] { self->ShowInItsFolder(target); });
+                }
+            });
+        },
+        NoticeOnFailure(CurrentTexts().targetMissing()));
 }
 
 void FolderViewModel::ClearSearch()

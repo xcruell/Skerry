@@ -28,8 +28,8 @@ struct Language
 [[nodiscard]] const Language& ChooseLanguage(std::wstring_view chosen,
                                              const std::vector<std::wstring>& preferred) noexcept;
 
-// Applies to the whole process, also to dialogs of Windows and WinUI. Call it only during startup: texts that
-// are already on the screen do not change.
+// Applies to the whole process, also to dialogs of Windows and WinUI. Texts that are already on
+// the screen do not change.
 void UseLanguage(const Language& language);
 
 // The language of UseLanguage, before that English.

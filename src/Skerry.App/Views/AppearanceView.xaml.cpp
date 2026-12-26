@@ -10,7 +10,9 @@
 #include "Controls/SettingsCard.h"
 #include "Controls/SwitchButton.h"
 #include "Controls/ValueSlider.h"
+#include "Domain/FileAddress.h"
 #include "Language/Language.h"
+#include "Platform/ShippedBackgrounds.h"
 #include "Themes/ThemeResource.h"
 
 namespace winrt::Skerry::implementation
@@ -53,6 +55,34 @@ UIElement CreateSwatch(const skerry::ColorStyle& style, hstring const& styleName
     swatch.Children().Append(circle);
     swatch.Children().Append(name);
     return swatch;
+}
+
+// A small version of an image, and its name below.
+UIElement CreateImageTile(const skerry::ShippedBackground& image, double scale)
+{
+    const double width = skerry::ThemeResource<double>(L"BackgroundTileWidth");
+    Imaging::BitmapImage source;
+    // Loads only as many pixels as are visible.
+    source.DecodePixelWidth(static_cast<int32_t>(std::lround(width * scale)));
+    source.UriSource(Windows::Foundation::Uri{skerry::FileAddress(image.path.wstring())});
+    ImageBrush picture;
+    picture.ImageSource(source);
+    picture.Stretch(Stretch::UniformToFill);
+    Border frame;
+    frame.Width(width);
+    frame.Height(skerry::ThemeResource<double>(L"BackgroundTileHeight"));
+    frame.CornerRadius(skerry::ThemeResource<CornerRadius>(L"ControlRadius"));
+    frame.Background(picture);
+
+    TextBlock name;
+    name.Text(image.name);
+    name.HorizontalAlignment(HorizontalAlignment::Center);
+
+    StackPanel tile;
+    tile.Spacing(skerry::ThemeResource<double>(L"SwatchSpacing"));
+    tile.Children().Append(frame);
+    tile.Children().Append(name);
+    return tile;
 }
 
 } // namespace
@@ -269,6 +299,8 @@ void AppearanceView::ConnectImage()
 {
     const skerry::Texts& texts = skerry::CurrentTexts();
     m_sections.Connect(ImageHeading(), texts.backgroundImage(), L"settings.image", ImageContent());
+    // They need the scale of the screen, which is unknown until then.
+    ShippedImages().Loaded(Guarded([](AppearanceView& self, auto&&, auto&&) { self.AddShippedImages(); }));
     ChooseImageButton().Content(box_value(hstring{texts.chooseImage()}));
     RemoveImageButton().Content(box_value(hstring{texts.removeImage()}));
     ChooseImageButton().Click(Guarded([](AppearanceView& self, auto&&, auto&&) {
@@ -316,12 +348,38 @@ void AppearanceView::ConnectImage()
     ShowImage();
 }
 
+void AppearanceView::AddShippedImages()
+{
+    if (ShippedImages().Children().Size() > 0)
+    {
+        return;
+    }
+    const double scale = XamlRoot().RasterizationScale();
+    for (const skerry::ShippedBackground& image :
+         skerry::FindShippedBackgrounds(skerry::BackgroundDirectory()))
+    {
+        const auto button = skerry::CreateChoiceButton(
+            hstring{image.name}, CreateImageTile(image, scale), image.setting == m_background->Path(),
+            m_errors, [background = m_background, setting = image.setting] { background->Path(setting); });
+        button.Width(std::numeric_limits<double>::quiet_NaN());
+        button.Tag(box_value(image.setting));
+        ShippedImages().Children().Append(button);
+    }
+}
+
 void AppearanceView::ShowImage()
 {
-    const std::wstring& path = m_background->Path();
+    for (const auto& child : ShippedImages().Children())
+    {
+        const auto button = child.as<RadioButton>();
+        button.IsChecked(unbox_value<hstring>(button.Tag()) == m_background->Path());
+    }
+    const std::wstring& setting = m_background->Path();
+    const std::wstring path = skerry::ResolveBackground(setting, skerry::BackgroundDirectory()).wstring();
+    const bool isShipped = path != setting;
     const std::wstring& problem = m_background->Problem();
     ImageText().Text(path.empty()      ? std::wstring{skerry::CurrentTexts().noImage()}
-                     : problem.empty() ? path
+                     : problem.empty() ? (isShipped ? std::filesystem::path{path}.stem().wstring() : path)
                                        : path + L"\n" + problem);
     const auto visibility = path.empty() ? Visibility::Collapsed : Visibility::Visible;
     RemoveImageButton().Visibility(visibility);

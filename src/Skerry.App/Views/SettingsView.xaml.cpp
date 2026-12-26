@@ -4,6 +4,7 @@
 #include "SettingsView.g.cpp"
 #endif
 
+#include "Controls/DraggableRows.h"
 #include "Controls/PageClosing.h"
 #include "Controls/SettingsCard.h"
 #include "Controls/StyledElements.h"
@@ -68,14 +69,19 @@ void SettingsView::InitializeComponent()
     AddTopic(texts.hub(), Icon::Hub, &SettingsView::ShowHub);
     AddTopic(texts.mouseAndKeyboard(), Icon::Mouse, &SettingsView::ShowInput);
     AddTopic(texts.contextMenu(), Icon::Keyboard, &SettingsView::ShowMenu);
-    AddTopic(texts.language(), Icon::Language, &SettingsView::ShowLanguage);
+    m_languageTopic = AddTopic(texts.language(), Icon::Language, &SettingsView::ShowLanguage);
     AddTopic(texts.about(), Icon::Update, &SettingsView::ShowAbout);
     Topics().Children().GetAt(0).as<Controls::RadioButton>().IsChecked(true);
     SizeChanged(m_services.errors.Handler(get_weak(), ErrorContext,
                                           [](SettingsView& self, auto&&, auto&&) { self.FitTopics(); }));
 }
 
-void SettingsView::AddTopic(const wchar_t* name, Icon icon, void (SettingsView::*show)())
+void SettingsView::GoToLanguage()
+{
+    m_languageTopic.IsChecked(true);
+}
+
+Controls::RadioButton SettingsView::AddTopic(const wchar_t* name, Icon icon, void (SettingsView::*show)())
 {
     const auto text = skerry::CreateText(name, L"TopicNameStyle");
     StackPanel content;
@@ -98,6 +104,7 @@ void SettingsView::AddTopic(const wchar_t* name, Icon icon, void (SettingsView::
         }));
     Topics().Children().Append(topic);
     m_topicNames.push_back(text);
+    return topic;
 }
 
 void SettingsView::FitTopics()
@@ -211,8 +218,8 @@ void SettingsView::ShowSidebar()
     skerry::AddHint(parts, texts.sidebarOrderHint());
     skerry::AddSidebarSections(parts, m_services.parts, m_services.cloud, m_services.errors,
                                [this](std::function<void()> update) { KeepUpdated(std::move(update)); });
-    AddPart(parts, skerry::WindowPart::NetworkDrives);
     skerry::AddHint(parts, texts.cloudFoldersHint());
+    AddPart(parts, skerry::WindowPart::NetworkDrives);
     skerry::AddHint(parts, texts.networkDrivesHint());
 }
 
@@ -322,12 +329,43 @@ void SettingsView::ShowMenu()
     const skerry::Texts& texts = skerry::CurrentTexts();
     const auto card =
         skerry::AddCard(Page(), m_services.sections, texts.contextMenu(), L"settings.contextMenu");
+    AddSwitch(card, texts.foreignEntries(), m_services.menu.ShowsForeignEntries(),
+              [&menu = m_services.menu](bool isOn) { menu.ShowForeignEntries(isOn); });
+    skerry::AddHint(card, texts.foreignEntriesHint());
     skerry::AddHint(card, texts.contextMenuHint());
-    for (const skerry::MenuOptions::Description& entry : skerry::MenuOptions::All())
+    const Controls::StackPanel list;
+    ListMenuEntries(list);
+    card.Children().Append(list);
+    skerry::AddButton(card, texts.resetOrder(), m_services.errors,
+                      [weakSelf = get_weak(), weakList = make_weak(list)] {
+                          const auto self = weakSelf.get();
+                          if (const auto entries = weakList.get(); self && entries)
+                          {
+                              self->m_services.menu.Arrange({});
+                              entries.Children().Clear();
+                              self->ListMenuEntries(entries);
+                          }
+                      });
+}
+
+void SettingsView::ListMenuEntries(Controls::StackPanel const& list)
+{
+    std::vector<std::wstring> ids;
+    std::vector<Controls::StackPanel> rows;
+    for (const skerry::MenuOptions::Listed& entry : m_services.menu.All())
     {
-        AddSwitch(card, entry.Name(), m_services.menu.IsVisible(entry.entry),
-                  [&menu = m_services.menu, id = entry.entry](bool isOn) { menu.Show(id, isOn); });
+        rows.push_back(skerry::CreateDraggableRow(skerry::CreateSwitchButton(
+            hstring{entry.name}, m_services.menu.IsVisible(entry.id), m_services.errors,
+            [&menu = m_services.menu, id = entry.id](bool isOn) { menu.Show(id, isOn); })));
+        ids.push_back(entry.id);
     }
+    skerry::AddDraggableRows(list, rows, m_services.errors,
+                             [&menu = m_services.menu, ids](const std::vector<size_t>& places) {
+                                 std::vector<std::wstring> order;
+                                 std::ranges::transform(places, std::back_inserter(order),
+                                                        [&](size_t place) { return ids[place]; });
+                                 menu.Arrange(std::move(order));
+                             });
 }
 
 void SettingsView::ShowLanguage()
@@ -336,10 +374,11 @@ void SettingsView::ShowLanguage()
     const auto card = skerry::AddCard(Page(), m_services.sections, texts.language(), L"settings.language");
     std::vector<skerry::SettingChoice> choices;
     const auto add = [&](const wchar_t* name, const wchar_t* tag) {
-        choices.push_back(
-            {name, m_services.settings.Current().language == tag, [&settings = m_services.settings, tag] {
-                 settings.Change([tag](skerry::Settings& values) { values.language = tag; });
-             }});
+        choices.push_back({name, m_services.settings.Current().language == tag,
+                           [&settings = m_services.settings, change = m_window.changeLanguage, tag] {
+                               settings.Change([tag](skerry::Settings& values) { values.language = tag; });
+                               change();
+                           }});
     };
     add(texts.languageLikeWindows(), L"");
     for (const skerry::Language& language : skerry::AllLanguages())

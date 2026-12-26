@@ -1,8 +1,8 @@
 #include "pch.h"
 #include "Views/SidebarSections.h"
 
+#include "Controls/DraggableRows.h"
 #include "Controls/SwitchButton.h"
-#include "Controls/TileReordering.h"
 #include "Language/Language.h"
 #include "Themes/ThemeResource.h"
 
@@ -11,9 +11,6 @@ namespace skerry
 
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
-using winrt::Microsoft::UI::Input::InputSystemCursor;
-using winrt::Microsoft::UI::Input::InputSystemCursorShape;
-using winrt::Windows::Foundation::IInspectable;
 
 namespace
 {
@@ -30,7 +27,7 @@ StackPanel AddOptions(StackPanel const& panel, const wchar_t* indent)
     return options;
 }
 
-UIElement CreatePartSwitch(WindowPart part, WindowParts& parts, ErrorReporter& errors)
+FrameworkElement CreatePartSwitch(WindowPart part, WindowParts& parts, ErrorReporter& errors)
 {
     return CreateSwitchButton((CurrentTexts().*WindowParts::Describe(part).text)(), parts.IsVisible(part),
                               errors, [&parts, part](bool isOn) { parts.Show(part, isOn); });
@@ -88,40 +85,17 @@ void AddCloudServices(StackPanel const& row, winrt::com_ptr<CloudFoldersViewMode
     });
 }
 
-StackPanel CreateSection(WindowPart part, WindowParts& parts, ErrorReporter& errors)
-{
-    ContentControl handle;
-    handle.Style(ThemeResource<Style>(L"DragHandleStyle"));
-    handle.as<IUIElementProtected>().ProtectedCursor(
-        InputSystemCursor::Create(InputSystemCursorShape::SizeNorthSouth));
-    const auto button = CreatePartSwitch(part, parts, errors);
-    Grid::SetColumn(button.as<FrameworkElement>(), 1);
-    Grid line;
-    for (const auto& width :
-         {GridLengthHelper::Auto(), GridLengthHelper::FromValueAndType(1, GridUnitType::Star)})
-    {
-        ColumnDefinition column;
-        column.Width(width);
-        line.ColumnDefinitions().Append(column);
-    }
-    line.Children().Append(handle);
-    line.Children().Append(button);
-    StackPanel section;
-    section.Tag(winrt::box_value(static_cast<int32_t>(part)));
-    section.Children().Append(line);
-    return section;
-}
-
 } // namespace
 
 void AddSidebarSections(StackPanel const& card, WindowParts& parts,
                         winrt::com_ptr<CloudFoldersViewModel> cloud, ErrorReporter& errors,
                         const std::function<void(std::function<void()> update)>& keepUpdated)
 {
-    const auto sections = winrt::single_threaded_observable_vector<IInspectable>();
-    for (const WindowPart part : parts.Sections())
+    const std::vector<WindowPart> sections = parts.Sections();
+    std::vector<StackPanel> rows;
+    for (const WindowPart part : sections)
     {
-        const auto section = CreateSection(part, parts, errors);
+        const auto section = CreateDraggableRow(CreatePartSwitch(part, parts, errors));
         if (part == WindowPart::ThisPc)
         {
             AddDriveOptions(section, parts, errors);
@@ -130,30 +104,20 @@ void AddSidebarSections(StackPanel const& card, WindowParts& parts,
         {
             AddCloudServices(section, cloud, errors, keepUpdated);
         }
-        sections.Append(section);
+        rows.push_back(section);
     }
-    ItemsRepeater list;
-    list.ItemsSource(sections);
-    EnableTileReordering(
-        list, errors,
-        [sections](int32_t from, int32_t to) {
-            const auto section = sections.GetAt(static_cast<uint32_t>(from));
-            sections.RemoveAt(static_cast<uint32_t>(from));
-            sections.InsertAt(static_cast<uint32_t>(to), section);
-        },
-        [sections, &parts] {
+    AddDraggableRows(
+        card, rows, errors,
+        [sections, &parts](const std::vector<size_t>& places) {
             std::vector<WindowPart> order;
-            std::ranges::transform(sections, std::back_inserter(order), [](IInspectable const& section) {
-                return static_cast<WindowPart>(
-                    winrt::unbox_value<int32_t>(section.as<FrameworkElement>().Tag()));
-            });
+            std::ranges::transform(places, std::back_inserter(order),
+                                   [&](size_t place) { return sections[place]; });
             parts.ArrangeSections(order);
         },
         [](UIElement const& element) {
             const auto panel = element.try_as<StackPanel>();
             return panel && panel.Name() == OptionsName;
         });
-    card.Children().Append(list);
 }
 
 } // namespace skerry

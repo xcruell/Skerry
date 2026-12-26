@@ -6,9 +6,9 @@
 #include "Controls/Dialog.h"
 #include "Controls/WheelScrolling.h"
 #include "Themes/IconProvider.h"
+#include "Views/ContextMenu.h"
 #include "ViewModels/FilePreview.h"
 #include "ViewModels/FolderTabs.h"
-#include "ViewModels/MenuOptions.h"
 #include "Views/PaneState.h"
 
 namespace winrt::Skerry::implementation
@@ -19,10 +19,10 @@ struct FolderItemsView;
 
 struct FolderView : FolderViewT<FolderView>
 {
-    FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
-               const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
-               skerry::IconProvider& icons, skerry::UserSettings& settings, skerry::FilePreview& previews,
-               skerry::DialogQueue& dialogs, skerry::ErrorReporter& errors, std::function<void()> activate);
+    FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options, skerry::ContextMenu& contextMenu,
+               skerry::WheelScrolling& scrolling, skerry::IconProvider& icons, skerry::UserSettings& settings,
+               skerry::FilePreview& previews, skerry::DialogQueue& dialogs, skerry::ErrorReporter& errors,
+               std::function<void()> activate);
     ~FolderView();
 
     void InitializeComponent();
@@ -57,7 +57,7 @@ private:
     com_ptr<skerry::FolderViewModel> m_folder;
     com_ptr<skerry::FileOperationsViewModel> m_files;
     skerry::ViewOptions& m_options;
-    const skerry::MenuOptions& m_menuOptions;
+    skerry::ContextMenu& m_contextMenu;
     skerry::WheelScrolling& m_scrolling;
     const skerry::CommandRegistry& m_commands;
     skerry::IconProvider& m_icons;

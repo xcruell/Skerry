@@ -78,6 +78,10 @@
                         x:Name="ImageText"
                         AutomationProperties.LiveSetting="Polite"
                         Style="{StaticResource SettingsTextStyle}" />
+                    <VariableSizedWrapGrid
+                        x:Name="ShippedImages"
+                        MaximumRowsOrColumns="4"
+                        Orientation="Horizontal" />
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource ToolbarTextSpacing}">
                         <Button
                             x:Name="ChooseImageButton"

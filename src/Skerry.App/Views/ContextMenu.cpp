@@ -1,17 +1,28 @@
 #include "pch.h"
 #include "Views/ContextMenu.h"
 
+#include "Composition/UiThread.h"
 #include "Controls/CommandMenu.h"
+#include "Domain/FolderPath.h"
 #include "Language/Language.h"
+#include "ViewModels/ThumbnailBitmap.h"
 
 namespace skerry
 {
 
+using winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer;
 using winrt::Microsoft::UI::Xaml::FrameworkElement;
+using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem;
+using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem;
 using winrt::Windows::Foundation::Point;
 
 namespace
 {
+
+constexpr const wchar_t* ErrorContext = L"Context menu";
+// Most programs answer faster. A menu that appears later than this feels slow.
+constexpr std::chrono::milliseconds LongestWait{150};
+constexpr double IconSize = 20;
 
 winrt::Windows::Graphics::PointInt32 ScreenPosition(FrameworkElement const& owner,
                                                     std::optional<Point> position)
@@ -21,79 +32,446 @@ winrt::Windows::Graphics::PointInt32 ScreenPosition(FrameworkElement const& owne
     return owner.XamlRoot().CoordinateConverter().ConvertLocalToScreen(inWindow);
 }
 
+// Other programs offer different entries for each kind.
+std::wstring KindOf(const ActionTarget& target)
+{
+    if (target.isBackground)
+    {
+        return L"background";
+    }
+    if (target.paths.size() > 1)
+    {
+        return L"several";
+    }
+    if (target.isFolder)
+    {
+        return IsRoot(target.paths.front()) ? L"drive" : L"folder";
+    }
+    const std::wstring name = NameIn(target.paths.front());
+    const size_t dot = name.rfind(L'.');
+    std::wstring extension = dot == std::wstring::npos ? std::wstring{L"file"} : name.substr(dot);
+    CharLowerW(extension.data());
+    return extension;
+}
+
+std::vector<ContextMenu::NewFile> FindNewFiles(int iconSize)
+{
+    std::vector<ContextMenu::NewFile> files;
+    for (NewFileType& type : ReadNewFileTypes())
+    {
+        auto icon = LoadTypeIcon(type.extension, iconSize);
+        files.push_back({std::move(type), icon.HasValue() ? std::move(icon).Value() : nullptr});
+    }
+    return files;
+}
+
 } // namespace
 
-void ShowContextMenu(ContextMenuKind kind, const MenuOptions& options, const CommandRegistry& commands,
-                     ActionTarget target, IconProvider& icons, ErrorReporter& errors,
-                     FrameworkElement const& owner, std::optional<Point> position)
+// A menu from the right click until it is closed. Appears as soon as all entries are known, but at the latest
+// after LongestWait. What comes later gets the place that was kept for it.
+class OpeningMenu : public winrt::implements<OpeningMenu, winrt::Windows::Foundation::IInspectable>
+{
+public:
+    OpeningMenu(ContextMenuKind kind, ContextMenu::Services& services, const CommandRegistry& commands,
+                ActionTarget target, FrameworkElement const& owner, std::optional<Point> position)
+        : m_kind{kind}, m_services{services}, m_commands{commands}, m_target{std::move(target)},
+          m_owner{owner}, m_position{position}, m_menu{services.icons, services.errors}
+    {
+    }
+
+    ~OpeningMenu()
+    {
+        if (m_timer)
+        {
+            m_timer.Stop();
+        }
+    }
+
+    void Begin()
+    {
+        if (m_kind == ContextMenuKind::Entries)
+        {
+            m_menu.AddQuickActions({Find(CommandId::Cut), Find(CommandId::Copy), Find(CommandId::Rename),
+                                    Find(CommandId::Delete)});
+            m_menu.Append(CommandMenu::CreateSeparator());
+        }
+        m_first = m_menu.Size();
+        AddOwnEntries();
+        m_classicMenu = m_menu.CreateEntry(ForTarget(CommandId::ClassicMenu));
+        m_classicSeparator = CommandMenu::CreateSeparator();
+        ReadForeignEntries();
+        if (m_missing == 0)
+        {
+            Show();
+            return;
+        }
+        m_timer = m_owner.DispatcherQueue().CreateTimer();
+        m_timer.Interval(LongestWait);
+        m_timer.IsRepeating(false);
+        m_timer.Tick([weakSelf = get_weak()](auto&&, auto&&) {
+            if (const auto self = weakSelf.get())
+            {
+                self->m_services.errors.Guard(ErrorContext, [&] { self->Show(); });
+            }
+        });
+        m_timer.Start();
+    }
+
+private:
+    [[nodiscard]] const Command& Find(CommandId id) const
+    {
+        return m_commands.Find(id);
+    }
+
+    [[nodiscard]] Command ForTarget(CommandId id) const
+    {
+        return m_commands.ForTarget(id, m_target);
+    }
+
+    [[nodiscard]] int PixelIconSize() const
+    {
+        return static_cast<int>(std::lround(IconSize * m_owner.XamlRoot().RasterizationScale()));
+    }
+
+    // Returns a function for another thread, which passes its result to use on the UI thread. The menu waits
+    // for it.
+    template <typename Value, typename Use> [[nodiscard]] std::function<void(Value)> Await(Use use)
+    {
+        ++m_missing;
+        return [weakSelf = get_weak(), &errors = m_services.errors, dispatcher = m_owner.DispatcherQueue(),
+                use = std::move(use)](Value value) {
+            PostToUiThread(dispatcher, [weakSelf, &errors, use, value = std::move(value)] {
+                if (const auto self = weakSelf.get())
+                {
+                    errors.Guard(ErrorContext, [&] {
+                        use(*self, value);
+                        if (--self->m_missing == 0)
+                        {
+                            self->Show();
+                        }
+                    });
+                }
+            });
+        };
+    }
+
+    void AddOwn(MenuEntry entry, CommandMenu::Element const& element)
+    {
+        m_own[MenuOptions::Describe(entry).id].push_back(element);
+    }
+
+    [[nodiscard]] bool IsWanted(MenuEntry entry) const
+    {
+        return m_services.options.IsVisible(MenuOptions::Describe(entry).id);
+    }
+
+    void AddCommand(MenuEntry entry, const Command& command)
+    {
+        if (IsWanted(entry) && command.canExecute())
+        {
+            AddOwn(entry, m_menu.CreateEntry(command));
+        }
+    }
+
+    void AddOwnEntries()
+    {
+        const Texts& texts = CurrentTexts();
+        if (m_kind == ContextMenuKind::Folder)
+        {
+            AddNewFiles();
+            // Stay visible while they are not available, because the empty area always has them.
+            for (const auto& [entry, id] :
+                 {std::pair{MenuEntry::Paste, CommandId::Paste}, std::pair{MenuEntry::Undo, CommandId::Undo},
+                  std::pair{MenuEntry::Refresh, CommandId::Refresh}})
+            {
+                if (IsWanted(entry))
+                {
+                    AddOwn(entry, m_menu.CreateEntry(Find(id)));
+                }
+            }
+            if (IsWanted(MenuEntry::View))
+            {
+                AddOwn(MenuEntry::View,
+                       m_menu.CreateOptions(texts.view(), Icon::View,
+                                            {{Find(CommandId::ViewTiles), Find(CommandId::ViewList),
+                                              Find(CommandId::ViewDetails)}}));
+            }
+            if (IsWanted(MenuEntry::Sort))
+            {
+                AddOwn(MenuEntry::Sort,
+                       m_menu.CreateOptions(
+                           texts.sort(), Icon::Sort,
+                           {{Find(CommandId::SortByName), Find(CommandId::SortByModified),
+                             Find(CommandId::SortByType), Find(CommandId::SortBySize)},
+                            {Find(CommandId::SortAscending), Find(CommandId::SortDescending)}}));
+            }
+        }
+        if (m_kind == ContextMenuKind::Entries)
+        {
+            AddCommand(MenuEntry::ShowInFolder, ForTarget(CommandId::ShowInFolder));
+            AddCommand(MenuEntry::Preview, Find(CommandId::Preview));
+            AddCommand(MenuEntry::CreateLink, Find(CommandId::CreateLink));
+        }
+        for (const auto& [entry, id] :
+             {std::pair{MenuEntry::Open, CommandId::Open},
+              std::pair{MenuEntry::OpenInNewTab, CommandId::OpenInNewTab},
+              std::pair{MenuEntry::OpenBeside, CommandId::OpenBeside},
+              std::pair{MenuEntry::RunAsAdministrator, CommandId::RunAsAdministrator},
+              std::pair{MenuEntry::ShowTarget, CommandId::ShowTarget},
+              std::pair{MenuEntry::OpenTerminal, CommandId::OpenTerminal},
+              std::pair{MenuEntry::Pin, CommandId::Pin}, std::pair{MenuEntry::Pin, CommandId::Unpin},
+              std::pair{MenuEntry::AddToHub, CommandId::AddToHub},
+              std::pair{MenuEntry::ChangeLook, CommandId::ChangeLook},
+              std::pair{MenuEntry::CopyPath, CommandId::CopyPath},
+              std::pair{MenuEntry::Properties, CommandId::Properties}})
+        {
+            AddCommand(entry, ForTarget(id));
+        }
+        AddPrograms();
+    }
+
+    void AddNewFiles()
+    {
+        if (!IsWanted(MenuEntry::New))
+        {
+            return;
+        }
+        const MenuFlyoutSubItem group =
+            m_menu.CreateGroup(CurrentTexts().newEntry(), m_services.icons.Get(Icon::Add));
+        group.Items().Append(m_menu.CreateEntry(Find(CommandId::NewFolder)));
+        group.Items().Append(CommandMenu::CreateSeparator());
+        AddOwn(MenuEntry::New, group);
+        if (m_services.newFiles)
+        {
+            FillNewFiles(group);
+            return;
+        }
+        m_services.thread.Post(
+            [size = PixelIconSize(),
+             found = Await<std::vector<ContextMenu::NewFile>>([group](OpeningMenu& self, auto files) {
+                 self.m_services.newFiles =
+                     std::make_shared<const std::vector<ContextMenu::NewFile>>(std::move(files));
+                 self.FillNewFiles(group);
+             })] { found(FindNewFiles(size)); });
+    }
+
+    void FillNewFiles(MenuFlyoutSubItem const& group) const
+    {
+        for (const auto& [type, icon] : *m_services.newFiles)
+        {
+            Command command = m_commands.ForNewFile(type);
+            command.image = m_services.icons.ForFile({.name = L"a" + type.extension});
+            if (!command.image && icon)
+            {
+                command.image = CreateBitmap(*icon);
+            }
+            group.Items().Append(m_menu.CreateEntry(command));
+        }
+    }
+
+    void AddPrograms()
+    {
+        Command choose = ForTarget(CommandId::OpenWith);
+        if (!IsWanted(MenuEntry::OpenWith) || !choose.canExecute())
+        {
+            return;
+        }
+        const MenuFlyoutSubItem group = m_menu.CreateGroup(choose.name, m_services.icons.Get(Icon::OpenWith));
+        choose.name = CurrentTexts().chooseProgram();
+        group.Items().Append(m_menu.CreateEntry(choose));
+        AddOwn(MenuEntry::OpenWith, group);
+        m_commands.Actions().FindPrograms(
+            m_target, PixelIconSize(),
+            Await<std::vector<ProgramChoice>>(
+                [group](OpeningMenu& self, const std::vector<ProgramChoice>& programs) {
+                    uint32_t position = 0;
+                    for (const ProgramChoice& program : programs)
+                    {
+                        group.Items().InsertAt(position++, self.m_menu.CreateEntry(self.m_commands.ForProgram(
+                                                               program, self.m_target)));
+                    }
+                    if (!programs.empty())
+                    {
+                        group.Items().InsertAt(position, CommandMenu::CreateSeparator());
+                    }
+                }));
+    }
+
+    void ReadForeignEntries()
+    {
+        // Windows has no common menu for entries of different folders.
+        if (!m_services.options.ShowsForeignEntries() || !m_commands.Actions().HasOneFolder(m_target))
+        {
+            return;
+        }
+        m_waitsForForeign = true;
+        m_commands.Actions().FindForeignEntries(
+            m_target,
+            Await<std::vector<ForeignEntry>>([](OpeningMenu& self, std::vector<ForeignEntry> entries) {
+                if (self.ForTarget(CommandId::RunAsAdministrator).canExecute())
+                {
+                    // Skerry offers it itself then.
+                    std::erase_if(entries, [](const ForeignEntry& entry) { return entry.verb == L"runas"; });
+                }
+                self.m_waitsForForeign = false;
+                self.m_services.options.Remember(entries, KindOf(self.m_target));
+                for (const ForeignEntry& entry : entries)
+                {
+                    const std::wstring id = MenuOptions::IdOf(entry);
+                    if (!entry.isSeparator && self.m_services.options.IsVisible(id))
+                    {
+                        self.m_foreign[id].push_back(self.CreateForeign(entry));
+                    }
+                }
+                if (self.m_isShown)
+                {
+                    self.Arrange();
+                }
+            }));
+    }
+
+    [[nodiscard]] CommandMenu::Element CreateForeign(const ForeignEntry& entry) const
+    {
+        if (entry.isSeparator)
+        {
+            return CommandMenu::CreateSeparator();
+        }
+        const Command command = m_commands.ForForeignEntry(entry);
+        if (entry.children.empty())
+        {
+            return m_menu.CreateEntry(command);
+        }
+        const MenuFlyoutSubItem group = m_menu.CreateGroup(entry.text, command.image);
+        group.IsEnabled(entry.isEnabled);
+        for (const ForeignEntry& child : entry.children)
+        {
+            group.Items().Append(CreateForeign(child));
+        }
+        return group;
+    }
+
+    // An entry that will probably come. It has the same height, so that nothing moves below the mouse.
+    [[nodiscard]] CommandMenu::Element CreatePlaceholder(const MenuOptions::Listed& entry) const
+    {
+        return m_menu.CreateEntry({.name = entry.name,
+                                   .canExecute = [] { return false; },
+                                   .execute = [] {},
+                                   .isChecked = [] { return false; }});
+    }
+
+    struct Part
+    {
+        CommandMenu::Element element;
+        // Empty for other programs.
+        std::optional<int> group;
+    };
+
+    [[nodiscard]] std::vector<Part> FindParts() const
+    {
+        const std::wstring kind = KindOf(m_target);
+        std::vector<Part> parts;
+        for (const MenuOptions::Listed& entry : m_services.options.All())
+        {
+            const auto& known = entry.own ? m_own : m_foreign;
+            if (const auto found = known.find(entry.id); found != known.end())
+            {
+                for (const CommandMenu::Element& element : found->second)
+                {
+                    parts.push_back({element, entry.own ? std::optional{entry.own->group} : std::nullopt});
+                }
+            }
+            else if (!entry.own && m_waitsForForeign && m_services.options.IsVisible(entry.id) &&
+                     std::ranges::find(entry.targets, kind) != entry.targets.end())
+            {
+                parts.push_back({CreatePlaceholder(entry), std::nullopt});
+            }
+        }
+        return parts;
+    }
+
+    void Arrange()
+    {
+        std::vector<Part> parts = FindParts();
+        // Those that the user has moved between the own ones belong to what follows.
+        std::optional<int> following;
+        for (Part& part : parts | std::views::reverse)
+        {
+            if (part.group)
+            {
+                following = part.group;
+            }
+            else
+            {
+                part.group = following;
+            }
+        }
+        std::vector<CommandMenu::Element> elements;
+        for (size_t index = 0; index < parts.size(); ++index)
+        {
+            if (index > 0 && parts[index].group != parts[index - 1].group)
+            {
+                elements.push_back(CommandMenu::CreateSeparator());
+            }
+            elements.push_back(parts[index].element);
+        }
+        if (!elements.empty())
+        {
+            elements.push_back(m_classicSeparator);
+        }
+        elements.push_back(m_classicMenu);
+        m_menu.Arrange(m_first, elements);
+    }
+
+    void Show()
+    {
+        if (m_timer)
+        {
+            m_timer.Stop();
+        }
+        // The folder may have changed while the menu was waiting.
+        if (std::exchange(m_isShown, true) || !m_owner.IsLoaded())
+        {
+            return;
+        }
+        Arrange();
+        m_menu.Show(m_owner, m_position);
+    }
+
+    ContextMenuKind m_kind;
+    ContextMenu::Services& m_services;
+    const CommandRegistry& m_commands;
+    ActionTarget m_target;
+    FrameworkElement m_owner;
+    std::optional<Point> m_position;
+    CommandMenu m_menu;
+    // Where the entries begin that the user can arrange.
+    uint32_t m_first{};
+    // By id. One id may stand for several entries.
+    std::map<std::wstring, std::vector<CommandMenu::Element>> m_own;
+    std::map<std::wstring, std::vector<CommandMenu::Element>> m_foreign;
+    CommandMenu::Element m_classicMenu{nullptr};
+    CommandMenu::Element m_classicSeparator{nullptr};
+    // How many answers from other threads are still to come.
+    int m_missing{};
+    bool m_waitsForForeign{};
+    bool m_isShown{};
+    DispatcherQueueTimer m_timer{nullptr};
+};
+
+ContextMenu::ContextMenu(MenuOptions& options, ShellThread& thread, IconProvider& icons,
+                         ErrorReporter& errors)
+    : m_services{options, thread, icons, errors, nullptr}
+{
+}
+
+ContextMenu::~ContextMenu() = default;
+
+void ContextMenu::Show(ContextMenuKind kind, const CommandRegistry& commands, ActionTarget target,
+                       FrameworkElement const& owner, std::optional<Point> position)
 {
     target.menuPosition = ScreenPosition(owner, position);
-    const auto find = [&](CommandId id) -> const Command& { return commands.Find(id); };
-    const auto forTarget = [&](CommandId id) { return commands.ForTarget(id, target); };
-
-    CommandMenu menu{icons, errors};
-    if (kind == ContextMenuKind::Entries)
-    {
-        menu.AddQuickActions(
-            {find(CommandId::Cut), find(CommandId::Copy), find(CommandId::Rename), find(CommandId::Delete)});
-        menu.AddSeparator();
-    }
-    if (kind == ContextMenuKind::Folder)
-    {
-        menu.Add(find(CommandId::NewFolder));
-        menu.Add(find(CommandId::Paste));
-        if (options.IsVisible(MenuEntry::Undo))
-        {
-            menu.Add(find(CommandId::Undo));
-        }
-        menu.AddSeparator();
-        if (options.IsVisible(MenuEntry::View))
-        {
-            menu.AddOptions(
-                CurrentTexts().view(), Icon::View,
-                {{find(CommandId::ViewTiles), find(CommandId::ViewList), find(CommandId::ViewDetails)}});
-        }
-        if (options.IsVisible(MenuEntry::Sort))
-        {
-            menu.AddOptions(CurrentTexts().sort(), Icon::Sort,
-                            {{find(CommandId::SortByName), find(CommandId::SortByModified),
-                              find(CommandId::SortByType), find(CommandId::SortBySize)},
-                             {find(CommandId::SortAscending), find(CommandId::SortDescending)}});
-        }
-        if (options.IsVisible(MenuEntry::Refresh))
-        {
-            menu.Add(find(CommandId::Refresh));
-        }
-        menu.AddSeparator();
-    }
-    const auto addIfWanted = [&](MenuEntry entry, CommandId id) {
-        if (options.IsVisible(entry))
-        {
-            menu.AddIfAvailable(forTarget(id));
-        }
-    };
-    menu.AddIfAvailable(forTarget(CommandId::Open));
-    if (kind == ContextMenuKind::Entries)
-    {
-        menu.AddIfAvailable(forTarget(CommandId::ShowInFolder));
-        if (options.IsVisible(MenuEntry::Preview))
-        {
-            menu.AddIfAvailable(find(CommandId::Preview));
-        }
-    }
-    addIfWanted(MenuEntry::OpenInNewTab, CommandId::OpenInNewTab);
-    addIfWanted(MenuEntry::OpenBeside, CommandId::OpenBeside);
-    addIfWanted(MenuEntry::OpenWith, CommandId::OpenWith);
-    menu.AddSeparator();
-    addIfWanted(MenuEntry::Pin, CommandId::Pin);
-    addIfWanted(MenuEntry::Pin, CommandId::Unpin);
-    addIfWanted(MenuEntry::AddToHub, CommandId::AddToHub);
-    addIfWanted(MenuEntry::ChangeLook, CommandId::ChangeLook);
-    addIfWanted(MenuEntry::CopyPath, CommandId::CopyPath);
-    addIfWanted(MenuEntry::Properties, CommandId::Properties);
-    menu.AddSeparator();
-    menu.Add(forTarget(CommandId::ClassicMenu));
-    menu.Show(owner, position);
+    m_menu = winrt::make_self<OpeningMenu>(kind, m_services, commands, std::move(target), owner, position);
+    m_menu->Begin();
 }
 
 } // namespace skerry

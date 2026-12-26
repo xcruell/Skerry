@@ -12,6 +12,11 @@ using winrt::Windows::Graphics::RectInt32;
 namespace
 {
 
+// Windows does not tell when a window has arrived from the taskbar. Measured on Windows 10: 200 to 250 ms.
+constexpr std::chrono::milliseconds RestoreAnimation{250};
+constexpr std::chrono::milliseconds ShadowFadeInterval{15};
+constexpr double ShadowFadeStep = 0.125;
+
 constexpr const wchar_t* ErrorContext = L"Window";
 
 // Width of the invisible strip at the window edge that resizes the window, as in Windows itself.
@@ -174,6 +179,46 @@ void WindowFrame::Reveal()
     const BOOL isCloaked = FALSE;
     THROW_IF_FAILED(DwmSetWindowAttribute(m_hwnd, DWMWA_CLOAK, &isCloaked, sizeof(isCloaked)));
     UpdateShape();
+    if (const auto arrived = std::exchange(m_arrived, nullptr))
+    {
+        SkipAnimations(false);
+        arrived();
+    }
+}
+
+WindowPlace WindowFrame::Place() const
+{
+    WindowPlace place{.placement{.length = sizeof(WINDOWPLACEMENT)}};
+    THROW_IF_WIN32_BOOL_FALSE(GetWindowPlacement(m_hwnd, &place.placement));
+    THROW_IF_WIN32_BOOL_FALSE(GetWindowRect(m_hwnd, &place.bounds));
+    return place;
+}
+
+void WindowFrame::TakePlace(const WindowPlace& place, std::function<void()> arrived)
+{
+    m_arrived = std::move(arrived);
+    SkipAnimations(true);
+    if (place.placement.showCmd == SW_SHOWMAXIMIZED)
+    {
+        THROW_IF_WIN32_BOOL_FALSE(SetWindowPlacement(m_hwnd, &place.placement));
+        return;
+    }
+    const auto move = [&] {
+        const RECT& bounds = place.bounds;
+        THROW_IF_WIN32_BOOL_FALSE(SetWindowPos(m_hwnd, nullptr, bounds.left, bounds.top,
+                                               bounds.right - bounds.left, bounds.bottom - bounds.top,
+                                               SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE));
+    };
+    move();
+    // On a screen with another scale, the window has just changed its size to match.
+    move();
+}
+
+void WindowFrame::SkipAnimations(bool isSkipping) const
+{
+    const BOOL isDisabled = isSkipping;
+    THROW_IF_FAILED(
+        DwmSetWindowAttribute(m_hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, &isDisabled, sizeof(isDisabled)));
 }
 
 void WindowFrame::ShowIcon()
@@ -209,6 +254,10 @@ void WindowFrame::RemoveSystemFrame()
     {
         // Here such a frame would be a rectangle that stays visible in the rounded corners.
         m_shadow = std::make_unique<WindowShadow>(m_hwnd);
+        m_shadowTimer =
+            winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer();
+        m_shadowTick = m_shadowTimer.Tick(
+            [this](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { FadeShadow(); }); });
     }
 
     // DWM draws its own frame behind transparent parts of the window: white by default, almost invisible in
@@ -390,6 +439,11 @@ void WindowFrame::Disconnect()
     m_titleBarSizeChanged.revoke();
     m_layoutUpdated.revoke();
     m_xamlRootChanged.revoke();
+    if (m_shadowTimer)
+    {
+        m_shadowTimer.Stop();
+        m_shadowTimer.Tick(m_shadowTick);
+    }
     if (m_edgeInput)
     {
         THROW_IF_WIN32_BOOL_FALSE(
@@ -433,9 +487,20 @@ void WindowFrame::UpdateCorners()
 
 void WindowFrame::UpdateShape()
 {
-    if (!m_shadow || IsIconic(m_hwnd))
+    if (!m_shadow)
     {
         return;
+    }
+    if (IsIconic(m_hwnd))
+    {
+        m_wasMinimized = true;
+        m_shadowTimer.Stop();
+        m_shadow->Hide();
+        return;
+    }
+    if (std::exchange(m_wasMinimized, false))
+    {
+        ShowShadowAfterAnimation();
     }
     RECT window{};
     THROW_IF_WIN32_BOOL_FALSE(GetWindowRect(m_hwnd, &window));
@@ -451,7 +516,7 @@ void WindowFrame::UpdateShape()
         m_shapeRadius = radius;
         ClipCorners();
     }
-    if (IsWindowVisible(m_hwnd) && !m_isHidden && !IsZoomed(m_hwnd))
+    if (IsWindowVisible(m_hwnd) && !m_isHidden && !IsZoomed(m_hwnd) && m_shadowStrength > 0)
     {
         m_shadow->Update(radius);
     }
@@ -459,6 +524,31 @@ void WindowFrame::UpdateShape()
     {
         m_shadow->Hide();
     }
+}
+
+void WindowFrame::ShowShadowAfterAnimation()
+{
+    ANIMATIONINFO animation{.cbSize = sizeof(animation)};
+    THROW_IF_WIN32_BOOL_FALSE(SystemParametersInfoW(SPI_GETANIMATION, sizeof(animation), &animation, 0));
+    m_shadowStrength = animation.iMinAnimate ? 0 : 1;
+    m_shadow->SetStrength(m_shadowStrength);
+    if (m_shadowStrength == 0)
+    {
+        m_shadowTimer.Interval(RestoreAnimation);
+        m_shadowTimer.Start();
+    }
+}
+
+void WindowFrame::FadeShadow()
+{
+    m_shadowStrength = std::min(1.0, m_shadowStrength + ShadowFadeStep);
+    m_shadow->SetStrength(m_shadowStrength);
+    m_shadowTimer.Interval(ShadowFadeInterval);
+    if (m_shadowStrength == 1)
+    {
+        m_shadowTimer.Stop();
+    }
+    UpdateShape();
 }
 
 void WindowFrame::ClipCorners()

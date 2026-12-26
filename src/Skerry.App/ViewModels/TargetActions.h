@@ -2,6 +2,7 @@
 
 #include <winrt/Windows.Graphics.h>
 
+#include "Shell/ForeignMenu.h"
 #include "Shell/ShellContextMenu.h"
 #include "ViewModels/FolderViewModel.h"
 #include "ViewModels/HubViewModel.h"
@@ -30,10 +31,13 @@ class TargetActions
 public:
     TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
                   FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
-                  FileLauncher& launcher, ShellContextMenu& classicMenu);
+                  FileLauncher& launcher, ShellContextMenu& classicMenu, ForeignMenu& foreignMenu);
 
     [[nodiscard]] bool CanOpen(const ActionTarget& target) const;
     [[nodiscard]] bool CanShowInFolder(const ActionTarget& target) const;
+    [[nodiscard]] bool IsLink(const ActionTarget& target) const;
+    [[nodiscard]] bool IsProgram(const ActionTarget& target) const;
+    [[nodiscard]] bool CanOpenTerminal(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenInNewTab(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenWith(const ActionTarget& target) const;
     [[nodiscard]] bool CanPin(const ActionTarget& target) const;
@@ -47,9 +51,21 @@ public:
 
     void Open(const ActionTarget& target) const;
     void ShowInFolder(const ActionTarget& target) const;
+    // Shows the file that a shortcut leads to, in its folder.
+    void ShowTarget(const ActionTarget& target) const;
+    void RunAsAdministrator(const ActionTarget& target) const;
+    void OpenTerminal(const ActionTarget& target) const;
     void OpenInNewTab(const ActionTarget& target) const;
     void OpenBeside(const ActionTarget& target) const;
     void OpenWith(const ActionTarget& target) const;
+    void OpenWithProgram(const ActionTarget& target, const std::wstring& programId) const;
+    // Both run found on another thread.
+    void FindPrograms(const ActionTarget& target, int iconSize,
+                      std::function<void(std::vector<ProgramChoice>)> found) const;
+    void FindForeignEntries(const ActionTarget& target,
+                            std::function<void(std::vector<ForeignEntry>)> found) const;
+    // One of those that were found last.
+    void RunForeignEntry(uint32_t command) const;
     void Pin(const ActionTarget& target) const;
     void Unpin(const ActionTarget& target) const;
     void AddToHub(const ActionTarget& target) const;
@@ -66,6 +82,7 @@ private:
     winrt::com_ptr<HubViewModel> m_hub;
     FileLauncher& m_launcher;
     ShellContextMenu& m_classicMenu;
+    ForeignMenu& m_foreignMenu;
 };
 
 } // namespace skerry

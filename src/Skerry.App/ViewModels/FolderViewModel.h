@@ -71,6 +71,8 @@ public:
     [[nodiscard]] std::wstring PathOf(winrt::Skerry::FileItemViewModel const& item) const;
     // Shows the folder of an entry that the search has found, and selects the entry there.
     void ShowInItsFolder(const std::wstring& path);
+    // The same for the file that a shortcut leads to.
+    void ShowLinkTarget(const std::wstring& link);
     // For entries that are probably gone, until the search has looked again.
     void RemoveFound(const std::vector<std::wstring>& paths);
 

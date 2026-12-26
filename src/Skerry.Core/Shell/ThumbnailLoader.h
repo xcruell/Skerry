@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include <Windows.h>
+
 #include "Domain/FileItemFormatter.h"
 #include "Domain/Result.h"
 
@@ -41,6 +43,9 @@ struct ThumbnailRequest
 // Scales an image so that its longer side fills targetSize, with hard pixel edges. Uses a whole factor, so
 // that all pixels are equally large, unless that would leave the target clearly unfilled.
 [[nodiscard]] PixelSize PixelArtSize(PixelSize original, int targetSize);
+
+// The pixels of a bitmap of Windows, with or without transparency.
+[[nodiscard]] Thumbnail ReadBitmap(HBITMAP bitmap);
 
 // Whether something lies behind these premultiplied BGRA pixels.
 [[nodiscard]] bool HasTransparency(const std::vector<uint8_t>& pixels);

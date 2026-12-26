@@ -69,6 +69,11 @@ LRESULT CALLBACK WindowShadow::WindowProcedure(HWND hwnd, UINT message, WPARAM w
         strip->hwnd = hwnd;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(strip));
     }
+    else if (message == WM_SHOWWINDOW && lParam == SW_PARENTOPENING)
+    {
+        // Windows would show the shadow at once, while the owner is still on its way out of the taskbar.
+        return 0;
+    }
     else if (message == WM_NCDESTROY)
     {
         reinterpret_cast<Strip*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA))->hwnd = nullptr;
@@ -97,9 +102,32 @@ void WindowShadow::SetActive(bool isActive)
     if (m_isActive != isActive)
     {
         m_isActive = isActive;
-        if (m_isVisible)
+        ApplyOpacity();
+    }
+}
+
+void WindowShadow::SetStrength(double strength)
+{
+    m_strength = strength;
+    ApplyOpacity();
+}
+
+BLENDFUNCTION WindowShadow::Blending() const
+{
+    const BYTE opacity = m_isActive ? BYTE{255} : InactiveOpacity;
+    return {AC_SRC_OVER, 0, static_cast<BYTE>(std::lround(opacity * m_strength)), AC_SRC_ALPHA};
+}
+
+void WindowShadow::ApplyOpacity() const
+{
+    BLENDFUNCTION blend = Blending();
+    for (const Strip& strip : m_strips)
+    {
+        // Without a picture yet, drawing it applies the opacity.
+        if (strip.hwnd && !IsRectEmpty(&strip.bounds))
         {
-            Layout(true);
+            THROW_IF_WIN32_BOOL_FALSE(UpdateLayeredWindow(strip.hwnd, nullptr, nullptr, nullptr, nullptr,
+                                                          nullptr, 0, &blend, ULW_ALPHA));
         }
     }
 }
@@ -225,7 +253,7 @@ void WindowShadow::Draw(const Strip& strip) const
     THROW_LAST_ERROR_IF_NULL(deviceContext);
     const auto selection = wil::SelectObject(deviceContext.get(), bitmap.get());
     POINT origin{};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, m_isActive ? BYTE{255} : InactiveOpacity, AC_SRC_ALPHA};
+    BLENDFUNCTION blend = Blending();
     THROW_IF_WIN32_BOOL_FALSE(UpdateLayeredWindow(strip.hwnd, nullptr, nullptr, &size, deviceContext.get(),
                                                   &origin, 0, &blend, ULW_ALPHA));
 }

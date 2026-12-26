@@ -130,6 +130,7 @@
     <ClInclude Include="Controls\CommandButton.h" />
     <ClInclude Include="Controls\CommandMenu.h" />
     <ClInclude Include="Controls\DeletionQuestion.h" />
+    <ClInclude Include="Controls\DraggableRows.h" />
     <ClInclude Include="Controls\DragPicture.h" />
     <ClInclude Include="Controls\FileDrag.h" />
     <ClInclude Include="Controls\Dialog.h" />
@@ -233,6 +234,7 @@
     <ClCompile Include="Controls\CommandButton.cpp" />
     <ClCompile Include="Controls\CommandMenu.cpp" />
     <ClCompile Include="Controls\DeletionQuestion.cpp" />
+    <ClCompile Include="Controls\DraggableRows.cpp" />
     <ClCompile Include="Controls\DragPicture.cpp" />
     <ClCompile Include="Controls\FileDrag.cpp" />
     <ClCompile Include="Controls\Dialog.cpp" />
@@ -388,6 +390,8 @@
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\pin.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\pin-off.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\link.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\link-multiple.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\code-block.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\info.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\custom\more.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\data-bar-vertical-ascending.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
@@ -410,12 +414,20 @@
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\settings.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\fluent-color\video.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\file-types\*.svg"><DestinationFolders>$(OutDir)icons\file-types</DestinationFolders></CopyFileToFolders>
+    <!-- Skerry offers every image in this folder as a background. -->
+    <CopyFileToFolders Include="$(RepoRoot)assets\backgrounds\*.jpg;$(RepoRoot)assets\backgrounds\*.jpeg;$(RepoRoot)assets\backgrounds\*.png"><DestinationFolders>$(OutDir)backgrounds</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\LICENSE-*.txt"><DestinationFolders>$(OutDir)licenses</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(RepoRoot)LICENSE"><DestinationFolders>$(OutDir)licenses</DestinationFolders></CopyFileToFolders>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)src\Skerry.Core\Skerry.Core.vcxproj">
       <Project>{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C01}</Project>
+    </ProjectReference>
+    <!-- Only started, not linked. -->
+    <ProjectReference Include="$(RepoRoot)src\Skerry.MenuHost\Skerry.MenuHost.vcxproj">
+      <Project>{6B0C6C5E-2D0B-4C0B-9A35-5A6B0F0E1C05}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

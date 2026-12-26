@@ -118,6 +118,33 @@ std::optional<FileError> ForEachItem(const std::vector<std::wstring>& paths,
     return std::nullopt;
 }
 
+// Fills a file that was just created and is still empty.
+std::optional<FileError> FillFile(const std::wstring& path, const std::vector<uint8_t>& content)
+{
+    const wil::unique_hfile file{CreateFileW(ToExtendedPath(path).c_str(), GENERIC_WRITE, 0, nullptr,
+                                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+    DWORD written = 0;
+    if (!file ||
+        !WriteFile(file.get(), content.data(), static_cast<DWORD>(content.size()), &written, nullptr))
+    {
+        return FileError::FromWin32(GetLastError(), path);
+    }
+    return std::nullopt;
+}
+
+// Fills a file that was just created and is still empty.
+std::optional<FileError> WriteLink(const std::wstring& path, IShellItem* item, const std::wstring& target)
+{
+    wil::unique_cotaskmem_ptr<ITEMIDLIST_ABSOLUTE> id;
+    THROW_IF_FAILED(SHGetIDListFromObject(item, wil::out_param(id)));
+    const auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink);
+    THROW_IF_FAILED(link->SetIDList(id.get()));
+    // Programs expect the folder of their file as current folder.
+    THROW_IF_FAILED(link->SetWorkingDirectory(target.substr(0, target.rfind(L'\\') + 1).c_str()));
+    const HRESULT result = link.query<IPersistFile>()->Save(path.c_str(), TRUE);
+    return FAILED(result) ? std::optional{FileError::FromHresult(result, path)} : std::nullopt;
+}
+
 std::optional<FileError> CheckName(const std::wstring& name)
 {
     return IsValidFileName(name)
@@ -227,6 +254,83 @@ void FileOperationService::CreateFolder(std::wstring folder, std::wstring name, 
                                                        nullptr, nullptr);
                           });
                       }));
+    });
+}
+
+void FileOperationService::CreateFile(std::wstring folder, std::wstring name, NewFileType type,
+                                      Completion completed)
+{
+    m_thread.Post([=, dialogs = m_dialogs] {
+        FileOperationOutcome outcome =
+            Run(dialogs, {FOF_ALLOWUNDO | FOF_RENAMEONCOLLISION, folder},
+                [&](IFileOperation& operation) -> std::optional<FileError> {
+                    if (auto error = CheckName(name))
+                    {
+                        return error;
+                    }
+                    if (type.templateFile.empty())
+                    {
+                        return ForEachItem({folder}, [&](IShellItem* target) {
+                            return operation.NewItem(target, FILE_ATTRIBUTE_NORMAL, name.c_str(), nullptr,
+                                                     nullptr);
+                        });
+                    }
+                    const auto target = FindShellItem(folder);
+                    return target.HasValue()
+                               ? ForEachItem({type.templateFile},
+                                             [&](IShellItem* source) {
+                                                 return operation.CopyItem(source, target.Value().get(),
+                                                                           name.c_str(), nullptr);
+                                             })
+                               : std::optional{target.Error()};
+                });
+        if (!outcome.error && !type.content.empty() && !outcome.created.empty())
+        {
+            outcome.error = FillFile(outcome.created.front(), type.content);
+        }
+        completed(std::move(outcome));
+    });
+}
+
+void FileOperationService::CreateLinks(std::wstring folder, std::vector<NewLink> links, Completion completed)
+{
+    m_thread.Post([=, dialogs = m_dialogs] {
+        // Before creating anything, so that a missing one leaves no empty file behind.
+        std::vector<std::wstring> paths;
+        std::ranges::transform(links, std::back_inserter(paths), &NewLink::target);
+        const auto targets = FindShellItems(paths);
+        if (!targets.HasValue())
+        {
+            completed({.error = targets.Error()});
+            return;
+        }
+        FileOperationOutcome outcome =
+            Run(dialogs, {FOF_ALLOWUNDO | FOF_RENAMEONCOLLISION, folder},
+                [&](IFileOperation& operation) -> std::optional<FileError> {
+                    for (const NewLink& link : links)
+                    {
+                        if (auto error = CheckName(link.name))
+                        {
+                            return error;
+                        }
+                    }
+                    return ForEachItem({folder}, [&](IShellItem* target) {
+                        for (const NewLink& link : links)
+                        {
+                            RETURN_IF_FAILED(operation.NewItem(target, FILE_ATTRIBUTE_NORMAL,
+                                                               link.name.c_str(), nullptr, nullptr));
+                        }
+                        return S_OK;
+                    });
+                });
+        // Without an error, there is one new file for each, in the same order.
+        const bool isComplete = !outcome.error && outcome.created.size() == links.size();
+        for (size_t index = 0; isComplete && !outcome.error && index < links.size(); ++index)
+        {
+            outcome.error =
+                WriteLink(outcome.created[index], targets.Value()[index].get(), links[index].target);
+        }
+        completed(std::move(outcome));
     });
 }
 

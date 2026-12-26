@@ -20,6 +20,8 @@ public:
     // Adapts the shadow to the current position and size of the owner. cornerRadius is in physical pixels.
     void Update(int cornerRadius);
     void SetActive(bool isActive);
+    // From 0, invisible, to 1. For fading in.
+    void SetStrength(double strength);
     void Hide();
 
 private:
@@ -34,6 +36,8 @@ private:
     static LRESULT CALLBACK WindowProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) noexcept;
     void Layout(bool hasNewAppearance);
     void Draw(const Strip& strip) const;
+    void ApplyOpacity() const;
+    [[nodiscard]] BLENDFUNCTION Blending() const;
     [[nodiscard]] uint32_t PixelAt(int x, int y) const;
 
     HWND m_owner{};
@@ -43,6 +47,7 @@ private:
     int m_cornerRadius{};
     UINT m_dpi{};
     bool m_isActive{true};
+    double m_strength{1};
     bool m_isVisible{false};
 };
 

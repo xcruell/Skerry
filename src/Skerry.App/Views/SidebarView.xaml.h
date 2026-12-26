@@ -8,9 +8,9 @@
 #include "Controls/FileDrag.h"
 #include "Controls/SectionResizing.h"
 #include "Controls/WheelScrolling.h"
+#include "Views/ContextMenu.h"
 #include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/FolderTabs.h"
-#include "ViewModels/MenuOptions.h"
 #include "ViewModels/SidebarViewModel.h"
 #include "ViewModels/ViewOptions.h"
 #include "ViewModels/WindowParts.h"
@@ -21,7 +21,7 @@ namespace winrt::Skerry::implementation
 struct SidebarView : SidebarViewT<SidebarView>
 {
     SidebarView(com_ptr<skerry::SidebarViewModel> sidebar, com_ptr<skerry::CloudFoldersViewModel> cloud,
-                com_ptr<skerry::FolderTabs> tabs, const skerry::MenuOptions& menuOptions,
+                com_ptr<skerry::FolderTabs> tabs, skerry::ContextMenu& contextMenu,
                 skerry::WheelScrolling& scrolling, skerry::CollapsibleSections& sections,
                 skerry::ViewOptions& options, skerry::WindowParts& parts, skerry::UserSettings& settings,
                 skerry::IconProvider& icons, skerry::ErrorReporter& errors);
@@ -71,7 +71,7 @@ private:
     com_ptr<skerry::SidebarViewModel> m_sidebar;
     com_ptr<skerry::CloudFoldersViewModel> m_cloud;
     com_ptr<skerry::FolderTabs> m_tabs;
-    const skerry::MenuOptions& m_menuOptions;
+    skerry::ContextMenu& m_contextMenu;
     skerry::WheelScrolling& m_scrolling;
     skerry::CollapsibleSections& m_sections;
     skerry::ViewOptions& m_options;

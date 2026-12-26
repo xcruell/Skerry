@@ -2,6 +2,7 @@
 #include "ViewModels/TargetActions.h"
 
 #include "Domain/DropAction.h"
+#include "Domain/FileTypes.h"
 #include "Domain/FolderPath.h"
 #include "Domain/PathMap.h"
 #include "Language/Language.h"
@@ -15,9 +16,9 @@ using winrt::Windows::ApplicationModel::DataTransfer::DataPackage;
 
 TargetActions::TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
                              FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
-                             FileLauncher& launcher, ShellContextMenu& classicMenu)
+                             FileLauncher& launcher, ShellContextMenu& classicMenu, ForeignMenu& foreignMenu)
     : m_folder{std::move(folder)}, m_sidebar{std::move(sidebar)}, m_tabs{tabs}, m_looks{looks},
-      m_hub{std::move(hub)}, m_launcher{launcher}, m_classicMenu{classicMenu}
+      m_hub{std::move(hub)}, m_launcher{launcher}, m_classicMenu{classicMenu}, m_foreignMenu{foreignMenu}
 {
 }
 
@@ -31,6 +32,25 @@ bool TargetActions::CanShowInFolder(const ActionTarget& target) const
     const std::wstring& folder = m_folder->Folder().Text();
     return target.paths.size() == 1 && !target.isBackground && IsInside(target.paths.front(), folder) &&
            !IsSamePath(target.paths.front(), folder) && !LiesIn(target.paths.front(), folder);
+}
+
+bool TargetActions::IsLink(const ActionTarget& target) const
+{
+    return target.paths.size() == 1 && !target.isFolder && HasExtension(target.paths.front(), L".lnk");
+}
+
+bool TargetActions::IsProgram(const ActionTarget& target) const
+{
+    constexpr const wchar_t* Extensions[]{L".exe", L".bat", L".cmd", L".msc"};
+    return target.paths.size() == 1 && !target.isFolder &&
+           std::ranges::any_of(Extensions, [&](const wchar_t* extension) {
+               return HasExtension(target.paths.front(), extension);
+           });
+}
+
+bool TargetActions::CanOpenTerminal(const ActionTarget& target) const
+{
+    return target.isFolder && !IsServer(target.paths.front());
 }
 
 bool TargetActions::CanOpenInNewTab(const ActionTarget& target) const
@@ -103,6 +123,22 @@ void TargetActions::ShowInFolder(const ActionTarget& target) const
     m_folder->ShowInItsFolder(target.paths.front());
 }
 
+void TargetActions::ShowTarget(const ActionTarget& target) const
+{
+    m_folder->ShowLinkTarget(target.paths.front());
+}
+
+void TargetActions::RunAsAdministrator(const ActionTarget& target) const
+{
+    const std::wstring& path = target.paths.front();
+    m_launcher.RunAsAdministrator(path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
+}
+
+void TargetActions::OpenTerminal(const ActionTarget& target) const
+{
+    m_launcher.OpenTerminal(target.paths.front(), m_folder->NoticeOnFailure(CurrentTexts().terminalFailed()));
+}
+
 void TargetActions::OpenInNewTab(const ActionTarget& target) const
 {
     m_tabs.OpenInBackground(target.paths.front());
@@ -117,6 +153,33 @@ void TargetActions::OpenWith(const ActionTarget& target) const
 {
     const std::wstring& path = target.paths.front();
     m_launcher.OpenWith(path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
+}
+
+void TargetActions::OpenWithProgram(const ActionTarget& target, const std::wstring& programId) const
+{
+    const std::wstring& path = target.paths.front();
+    m_launcher.OpenWith(path, programId, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
+}
+
+void TargetActions::FindPrograms(const ActionTarget& target, int iconSize,
+                                 std::function<void(std::vector<ProgramChoice>)> found) const
+{
+    m_launcher.FindPrograms(target.paths.front(), iconSize, std::move(found));
+}
+
+void TargetActions::FindForeignEntries(const ActionTarget& target,
+                                       std::function<void(std::vector<ForeignEntry>)> found) const
+{
+    const auto [x, y] = target.menuPosition.value_or(winrt::Windows::Graphics::PointInt32{});
+    // Without an answer, the menu simply has no foreign entries. A missing file is reported by whatever the
+    // user chooses then.
+    m_foreignMenu.Read({target.paths, target.isBackground, {x, y}}, found,
+                       [found](const FileError&) { found({}); });
+}
+
+void TargetActions::RunForeignEntry(uint32_t command) const
+{
+    m_foreignMenu.Run(command, m_folder->NoticeOnFailure(CurrentTexts().foreignEntryFailed()));
 }
 
 void TargetActions::Pin(const ActionTarget& target) const

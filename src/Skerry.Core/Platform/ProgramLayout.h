@@ -7,6 +7,7 @@ namespace skerry
 
 // Of the launcher as well as of Skerry in the app folder.
 inline constexpr const wchar_t* ProgramName = L"Skerry.exe";
+inline constexpr const wchar_t* MenuHostName = L"Skerry.MenuHost.exe";
 inline constexpr const wchar_t* AppFolderName = L"app";
 
 } // namespace skerry

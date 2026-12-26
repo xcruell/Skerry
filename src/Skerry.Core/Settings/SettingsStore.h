@@ -77,6 +77,17 @@ struct OpenTabs
     [[nodiscard]] bool operator==(const OpenTabs&) const = default;
 };
 
+// An entry of another program in the context menu.
+struct KnownMenuEntry
+{
+    std::wstring id;
+    std::wstring name;
+    // Where it has appeared: extensions such as ".txt", or other ids for folders.
+    std::vector<std::wstring> targets;
+
+    [[nodiscard]] bool operator==(const KnownMenuEntry&) const = default;
+};
+
 struct Settings
 {
     // For example "de-DE". Empty: like Windows.
@@ -139,6 +150,10 @@ struct Settings
     std::optional<double> scrollSpeed;
     // Ids of entries that the user removed from the context menu.
     std::vector<std::wstring> hiddenMenuEntries;
+    // Ids of the entries of the context menu from top to bottom. Empty: the usual order.
+    std::vector<std::wstring> menuOrder;
+    // Entries of other programs that have appeared in the context menu.
+    std::vector<KnownMenuEntry> foreignMenuEntries;
     // Ids of parts of the window that the user has hidden.
     std::vector<std::wstring> hiddenParts;
     // Ids of the sections of the sidebar from top to bottom. Empty: the usual order.

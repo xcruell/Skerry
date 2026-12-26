@@ -23,12 +23,12 @@ using Windows::System::VirtualKey;
 using Windows::System::VirtualKeyModifiers;
 
 FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
-                       const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
+                       skerry::ContextMenu& contextMenu, skerry::WheelScrolling& scrolling,
                        skerry::IconProvider& icons, skerry::UserSettings& settings,
                        skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
                        skerry::ErrorReporter& errors, std::function<void()> activate)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
-      m_menuOptions{menuOptions}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
+      m_contextMenu{contextMenu}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
       m_previews{previews}, m_settings{settings}, m_dialogs{dialogs}, m_errors{errors},
       m_activate{std::move(activate)}, m_state{PaneState::Hidden}
 {
@@ -52,7 +52,7 @@ void FolderView::InitializeComponent()
     AddShortcuts();
     ConnectMouseButtons();
     ConnectActivation();
-    m_items = make_self<FolderItemsView>(m_tab, m_options, m_menuOptions, m_scrolling, m_icons, m_settings,
+    m_items = make_self<FolderItemsView>(m_tab, m_options, m_contextMenu, m_scrolling, m_icons, m_settings,
                                          m_previews, m_dialogs, m_errors);
     ItemsHost().Child(*m_items);
 

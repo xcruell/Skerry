@@ -35,6 +35,10 @@ constexpr const wchar_t* ThemeName = L"theme";
 constexpr const wchar_t* AppearanceName = L"appearance";
 constexpr const wchar_t* ViewModeName = L"viewMode";
 constexpr const wchar_t* HiddenMenuEntriesName = L"hiddenMenuEntries";
+constexpr const wchar_t* MenuOrderName = L"menuOrder";
+constexpr const wchar_t* ForeignMenuEntriesName = L"foreignMenuEntries";
+constexpr const wchar_t* IdName = L"id";
+constexpr const wchar_t* TargetsName = L"targets";
 constexpr const wchar_t* HiddenPartsName = L"hiddenParts";
 constexpr const wchar_t* SidebarSectionsName = L"sidebarSections";
 constexpr const wchar_t* HiddenCloudFoldersName = L"hiddenCloudFolders";
@@ -584,6 +588,13 @@ JsonObject CreateEntries(const Settings& settings)
     }
     WriteChoice(object.get(), HubPlacementName, HubPlacementNames, settings.hubPlacement);
     WriteTexts(object.get(), HiddenMenuEntriesName, settings.hiddenMenuEntries);
+    WriteTexts(object.get(), MenuOrderName, settings.menuOrder);
+    WriteObjects(object.get(), ForeignMenuEntriesName, settings.foreignMenuEntries,
+                 [](IJsonObject* value, const KnownMenuEntry& entry) {
+                     WriteText(value, IdName, entry.id);
+                     WriteText(value, FolderNameName, entry.name);
+                     WriteTexts(value, TargetsName, entry.targets);
+                 });
     WriteTexts(object.get(), HiddenPartsName, settings.hiddenParts);
     WriteTexts(object.get(), SidebarSectionsName, settings.sidebarSections);
     WriteTexts(object.get(), HiddenCloudFoldersName, settings.hiddenCloudFolders);
@@ -715,6 +726,16 @@ Result<Settings> SettingsStore::Load() const
             settings.*number = ReadNumber(values, name);
         }
         settings.hiddenMenuEntries = ReadTexts(values, HiddenMenuEntriesName);
+        settings.menuOrder = ReadTexts(values, MenuOrderName);
+        for (const JsonObject& entry : ReadObjects(values, ForeignMenuEntriesName))
+        {
+            KnownMenuEntry known{ReadText(entry.get(), IdName), ReadText(entry.get(), FolderNameName),
+                                 ReadTexts(entry.get(), TargetsName)};
+            if (!known.id.empty() && !known.name.empty())
+            {
+                settings.foreignMenuEntries.push_back(std::move(known));
+            }
+        }
         settings.hiddenParts = ReadTexts(values, HiddenPartsName);
         settings.sidebarSections = ReadTexts(values, SidebarSectionsName);
         settings.hiddenCloudFolders = ReadTexts(values, HiddenCloudFoldersName);

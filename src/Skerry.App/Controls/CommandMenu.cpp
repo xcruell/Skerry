@@ -38,6 +38,13 @@ void EnableArrowKeys(MenuFlyoutItem const& row, StackPanel const& buttons, Error
     buttons.XYFocusKeyboardNavigation(Input::XYFocusKeyboardNavigationMode::Enabled);
 }
 
+IconElement ShowImage(Media::ImageSource const& image)
+{
+    ImageIcon element;
+    element.Source(image);
+    return element;
+}
+
 } // namespace
 
 CommandMenu::CommandMenu(IconProvider& icons, ErrorReporter& errors) : m_icons{icons}, m_errors{errors}
@@ -81,12 +88,23 @@ void CommandMenu::AddQuickActions(const std::vector<Command>& commands)
 
 void CommandMenu::Add(const Command& command)
 {
-    MenuFlyoutItem item;
-    item.Style(ThemeResource<Style>(L"MenuItemStyle"));
-    item.Text(command.name);
-    if (command.icon)
+    Append(CreateEntry(command));
+}
+
+MenuFlyoutItem CommandMenu::CreateEntry(const Command& command) const
+{
+    // Options show a mark, and have no place for an icon.
+    const bool isChecked = command.isChecked();
+    MenuFlyoutItem item = isChecked ? ToggleMenuFlyoutItem{}.as<MenuFlyoutItem>() : MenuFlyoutItem{};
+    item.Style(ThemeResource<Style>(isChecked ? L"MenuOptionStyle" : L"MenuItemStyle"));
+    if (isChecked)
     {
-        item.Icon(IconOf(*command.icon));
+        item.as<ToggleMenuFlyoutItem>().IsChecked(true);
+    }
+    item.Text(command.name);
+    if (command.image || command.icon)
+    {
+        item.Icon(ShowImage(command.image ? command.image : m_icons.Get(*command.icon)));
     }
     if (command.shortcut)
     {
@@ -94,7 +112,7 @@ void CommandMenu::Add(const Command& command)
     }
     item.IsEnabled(command.canExecute());
     item.Click([choose = Choose(command)](auto&&, auto&&) { choose(); });
-    Append(item);
+    return item;
 }
 
 void CommandMenu::AddIfAvailable(const Command& command)
@@ -108,17 +126,30 @@ void CommandMenu::AddIfAvailable(const Command& command)
 void CommandMenu::AddOptions(const std::wstring& name, Icon icon,
                              const std::vector<std::vector<Command>>& groups)
 {
-    MenuFlyoutSubItem parent;
-    parent.Style(ThemeResource<Style>(L"MenuSubItemStyle"));
-    parent.Text(name);
-    parent.Icon(IconOf(icon));
+    Append(CreateOptions(name, icon, groups));
+}
+
+MenuFlyoutSubItem CommandMenu::CreateGroup(const std::wstring& name, Media::ImageSource const& image) const
+{
+    MenuFlyoutSubItem group;
+    group.Style(ThemeResource<Style>(L"MenuSubItemStyle"));
+    group.Text(name);
+    if (image)
+    {
+        group.Icon(ShowImage(image));
+    }
+    return group;
+}
+
+MenuFlyoutSubItem CommandMenu::CreateOptions(const std::wstring& name, Icon icon,
+                                             const std::vector<std::vector<Command>>& groups) const
+{
+    const MenuFlyoutSubItem parent = CreateGroup(name, m_icons.Get(icon));
     for (const auto& group : groups)
     {
         if (parent.Items().Size() > 0)
         {
-            MenuFlyoutSeparator separator;
-            separator.Style(ThemeResource<Style>(L"MenuSeparatorStyle"));
-            parent.Items().Append(separator);
+            parent.Items().Append(CreateSeparator());
         }
         for (const Command& command : group)
         {
@@ -135,7 +166,14 @@ void CommandMenu::AddOptions(const std::wstring& name, Icon icon,
             parent.Items().Append(option);
         }
     }
-    Append(parent);
+    return parent;
+}
+
+MenuFlyoutSeparator CommandMenu::CreateSeparator()
+{
+    MenuFlyoutSeparator separator;
+    separator.Style(ThemeResource<Style>(L"MenuSeparatorStyle"));
+    return separator;
 }
 
 void CommandMenu::AddSeparator()
@@ -147,18 +185,37 @@ void CommandMenu::Append(MenuFlyoutItemBase const& item)
 {
     if (std::exchange(m_needsSeparator, false))
     {
-        MenuFlyoutSeparator separator;
-        separator.Style(ThemeResource<Style>(L"MenuSeparatorStyle"));
-        m_menu.Items().Append(separator);
+        m_menu.Items().Append(CreateSeparator());
     }
     m_menu.Items().Append(item);
 }
 
-IconElement CommandMenu::IconOf(Icon icon) const
+void CommandMenu::Arrange(uint32_t first, const std::vector<Element>& items)
 {
-    ImageIcon element;
-    element.Source(m_icons.Get(icon));
-    return element;
+    const auto shown = m_menu.Items();
+    const auto isWanted = [&](Element const& item) { return std::ranges::find(items, item) != items.end(); };
+    uint32_t position = first;
+    for (const Element& item : items)
+    {
+        while (position < shown.Size() && shown.GetAt(position) != item && !isWanted(shown.GetAt(position)))
+        {
+            shown.RemoveAt(position);
+        }
+        if (position == shown.Size() || shown.GetAt(position) != item)
+        {
+            shown.InsertAt(position, item);
+        }
+        ++position;
+    }
+    while (shown.Size() > position)
+    {
+        shown.RemoveAt(position);
+    }
+}
+
+uint32_t CommandMenu::Size() const
+{
+    return m_menu.Items().Size();
 }
 
 std::function<void()> CommandMenu::Choose(const Command& command) const

@@ -66,6 +66,7 @@
     <ClInclude Include="Platform\MouseSettings.h" />
     <ClInclude Include="Platform\PlatformCapabilities.h" />
     <ClInclude Include="Platform\ShellThread.h" />
+    <ClInclude Include="Platform\ShippedBackgrounds.h" />
     <ClInclude Include="Platform\Utf8.h" />
     <ClInclude Include="Settings\SettingsStore.h" />
     <ClInclude Include="Shell\FileChooser.h" />
@@ -75,6 +76,14 @@
     <ClInclude Include="Shell\IconStore.h" />
     <ClInclude Include="Shell\QuickAccessService.h" />
     <ClInclude Include="Shell\ShellContextMenu.h" />
+    <ClInclude Include="Shell\ForeignEntry.h" />
+    <ClInclude Include="Shell\ForeignMenu.h" />
+    <ClInclude Include="Shell\MenuHost.h" />
+    <ClInclude Include="Shell\MenuMessages.h" />
+    <ClInclude Include="Shell\ShellMenu.h" />
+    <ClInclude Include="Shell\LinkTarget.h" />
+    <ClInclude Include="Shell\NewFileTypes.h" />
+    <ClInclude Include="Shell\ProgramChoices.h" />
     <ClInclude Include="Shell\ShellItems.h" />
     <ClInclude Include="Shell\SvgImage.h" />
     <ClInclude Include="Shell\ThumbnailLoader.h" />
@@ -138,6 +147,7 @@
     <ClCompile Include="Platform\MouseSettings.cpp" />
     <ClCompile Include="Platform\PlatformCapabilities.cpp" />
     <ClCompile Include="Platform\ShellThread.cpp" />
+    <ClCompile Include="Platform\ShippedBackgrounds.cpp" />
     <ClCompile Include="Platform\Utf8.cpp" />
     <ClCompile Include="Settings\SettingsStore.cpp" />
     <ClCompile Include="Shell\FileChooser.cpp" />
@@ -147,6 +157,14 @@
     <ClCompile Include="Shell\IconStore.cpp" />
     <ClCompile Include="Shell\QuickAccessService.cpp" />
     <ClCompile Include="Shell\ShellContextMenu.cpp" />
+    <ClCompile Include="Shell\ForeignEntry.cpp" />
+    <ClCompile Include="Shell\ForeignMenu.cpp" />
+    <ClCompile Include="Shell\MenuHost.cpp" />
+    <ClCompile Include="Shell\MenuMessages.cpp" />
+    <ClCompile Include="Shell\ShellMenu.cpp" />
+    <ClCompile Include="Shell\LinkTarget.cpp" />
+    <ClCompile Include="Shell\NewFileTypes.cpp" />
+    <ClCompile Include="Shell\ProgramChoices.cpp" />
     <ClCompile Include="Shell\ShellItems.cpp" />
     <ClCompile Include="Shell\SvgImage.cpp" />
     <ClCompile Include="Shell\ThumbnailLoader.cpp" />

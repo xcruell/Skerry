@@ -13,7 +13,6 @@
 #include "Themes/ThemeResource.h"
 #include "ViewModels/FileItemViewModel.h"
 #include "Views/BatchRenameDialog.h"
-#include "Views/ContextMenu.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -28,12 +27,12 @@ using skerry::ViewMode;
 using Windows::System::VirtualKeyModifiers;
 
 FolderItemsView::FolderItemsView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
-                                 const skerry::MenuOptions& menuOptions, skerry::WheelScrolling& scrolling,
+                                 skerry::ContextMenu& contextMenu, skerry::WheelScrolling& scrolling,
                                  skerry::IconProvider& icons, skerry::UserSettings& settings,
                                  skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
                                  skerry::ErrorReporter& errors)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
-      m_menuOptions{menuOptions}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
+      m_contextMenu{contextMenu}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
       m_settings{settings}, m_previews{previews}, m_dialogs{dialogs}, m_errors{errors}
 {
 }
@@ -260,9 +259,9 @@ void FolderItemsView::ShowMenu(ContextRequestedEventArgs const& args)
     // No position if a key was used.
     Windows::Foundation::Point position;
     const bool hasPosition = args.TryGetPosition(owner, position);
-    skerry::ShowContextMenu(index < 0 ? skerry::ContextMenuKind::Folder : skerry::ContextMenuKind::Entries,
-                            m_menuOptions, m_commands, m_files->Target(), m_icons, m_errors, owner,
-                            hasPosition ? std::optional{position} : std::nullopt);
+    m_contextMenu.Show(index < 0 ? skerry::ContextMenuKind::Folder : skerry::ContextMenuKind::Entries,
+                       m_commands, m_files->Target(), owner,
+                       hasPosition ? std::optional{position} : std::nullopt);
 }
 
 void FolderItemsView::ConnectFileOperations()

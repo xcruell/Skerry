@@ -11,8 +11,10 @@
 #include <wil/resource.h>
 
 #include "Domain/FileName.h"
+#include "Domain/FolderPath.h"
 #include "Operations/FileOperationService.h"
 #include "Shell/FileClipboard.h"
+#include "Shell/LinkTarget.h"
 #include "Shell/ShellContextMenu.h"
 #include "Shell/ShellItems.h"
 #include "TestFolder.h"
@@ -352,6 +354,97 @@ public:
         operations.Undo(second);
         Assert::IsFalse(fs::exists(second.created.at(0)));
         Assert::IsTrue(fs::exists(first.created.at(0)));
+    }
+
+    TEST_METHOD(LinksLeadToTheirTarget)
+    {
+        const wil::unique_couninitialize_call apartment = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const std::wstring file = (folder.Path() / L"ä #1 Text.txt").wstring();
+        const std::wstring directory = (folder.Path() / L"Ordner").wstring();
+        WriteFile(file, "a");
+        fs::create_directory(directory);
+        WriteFile(folder.Path() / L"Neu.lnk", "existing");
+
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::CreateLinks, folder.Path().wstring(),
+                           std::vector<NewLink>{{file, L"Neu.lnk"}, {directory, L"Ordner.lnk"}});
+        AssertSucceeded(outcome);
+        Assert::AreEqual(size_t{2}, outcome.created.size());
+        Assert::AreEqual("existing", ReadFile(folder.Path() / L"Neu.lnk").c_str());
+        Assert::IsTrue(IsSamePath(file, FindLinkTarget(outcome.created.at(0)).Value()));
+        Assert::IsTrue(IsSamePath(directory, FindLinkTarget(outcome.created.at(1)).Value()));
+
+        fs::rename(directory, folder.Path() / L"weg");
+        const auto missing = FindLinkTarget(outcome.created.at(1));
+        Assert::IsFalse(missing.HasValue());
+        Assert::IsTrue(missing.Error().kind == FileErrorKind::NotFound);
+
+        operations.Undo(outcome);
+        Assert::IsFalse(fs::exists(outcome.created.at(0)));
+        Assert::IsTrue(fs::exists(folder.Path() / L"Neu.lnk"));
+    }
+
+    TEST_METHOD(CreatesFilesOfAnyType)
+    {
+        const TestFolder folder;
+        const fs::path source = folder.Path() / L"Vorlage.dat";
+        WriteFile(source, "template");
+        const fs::path target = folder.Path() / L"Ziel";
+        fs::create_directory(target);
+        WriteFile(target / L"Neu.txt", "existing");
+
+        Operations operations;
+        const auto create = [&](const wchar_t* name, NewFileType type) {
+            return operations.Run(&FileOperationService::CreateFile, target.wstring(), std::wstring{name},
+                                  std::move(type));
+        };
+        const auto empty = create(L"Neu.txt", {.extension = L".txt"});
+        AssertSucceeded(empty);
+        Assert::AreEqual("", ReadFile(empty.created.at(0)).c_str());
+        Assert::AreEqual("existing", ReadFile(target / L"Neu.txt").c_str());
+
+        const auto filled = create(L"Neu.rtf", {.extension = L".rtf", .content = {'{', '}'}});
+        AssertSucceeded(filled);
+        Assert::AreEqual("{}", ReadFile(target / L"Neu.rtf").c_str());
+
+        const auto copied = create(L"Neu.dat", {.extension = L".dat", .templateFile = source.wstring()});
+        AssertSucceeded(copied);
+        const auto second = create(L"Neu.dat", {.extension = L".dat", .templateFile = source.wstring()});
+        AssertSucceeded(second);
+        Assert::AreEqual("template", ReadFile(target / L"Neu.dat").c_str());
+        Assert::AreEqual("template", ReadFile(second.created.at(0)).c_str());
+        Assert::IsFalse(IsSamePath(copied.created.at(0), second.created.at(0)));
+
+        operations.Undo(copied);
+        Assert::IsFalse(fs::exists(target / L"Neu.dat"));
+        Assert::AreEqual("template", ReadFile(source).c_str());
+    }
+
+    TEST_METHOD(FileFromMissingTemplateFails)
+    {
+        const TestFolder folder;
+        Operations operations;
+        const auto outcome = operations.Run(
+            &FileOperationService::CreateFile, folder.Path().wstring(), std::wstring{L"Neu.dat"},
+            NewFileType{.extension = L".dat", .templateFile = (folder.Path() / L"fehlt.dat").wstring()});
+        Assert::IsTrue(outcome.error && outcome.error->kind == FileErrorKind::NotFound);
+        const auto invalid = operations.Run(&FileOperationService::CreateFile, folder.Path().wstring(),
+                                            std::wstring{L"a?.txt"}, NewFileType{.extension = L".txt"});
+        Assert::IsTrue(invalid.error && invalid.error->kind == FileErrorKind::InvalidName);
+        Assert::IsTrue(fs::is_empty(folder.Path()));
+    }
+
+    TEST_METHOD(LinkToMissingFileFails)
+    {
+        const TestFolder folder;
+        Operations operations;
+        const auto outcome =
+            operations.Run(&FileOperationService::CreateLinks, folder.Path().wstring(),
+                           std::vector<NewLink>{{(folder.Path() / L"fehlt.txt").wstring(), L"fehlt.lnk"}});
+        Assert::IsTrue(outcome.error && outcome.error->kind == FileErrorKind::NotFound);
+        Assert::IsTrue(fs::is_empty(folder.Path()));
     }
 
     TEST_METHOD(RecycledFilesComeBack)

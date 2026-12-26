@@ -101,6 +101,11 @@ winrt::event_token FolderLooks::Asked(QuestionHandler const& handler)
     return m_asked.add(handler);
 }
 
+void FolderLooks::Asked(winrt::event_token const& token) noexcept
+{
+    m_asked.remove(token);
+}
+
 winrt::event_token FolderLooks::Changed(ChangedHandler const& handler)
 {
     return m_changed.add(handler);

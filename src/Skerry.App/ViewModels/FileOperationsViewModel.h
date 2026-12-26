@@ -69,6 +69,9 @@ public:
     // Asks the view to do it.
     void Preview();
     void CreateFolder();
+    void CreateFile(NewFileType type);
+    // For the selected entries, in the open folder.
+    void CreateLinks();
     void Recycle();
     void DeletePermanently();
     void Undo();

@@ -3,6 +3,7 @@
 
 #include "Composition/ProgramLanguage.h"
 #include "Platform/KnownFolders.h"
+#include "Platform/ProgramLayout.h"
 
 namespace skerry
 {
@@ -15,14 +16,15 @@ AppServices::AppServices()
       operationThread{[this] { errors.ReportCurrentException(L"File operation"); }},
       fileOperations{operationThread, WindowsDialogs::Show},
       menuThread{[this] { errors.ReportCurrentException(L"Windows menu"); }}, classicMenu{menuThread},
-      iconStore{IconDirectory()}, icons{iconStore, errors}, fileChooser{menuThread},
-      explorerShortcut{StartedProgram()}, dialogs{errors},
+      foreignMenuThread{[this] { errors.ReportCurrentException(L"Menu of other programs"); }},
+      foreignMenu{foreignMenuThread, ProgramDirectory() / MenuHostName, logger}, iconStore{IconDirectory()},
+      icons{iconStore, errors}, fileChooser{menuThread}, explorerShortcut{StartedProgram()}, dialogs{errors},
       internetThread{[this] { errors.ReportCurrentException(L"Internet"); }},
       websites{internetThread, iconStore}, settings{SettingsStore{SettingsFile()}, errors},
       themes{settings, errors}, background{winrt::make_self<BackgroundImage>(settings, errors)},
       viewOptions{settings}, arrangements{settings}, looks{settings, icons},
       previews{thumbnails, icons, errors}, scrolling{settings, errors}, sections{settings, errors},
-      menuOptions{settings}, parts{settings},
+      menuOptions{settings}, contextMenu{menuOptions, shellThread, icons, errors}, parts{settings},
       updateService{internetThread, fileOperations, UpdateDirectory()}, updates{updateService, errors}
 {
     ApplyLanguage(settings.Current().language);

@@ -1,5 +1,6 @@
 #include "ProgramStart.h"
 
+#include <algorithm>
 #include <format>
 
 #include <Windows.h>
@@ -29,6 +30,35 @@ DWORD Start(const std::filesystem::path& program, const std::wstring& arguments,
                           program.parent_path().c_str(), &startup, &process)
                ? ERROR_SUCCESS
                : GetLastError();
+}
+
+// Empty if only this process, or none, runs the program file.
+wil::unique_process_handle FindElsewhere(const std::filesystem::path& program)
+{
+    const wil::unique_tool_help_snapshot processes{CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)};
+    THROW_LAST_ERROR_IF(!processes);
+    PROCESSENTRY32W entry{.dwSize = sizeof(entry)};
+    for (BOOL found = Process32FirstW(processes.get(), &entry); found;
+         found = Process32NextW(processes.get(), &entry))
+    {
+        // The list contains only file names, but those rule out almost everything.
+        if (entry.th32ProcessID == GetCurrentProcessId() ||
+            !IsSamePath(entry.szExeFile, program.filename().wstring()))
+        {
+            continue;
+        }
+        wil::unique_process_handle process{
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, entry.th32ProcessID)};
+        std::wstring path;
+        // Fails if it has just ended, or belongs to another user. Installing then reports files in use.
+        if (process && SUCCEEDED(wil::QueryFullProcessImageNameW(process.get(), 0, path)) &&
+            IsSamePath(path, program.wstring()))
+        {
+            return process;
+        }
+    }
+    THROW_LAST_ERROR_IF(GetLastError() != ERROR_NO_MORE_FILES);
+    return {};
 }
 
 } // namespace
@@ -70,30 +100,24 @@ void WaitForProcess(unsigned long processId)
 
 bool IsRunningElsewhere(const std::filesystem::path& program)
 {
-    const wil::unique_tool_help_snapshot processes{CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)};
-    THROW_LAST_ERROR_IF(!processes);
-    PROCESSENTRY32W entry{.dwSize = sizeof(entry)};
-    for (BOOL found = Process32FirstW(processes.get(), &entry); found;
-         found = Process32NextW(processes.get(), &entry))
+    return FindElsewhere(program).is_valid();
+}
+
+void WaitForProgram(const std::filesystem::path& program, std::chrono::milliseconds limit)
+{
+    const auto end = std::chrono::steady_clock::now() + limit;
+    while (const wil::unique_process_handle process = FindElsewhere(program))
     {
-        // The list contains only file names, but those rule out almost everything.
-        if (entry.th32ProcessID == GetCurrentProcessId() ||
-            !IsSamePath(entry.szExeFile, program.filename().wstring()))
+        const auto left =
+            std::chrono::duration_cast<std::chrono::milliseconds>(end - std::chrono::steady_clock::now());
+        const DWORD result =
+            WaitForSingleObject(process.get(), static_cast<DWORD>(std::max<int64_t>(0, left.count())));
+        THROW_LAST_ERROR_IF(result == WAIT_FAILED);
+        if (result == WAIT_TIMEOUT)
         {
-            continue;
-        }
-        const wil::unique_process_handle process{
-            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)};
-        std::wstring path;
-        // Fails if it has just ended, or belongs to another user. Installing then reports files in use.
-        if (process && SUCCEEDED(wil::QueryFullProcessImageNameW(process.get(), 0, path)) &&
-            IsSamePath(path, program.wstring()))
-        {
-            return true;
+            return;
         }
     }
-    THROW_LAST_ERROR_IF(GetLastError() != ERROR_NO_MORE_FILES);
-    return false;
 }
 
 bool IsWindowsShuttingDown() noexcept

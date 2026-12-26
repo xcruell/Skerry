@@ -25,6 +25,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <ranges>
 #include <random>
 #include <set>
 #include <span>

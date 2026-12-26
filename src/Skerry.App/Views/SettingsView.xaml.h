@@ -30,6 +30,7 @@ struct SettingsView : SettingsViewT<SettingsView>
         std::function<void()> closePage;
         std::function<void(std::wstring folder)> openFolder;
         std::function<void()> closeProgram;
+        std::function<void()> changeLanguage;
     };
 
     struct Services
@@ -60,10 +61,14 @@ struct SettingsView : SettingsViewT<SettingsView>
 
     void InitializeComponent();
 
+    // Opens the topic. The settings begin with another one.
+    void GoToLanguage();
+
 private:
     using StackPanel = Microsoft::UI::Xaml::Controls::StackPanel;
 
-    void AddTopic(const wchar_t* name, skerry::Icon icon, void (SettingsView::*show)());
+    Microsoft::UI::Xaml::Controls::RadioButton AddTopic(const wchar_t* name, skerry::Icon icon,
+                                                        void (SettingsView::*show)());
     // Without their names, the topics fit into a narrow window as well.
     void FitTopics();
     void ShowAppearance();
@@ -73,6 +78,7 @@ private:
     void ShowInput();
     void ShowExplorerShortcut();
     void ShowMenu();
+    void ListMenuEntries(Microsoft::UI::Xaml::Controls::StackPanel const& list);
     void ShowLanguage();
     void ShowAbout();
 
@@ -89,6 +95,7 @@ private:
     Services m_services;
     WindowActions m_window;
     std::vector<Microsoft::UI::Xaml::Controls::TextBlock> m_topicNames;
+    Microsoft::UI::Xaml::Controls::RadioButton m_languageTopic{nullptr};
     std::vector<std::function<void()>> m_updates;
     event_token m_optionsChanged;
     event_token m_updatesChanged;

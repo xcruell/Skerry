@@ -339,6 +339,28 @@ void FileOperationsViewModel::CreateFolder()
                               Complete({CurrentTexts().cannotCreate, folder, true}));
 }
 
+void FileOperationsViewModel::CreateFile(NewFileType type)
+{
+    const std::wstring folder = m_folder->Folder().Text();
+    const std::wstring name = CurrentTexts().newFile() + type.extension;
+    m_operations.CreateFile(folder, name, std::move(type),
+                            Complete({CurrentTexts().cannotCreate, folder, true}));
+}
+
+void FileOperationsViewModel::CreateLinks()
+{
+    std::vector<NewLink> links;
+    for (const std::wstring& path : SelectedPaths())
+    {
+        const std::wstring name = NameIn(path);
+        // A shortcut to a shortcut leads to the same target, and needs the extension only once.
+        const size_t length = HasExtension(name, L".lnk") ? name.size() - 4 : name.size();
+        links.push_back({path, CurrentTexts().linkName(name.substr(0, length)) + L".lnk"});
+    }
+    const std::wstring folder = m_folder->Folder().Text();
+    m_operations.CreateLinks(folder, std::move(links), Complete({CurrentTexts().cannotCreate, folder}));
+}
+
 void FileOperationsViewModel::Recycle()
 {
     const auto paths = SelectedPaths();

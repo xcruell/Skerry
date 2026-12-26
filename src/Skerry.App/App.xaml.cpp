@@ -3,7 +3,7 @@
 
 #include "Composition/ProgramLanguage.h"
 #include "Composition/UpdateInstallation.h"
-#include "Views/MainWindow.xaml.h"
+#include "Language/Language.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -42,8 +42,7 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
                                                [strong = get_strong()] { strong->Exit(); });
             return;
         }
-        m_window = make<MainWindow>(*m_services);
-        m_window.Activate();
+        OpenWindow(std::nullopt);
         m_services->logger.Write(
             skerry::LogLevel::Info, L"Startup",
             std::format(L"Skerry started on Windows build {}", m_services->platform.WindowsBuild()));
@@ -64,6 +63,49 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
             skerry::ErrorReporter::ShowMessage(L"Startup", skerry::DescribeCurrentException());
         }
         Exit();
+    }
+}
+
+void App::OpenWindow(std::optional<MainWindow::Takeover> takeover)
+{
+    m_window = make_self<MainWindow>(
+        *m_services, [strong = get_strong()] { strong->ChangeLanguage(); }, std::move(takeover));
+    m_window->Activate();
+}
+
+void App::ChangeLanguage()
+{
+    // Not at once, because the button that was clicked belongs to the window that is replaced.
+    const auto dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+    WI_VERIFY(dispatcher.TryEnqueue([strong = get_strong()] {
+        strong->m_services->errors.Guard(L"Language", [&] { strong->ReplaceWindow(); });
+    }));
+}
+
+void App::ReplaceWindow()
+{
+    const skerry::Language& previous = skerry::CurrentLanguage();
+    skerry::ApplyLanguage(m_services->settings.Current().language);
+    if (&skerry::CurrentLanguage() == &previous)
+    {
+        return;
+    }
+    const auto dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+    m_replaced.push_back(m_window);
+    OpenWindow(m_window->HandOver([strong = get_strong(), dispatcher] {
+        // Not while the new window is being drawn.
+        WI_VERIFY(dispatcher.TryEnqueue([strong] {
+            strong->m_services->errors.Guard(L"Language", [&] { strong->CloseReplacedWindows(); });
+        }));
+    }));
+}
+
+void App::CloseReplacedWindows()
+{
+    // Skerry ends with its last window, which is always the new one.
+    for (const auto& window : std::exchange(m_replaced, {}))
+    {
+        window->Close();
     }
 }
 

@@ -31,6 +31,7 @@ public:
     // Lets the user choose. The window shows the question.
     void Ask(const std::wstring& path);
     winrt::event_token Asked(QuestionHandler const& handler);
+    void Asked(winrt::event_token const& token) noexcept;
 
     winrt::event_token Changed(ChangedHandler const& handler);
     void Changed(winrt::event_token const& token) noexcept;

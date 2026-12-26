@@ -7,6 +7,7 @@
 
 #include "Domain/FileError.h"
 #include "Platform/ShellThread.h"
+#include "Shell/NewFileTypes.h"
 
 namespace skerry
 {
@@ -48,6 +49,13 @@ struct FileOperationOutcome
     std::optional<FileError> error;
 };
 
+struct NewLink
+{
+    std::wstring target;
+    // With the extension .lnk.
+    std::wstring name;
+};
+
 struct Renaming
 {
     std::wstring path;
@@ -77,6 +85,10 @@ public:
     void Rename(std::vector<Renaming> renamings, Completion completed);
     // Chooses another name if this one is taken.
     void CreateFolder(std::wstring folder, std::wstring name, Completion completed);
+    // Empty, or like the type says. Chooses another name if this one is taken.
+    void CreateFile(std::wstring folder, std::wstring name, NewFileType type, Completion completed);
+    // Shortcuts. Each gets another name if its name is taken.
+    void CreateLinks(std::wstring folder, std::vector<NewLink> links, Completion completed);
     void Recycle(std::vector<std::wstring> paths, Completion completed);
     // Without recycle bin and without a question. The user must have agreed before.
     void DeletePermanently(std::vector<std::wstring> paths, Completion completed);

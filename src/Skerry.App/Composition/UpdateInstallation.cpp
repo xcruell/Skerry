@@ -3,6 +3,7 @@
 
 #include "Language/Language.h"
 #include "Platform/KnownFolders.h"
+#include "Platform/ProgramLayout.h"
 #include "Platform/ProgramStart.h"
 #include "Updates/UpdateInstaller.h"
 
@@ -13,6 +14,7 @@ namespace
 {
 
 constexpr const wchar_t* ErrorContext = L"Install update";
+constexpr std::chrono::seconds LongestMenuHostEnd{10};
 
 std::wstring Describe(const InstallationFailure& failure)
 {
@@ -42,6 +44,9 @@ void InstallThisVersion(AppServices& services, StartOptions options, std::functi
         WaitForProcess(installation.processId);
 
         const std::filesystem::path folder = installation.program.parent_path();
+        // It ends together with Skerry, but not at the same moment. If it still shows a window of another
+        // program, its file stays in use, and the installation keeps the old version.
+        WaitForProgram(folder / AppFolderName / MenuHostName, LongestMenuHostEnd);
         const auto failure =
             UpdateInstaller{services.fileOperations}.Install(ProgramDirectory().parent_path(), folder);
         if (failure)

@@ -10,6 +10,14 @@
 namespace skerry
 {
 
+// Where a window is, so that another one can take its place.
+struct WindowPlace
+{
+    WINDOWPLACEMENT placement{};
+    // Differs from the placement while the window is docked to an edge of the screen.
+    RECT bounds{};
+};
+
 // Replaces the Windows title bar and border of one window, while Windows keeps handling moving, resizing,
 // snapping, the shadow and the system menu. The only place in the app that works with window handles.
 //
@@ -29,6 +37,12 @@ public:
 
     // What is visible behind transparent parts of the content.
     [[nodiscard]] const winrt::com_ptr<WindowBackdrop>& Backdrop() const noexcept;
+
+    [[nodiscard]] WindowPlace Place() const;
+    // Only before the window is shown. It then appears there without an animation, and arrived runs.
+    void TakePlace(const WindowPlace& place, std::function<void()> arrived);
+    // For opening, closing and minimizing. One window takes the place of another without them.
+    void SkipAnimations(bool isSkipping) const;
 
 private:
     static LRESULT CALLBACK SubclassProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam,
@@ -54,6 +68,8 @@ private:
     void UpdateCorners();
     void UpdateShape();
     void ClipCorners();
+    void ShowShadowAfterAnimation();
+    void FadeShadow();
     [[nodiscard]] bool HasRegions() const;
     [[nodiscard]] int BorderThickness() const;
     [[nodiscard]] winrt::Windows::Graphics::RectInt32 ButtonBounds(
@@ -80,11 +96,17 @@ private:
     bool m_isMovingOrSizing{false};
     bool m_isHidden{false};
     int m_drawnFrames{};
+    // Empty unless the window takes the place of another one.
+    std::function<void()> m_arrived;
     std::vector<winrt::Windows::Graphics::RectInt32> m_usableRegions;
     // Belongs to InputNonClientPointerSource. Only used together with m_shadow.
     HWND m_edgeInput{};
     // Only where Windows does not round the corners itself.
     std::unique_ptr<WindowShadow> m_shadow;
+    bool m_wasMinimized{false};
+    // Runs while the shadow waits for the window, or fades in.
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_shadowTimer{nullptr};
+    double m_shadowStrength{1};
     SIZE m_shapeSize{};
     int m_shapeRadius{};
     winrt::Microsoft::UI::Windowing::AppWindow m_appWindow{nullptr};
@@ -103,6 +125,7 @@ private:
 
     // AppWindow and InputNonClientPointerSource have no weak references, which revokers need. Disconnect
     // unsubscribes these.
+    winrt::event_token m_shadowTick;
     winrt::event_token m_appWindowChanged;
     winrt::event_token m_nonClientEntered;
     winrt::event_token m_nonClientExited;

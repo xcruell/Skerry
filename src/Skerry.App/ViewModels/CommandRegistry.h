@@ -49,6 +49,10 @@ enum class CommandId
     SwitchPane,
     Open,
     ShowInFolder,
+    ShowTarget,
+    RunAsAdministrator,
+    OpenTerminal,
+    CreateLink,
     OpenInNewTab,
     OpenBeside,
     OpenWith,
@@ -89,6 +93,8 @@ struct Command
     bool isForFiles{};
     // Set by CommandRegistry. Empty for commands that never appear as a button or in a menu with icons.
     std::optional<Icon> icon;
+    // Shown instead of icon, for what other programs offer.
+    winrt::Microsoft::UI::Xaml::Media::ImageSource image{nullptr};
 
     // Does nothing if the command is not available at the moment.
     void Run() const;
@@ -106,6 +112,13 @@ public:
     void Execute(CommandId id) const;
     // One of the commands from Open to ClassicMenu, for something other than the selection.
     [[nodiscard]] Command ForTarget(CommandId id, ActionTarget target) const;
+    // Creates a file in the open folder.
+    [[nodiscard]] Command ForNewFile(NewFileType type) const;
+    // Opens the target with this program.
+    [[nodiscard]] Command ForProgram(ProgramChoice program, ActionTarget target) const;
+    // Only valid until the menu for another target is read.
+    [[nodiscard]] Command ForForeignEntry(const ForeignEntry& entry) const;
+    [[nodiscard]] const TargetActions& Actions() const noexcept;
 
 private:
     void AddNavigation();

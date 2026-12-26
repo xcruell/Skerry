@@ -45,6 +45,7 @@
     <ClCompile Include="DirectoryWatcherTests.cpp" />
     <ClCompile Include="DomainTests.cpp" />
     <ClCompile Include="FileOperationTests.cpp" />
+    <ClCompile Include="ForeignMenuTests.cpp" />
     <ClCompile Include="FolderInteractionTests.cpp" />
     <ClCompile Include="HubTests.cpp" />
     <ClCompile Include="LanguageTests.cpp" />
