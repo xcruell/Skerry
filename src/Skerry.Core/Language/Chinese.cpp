@@ -225,6 +225,9 @@ constexpr Texts Chinese{
     .visibleInHeader = L"在顶栏中显示",
     .visibleInSidebar = L"在侧边栏中显示",
     .drivesInThisPc = L"在“此电脑”中显示驱动器",
+    .networkDrives = L"网络驱动器和共享",
+    .networkDrivesHint = L"开启“网络驱动器和共享”后，Skerry 会显示已在 Windows "
+                         L"中连接的项目，并读取其可用空间。关闭时不会查找。您仍可通过地址栏打开网络文件夹。",
     .cloudFolders = L"云文件夹",
     .noCloudFolders = L"未找到云文件夹。",
     .noCloudServiceChosen = L"没有开启任何服务。",

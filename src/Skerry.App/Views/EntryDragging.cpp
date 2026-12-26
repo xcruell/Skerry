@@ -118,8 +118,9 @@ EntryDragging::EntryDragging(FolderTabs::Tab tab, ItemsView list, const UserSett
 }
 
 void EntryDragging::Prepare(ItemsRepeater const& entries, ViewMode mode,
-                            Input::PointerRoutedEventArgs const& args) const
+                            Input::PointerRoutedEventArgs const& args)
 {
+    m_mouse = args.GetCurrentPoint(m_list.XamlRoot().Content()).Position();
     if (args.GetCurrentPoint(m_list).Properties().IsLeftButtonPressed())
     {
         return;
@@ -159,7 +160,7 @@ void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& a
         // Before waiting for the files: WinUI reads this as soon as this function returns.
         args.AllowedOperations(hasRoot ? DataPackageOperation::Copy
                                        : OperationsFor(m_settings.Current().outsideDrop));
-        m_picture = std::make_shared<DragPicture>(entry, args.GetPosition(entry), m_errors);
+        m_picture = std::make_shared<DragPicture>(entry, m_mouse, m_errors);
         ProvideFiles(args, std::move(entries), m_tab->folder, m_picture, m_errors);
     });
 }

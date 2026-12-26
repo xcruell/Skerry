@@ -10,6 +10,7 @@ namespace skerry
 
 using namespace winrt::Microsoft::UI::Xaml;
 using winrt::Microsoft::UI::Xaml::Hosting::ElementCompositionPreview;
+using winrt::Windows::Foundation::Point;
 
 namespace
 {
@@ -18,12 +19,12 @@ constexpr const wchar_t* ErrorContext = L"Drag picture";
 
 } // namespace
 
-DragPicture::DragPicture(UIElement const& entry, winrt::Windows::Foundation::Point grip,
-                         ErrorReporter& errors)
-    : m_errors{errors}, m_window{entry.XamlRoot().Content()}, m_grip{grip}
+DragPicture::DragPicture(UIElement const& entry, Point mouse, ErrorReporter& errors)
+    : m_errors{errors}, m_window{entry.XamlRoot().Content()},
+      m_grip{m_window.TransformToVisual(entry).TransformPoint(mouse)}
 {
     CreatePicture(entry);
-    Follow(entry.TransformToVisual(m_window).TransformPoint(grip));
+    Follow(mouse);
     ObserveMouse(entry);
 }
 
@@ -48,7 +49,7 @@ void DragPicture::CreatePicture(UIElement const& entry)
 
 void DragPicture::ObserveMouse(UIElement const& entry)
 {
-    // Until WinUI has started the drag, the mouse still arrives in the usual way.
+    // Until WinUI has taken over the drag, the mouse still arrives in the usual way.
     m_moved = winrt::box_value(Input::PointerEventHandler{[this](auto&&, auto&& args) {
         m_errors.Guard(ErrorContext, [&] {
             const auto point = args.GetCurrentPoint(m_window);
@@ -57,29 +58,32 @@ void DragPicture::ObserveMouse(UIElement const& entry)
     }});
     m_released = winrt::box_value(Input::PointerEventHandler{
         [this](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { Remove(); }); }});
-    m_draggedOver = winrt::box_value(DragEventHandler{[this](auto&&, DragEventArgs const& args) {
+    // Also raised when the mouse only goes from one element to the next.
+    m_left = winrt::box_value(Input::PointerEventHandler{[this](auto&&, auto&& args) {
         m_errors.Guard(ErrorContext, [&] {
-            args.DragUIOverride().IsContentVisible(false);
-            Follow(args.GetPosition(m_window));
+            const Point mouse = args.GetCurrentPoint(m_window).Position();
+            const auto size = m_window.ActualSize();
+            if (mouse.X < 0 || mouse.Y < 0 || mouse.X >= size.x || mouse.Y >= size.y)
+            {
+                Remove();
+            }
         });
     }});
-    m_draggedOut = winrt::box_value(DragEventHandler{
-        [this](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { m_picture.IsVisible(false); }); }});
+    // From now on, WinUI shows its own picture.
+    m_dragged = winrt::box_value(
+        DragEventHandler{[this](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { Remove(); }); }});
     m_window.AddHandler(UIElement::PointerMovedEvent(), m_moved, true);
     m_window.AddHandler(UIElement::PointerReleasedEvent(), m_released, true);
-    m_window.AddHandler(UIElement::DragOverEvent(), m_draggedOver, true);
-    m_window.AddHandler(UIElement::DragLeaveEvent(), m_draggedOut, true);
-    // Otherwise the mouse would be lost over parts of the window that do not accept files.
-    m_allowedDrop = m_window.AllowDrop();
-    m_window.AllowDrop(true);
+    m_window.AddHandler(UIElement::PointerExitedEvent(), m_left, true);
+    m_window.AddHandler(UIElement::DragEnterEvent(), m_dragged, true);
+    m_window.AddHandler(UIElement::DragOverEvent(), m_dragged, true);
     m_completed = entry.DropCompleted(
         winrt::auto_revoke, [this](auto&&, auto&&) { m_errors.Guard(ErrorContext, [&] { Remove(); }); });
 }
 
-void DragPicture::Follow(winrt::Windows::Foundation::Point mouse)
+void DragPicture::Follow(Point mouse)
 {
     m_picture.Offset({mouse.X - m_grip.X, mouse.Y - m_grip.Y, 0});
-    m_picture.IsVisible(true);
 }
 
 void DragPicture::Remove()
@@ -88,13 +92,15 @@ void DragPicture::Remove()
     {
         return;
     }
+    // XAML may keep drawing a visual that was taken away from it, until something else changes.
+    m_picture.IsVisible(false);
     m_picture = nullptr;
     ElementCompositionPreview::SetElementChildVisual(m_window, nullptr);
     m_window.RemoveHandler(UIElement::PointerMovedEvent(), m_moved);
     m_window.RemoveHandler(UIElement::PointerReleasedEvent(), m_released);
-    m_window.RemoveHandler(UIElement::DragOverEvent(), m_draggedOver);
-    m_window.RemoveHandler(UIElement::DragLeaveEvent(), m_draggedOut);
-    m_window.AllowDrop(m_allowedDrop);
+    m_window.RemoveHandler(UIElement::PointerExitedEvent(), m_left);
+    m_window.RemoveHandler(UIElement::DragEnterEvent(), m_dragged);
+    m_window.RemoveHandler(UIElement::DragOverEvent(), m_dragged);
     m_completed.revoke();
 }
 

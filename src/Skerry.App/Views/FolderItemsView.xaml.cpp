@@ -316,6 +316,7 @@ void FolderItemsView::ConnectFileOperations()
                 if (const auto view = weakSelf.get())
                 {
                     view->ChangeItems(apply);
+                    view->ApplySelectionRequest();
                 }
             });
         }
@@ -525,6 +526,12 @@ void FolderItemsView::ShowPreview(Skerry::FileItemViewModel const& item)
 
 void FolderItemsView::ApplySelectionRequest()
 {
+    // While the list changes, nobody knows the selection yet, so renaming would find nothing. ChangeItems
+    // would also select the previous entries again. This runs once more after the change.
+    if (m_isSelecting || m_focus->IsChangeWaiting())
+    {
+        return;
+    }
     const auto request = m_folder->TakeSelectionRequest();
     std::vector<int32_t> indices;
     if (!request.names.empty())

@@ -73,7 +73,7 @@ DriveList ListNetworkLocations(const std::filesystem::path& folder)
     return locations;
 }
 
-DriveList ListDrives()
+DriveList ListDrives(bool includesNetwork)
 {
     const DWORD letters = GetLogicalDrives();
     THROW_LAST_ERROR_IF(letters == 0);
@@ -85,8 +85,15 @@ DriveList ListDrives()
             std::wstring root{static_cast<wchar_t>(L'A' + i), L':', L'\\'};
             const DriveKind kind =
                 GetDriveTypeW(root.c_str()) == DRIVE_REMOTE ? DriveKind::Network : DriveKind::Local;
-            drives.push_back({std::move(root), kind, {}});
+            if (includesNetwork || kind == DriveKind::Local)
+            {
+                drives.push_back({std::move(root), kind, {}});
+            }
         }
+    }
+    if (!includesNetwork)
+    {
+        return {std::move(drives), std::nullopt};
     }
     DriveList locations = ListNetworkLocations(NetworkLocationsDirectory());
     std::ranges::move(locations.drives, std::back_inserter(drives));

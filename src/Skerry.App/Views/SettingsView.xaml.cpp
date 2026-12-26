@@ -237,6 +237,7 @@ void SettingsView::ShowSidebar()
     AddParts(parts, true);
     AddCloudServices(parts);
     skerry::AddHint(parts, texts.cloudFoldersHint());
+    skerry::AddHint(parts, texts.networkDrivesHint());
 }
 
 void SettingsView::ShowFolders()

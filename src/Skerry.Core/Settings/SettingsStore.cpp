@@ -83,6 +83,7 @@ constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
     {&Settings::searchesSubfolders, L"searchSubfolders"},
     {&Settings::showsDrivesInThisPc, L"drivesInThisPc"},
     {&Settings::showsCloudFolders, L"cloudFolders"},
+    {&Settings::showsNetworkDrives, L"networkDrives"},
 };
 constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNames[]{
     {&Settings::tileSize, L"tileSize"},

@@ -35,6 +35,9 @@ void MarkAsOwn(winrt::Windows::ApplicationModel::DataTransfer::DataPackage const
 PermittedOperation(winrt::Microsoft::UI::Xaml::DragEventArgs const& args,
                    winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation wanted);
 
+// Shows that the files cannot be dropped here. Without this, the caption of the last target would stay.
+void RefuseDrop(winrt::Microsoft::UI::Xaml::DragEventArgs const& args);
+
 // Copies or moves the files into folder. Drive and keys decide which, as in the Windows Explorer.
 [[nodiscard]] std::optional<DropOffer> OfferFolder(winrt::Microsoft::UI::Xaml::DragEventArgs const& args,
                                                    const DraggedFiles& files, const std::wstring& folder,

@@ -230,6 +230,11 @@ constexpr Texts German{
     .visibleInHeader = L"In der Kopfzeile anzeigen",
     .visibleInSidebar = L"In der Seitenleiste anzeigen",
     .drivesInThisPc = L"Laufwerke in „Dieser PC“",
+    .networkDrives = L"Netzlaufwerke und Freigaben",
+    .networkDrivesHint =
+        L"Ist „Netzlaufwerke und Freigaben“ eingeschaltet, zeigt Skerry alle, die in Windows schon verbunden "
+        L"sind, und liest ihren freien Speicher. Ausgeschaltet sucht Skerry nicht danach. Netzwerkordner "
+        L"lassen sich trotzdem über die Adresszeile öffnen.",
     .cloudFolders = L"Cloud-Ordner",
     .noCloudFolders = L"Keine Cloud-Ordner gefunden.",
     .noCloudServiceChosen = L"Kein Dienst ist eingeschaltet.",

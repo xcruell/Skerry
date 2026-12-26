@@ -142,6 +142,8 @@ struct Settings
     bool showsDrivesInThisPc{};
     // While this is off, Skerry does not look for them at all.
     bool showsCloudFolders{};
+    // While this is off, Skerry does not look for them either.
+    bool showsNetworkDrives{};
     // The quick access of Skerry. Empty until the folders pinned in Windows were taken over once.
     std::optional<std::vector<PinnedFolder>> pinnedFolders;
     QuickAccessLayout quickAccessLayout{QuickAccessLayout::Tiles};

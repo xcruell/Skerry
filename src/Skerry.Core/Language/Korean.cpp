@@ -226,6 +226,10 @@ constexpr Texts Korean{
     .visibleInHeader = L"머리글에 표시",
     .visibleInSidebar = L"사이드바에 표시",
     .drivesInThisPc = L"“내 PC”에 드라이브 표시",
+    .networkDrives = L"네트워크 드라이브 및 공유",
+    .networkDrivesHint =
+        L"“네트워크 드라이브 및 공유”를 켜면 Windows에 이미 연결된 항목을 표시하고 남은 공간을 읽습니다. "
+        L"끄면 찾지 않습니다. 네트워크 폴더는 주소 표시줄에서 언제든지 열 수 있습니다.",
     .cloudFolders = L"클라우드 폴더",
     .noCloudFolders = L"클라우드 폴더를 찾을 수 없습니다.",
     .noCloudServiceChosen = L"켜진 서비스가 없습니다.",

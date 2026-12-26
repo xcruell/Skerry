@@ -88,7 +88,9 @@ Skerry has no telemetry, no account and no server of its own. This is the comple
 
 A website may forward a request to another address, for example from `example.com` to `www.example.com`. Skerry follows that, but never to an unencrypted address. If Windows is set up to use a proxy, the requests go through it.
 
-In your own network, Skerry reads network drives and shares that are already connected in Windows, to show them and their free space in the sidebar, and every network folder that you open. If you open a server such as `\\192.168.1.10` in the address bar, Skerry asks this server for its shares. It never searches the network. To avoid it, disconnect the drives in Windows and do not open network folders.
+In your own network, Skerry reads every network folder that you open. If you open a server such as `\\192.168.1.10` in the address bar, Skerry asks this server for its shares. It never searches the network.
+
+The option **Network drives and shares** in the settings under **Sidebar** is off by default. While it is on, Skerry shows those that are already connected in Windows, and reads their free space. While it is off, it does not look for them.
 
 The optional section **Cloud folders** in the sidebar is off by default. While it is on, Skerry looks up in Windows which programs such as Nextcloud or OneDrive have registered a folder, and whether there is a drive called Google Drive. It then lists the content of the folder that the section shows, but never opens the files in it. This happens only on your computer.
 

@@ -228,6 +228,10 @@ constexpr Texts Japanese{
     .visibleInHeader = L"ヘッダーに表示",
     .visibleInSidebar = L"サイドバーに表示",
     .drivesInThisPc = L"「PC」にドライブを表示",
+    .networkDrives = L"ネットワークドライブと共有",
+    .networkDrivesHint = L"「ネットワークドライブと共有」をオンにすると、Windows "
+                         L"で接続済みのものを表示し、空き容量を読み取ります。オフの間は検索しません。ネットワ"
+                         L"ークフォルダーはアドレスバーからいつでも開けます。",
     .cloudFolders = L"クラウドフォルダー",
     .noCloudFolders = L"クラウドフォルダーが見つかりません。",
     .noCloudServiceChosen = L"オンになっているサービスはありません。",

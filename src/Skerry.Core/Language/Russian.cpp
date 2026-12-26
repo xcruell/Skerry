@@ -228,6 +228,10 @@ constexpr Texts Russian{
     .visibleInHeader = L"Показывать в заголовке",
     .visibleInSidebar = L"Показывать на боковой панели",
     .drivesInThisPc = L"Диски в разделе «Этот компьютер»",
+    .networkDrives = L"Сетевые диски и папки",
+    .networkDrivesHint = L"Если параметр «Сетевые диски и папки» включён, Skerry показывает те, что уже "
+                         L"подключены в Windows, и считывает их свободное место. Если выключен, Skerry их не "
+                         L"ищет. Сетевые папки всё равно можно открыть через адресную строку.",
     .cloudFolders = L"Облачные папки",
     .noCloudFolders = L"Облачные папки не найдены.",
     .noCloudServiceChosen = L"Ни один сервис не включён.",

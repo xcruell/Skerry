@@ -5,8 +5,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:skerry="using:Skerry"
     Title="Skerry">
+    <!-- Only notices drags everywhere. The parts that accept files handle them themselves. -->
     <Grid
         x:Name="WindowSurface"
+        AllowDrop="True"
         Background="{ThemeResource Window}"
         KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>

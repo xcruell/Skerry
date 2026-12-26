@@ -103,6 +103,8 @@ private:
     void ReadClipboard();
     void ShowClipboard(const Result<ClipboardFiles>& files);
     void MarkCutItems();
+    // Whatever belongs to the old paths, such as the color of a folder, moves along.
+    void FollowMoves(const FileOperationOutcome& outcome) const;
     void AskForPermanentDeletion(std::vector<std::wstring> paths);
     [[nodiscard]] FileOperationService::Completion Complete(Plan plan, bool isUndoable = true);
     void Finish(const Plan& plan, const FileOperationOutcome& outcome, bool isUndoable);

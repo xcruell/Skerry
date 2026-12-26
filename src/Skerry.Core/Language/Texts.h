@@ -243,6 +243,8 @@ struct Texts
     Phrase<> visibleInHeader;
     Phrase<> visibleInSidebar;
     Phrase<> drivesInThisPc;
+    Phrase<> networkDrives;
+    Phrase<> networkDrivesHint;
     Phrase<> cloudFolders;
     Phrase<> noCloudFolders;
     Phrase<> noCloudServiceChosen;

@@ -16,6 +16,7 @@ enum class WindowPart
     ThisPc,
     DrivesInThisPc,
     Drives,
+    NetworkDrives,
     CloudFolders,
 };
 

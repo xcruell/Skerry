@@ -15,6 +15,7 @@ constexpr WindowParts::Description Parts[]{
     {WindowPart::ThisPc, L"thisPc", &Texts::thisPc, true},
     {WindowPart::DrivesInThisPc, nullptr, &Texts::drivesInThisPc, true, &Settings::showsDrivesInThisPc},
     {WindowPart::Drives, L"drives", &Texts::drives, true},
+    {WindowPart::NetworkDrives, nullptr, &Texts::networkDrives, true, &Settings::showsNetworkDrives},
     {WindowPart::CloudFolders, nullptr, &Texts::cloudFolders, true, &Settings::showsCloudFolders},
 };
 

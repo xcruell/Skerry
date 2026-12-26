@@ -43,9 +43,9 @@ struct DriveList
     std::optional<FileError> error;
 };
 
-// All drive letters in use, and the network locations the user has added in Windows. Fast, because it
-// accesses neither the drives nor the network.
-[[nodiscard]] DriveList ListDrives();
+// All local drives. If wanted, also network drives and the network locations the user has added in Windows.
+// Fast, because it accesses neither the drives nor the network.
+[[nodiscard]] DriveList ListDrives(bool includesNetwork);
 
 // The part of ListDrives for the folder in which Windows stores network locations.
 [[nodiscard]] DriveList ListNetworkLocations(const std::filesystem::path& folder);

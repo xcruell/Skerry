@@ -4,6 +4,7 @@
 #include "MainWindow.g.cpp"
 #endif
 
+#include "Controls/FileDrag.h"
 #include "Language/Language.h"
 #include "Platform/KnownFolders.h"
 #include "Themes/ThemeResource.h"
@@ -97,6 +98,12 @@ void MainWindow::InitializeComponent()
                                               m_services.wallpaper, m_services.errors);
     m_services.themes.Connect(WindowSurface(), {DesktopLayer(), ImageLayer(), SurfaceHost()}, m_glass);
     m_services.background->Connect(ImageLayer());
+    // Reached only over parts that do not accept files.
+    WindowSurface().DragOver(
+        m_services.errors.Handler(get_weak(), L"Drag and drop",
+                                  [](MainWindow&, auto&&, Microsoft::UI::Xaml::DragEventArgs const& args) {
+                                      skerry::RefuseDrop(args);
+                                  }));
     TitleBarView().Logo(m_services.icons.Get(skerry::Icon::Skerry));
     ConnectParts();
     ConnectViewButton();

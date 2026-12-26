@@ -228,6 +228,10 @@ constexpr Texts French{
     .visibleInHeader = L"Afficher dans l’en-tête",
     .visibleInSidebar = L"Afficher dans la barre latérale",
     .drivesInThisPc = L"Lecteurs dans « Ce PC »",
+    .networkDrives = L"Lecteurs et partages réseau",
+    .networkDrivesHint = L"Si « Lecteurs et partages réseau » est activé, Skerry affiche ceux déjà connectés "
+                         L"dans Windows et lit leur espace libre. Sinon, il ne les recherche pas. Vous "
+                         L"pouvez toujours ouvrir des dossiers réseau dans la barre d’adresse.",
     .cloudFolders = L"Dossiers cloud",
     .noCloudFolders = L"Aucun dossier cloud trouvé.",
     .noCloudServiceChosen = L"Aucun service n’est activé.",

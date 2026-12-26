@@ -243,7 +243,7 @@ IInspectable SidebarViewModel::CreateEntry(const PinnedFolder& folder)
 
 void SidebarViewModel::RefreshDrives()
 {
-    auto [drives, error] = ListDrives();
+    auto [drives, error] = ListDrives(m_settings.Current().showsNetworkDrives);
     // This runs whenever the window comes to the front. One message is enough.
     if (error && !std::exchange(m_isDriveErrorReported, true))
     {

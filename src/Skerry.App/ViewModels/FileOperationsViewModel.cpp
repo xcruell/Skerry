@@ -212,7 +212,14 @@ void FileOperationsViewModel::Transfer(std::vector<std::wstring> paths, std::wst
 {
     if (isMove)
     {
-        auto completed = Complete({CurrentTexts().cannotMove, folder, false, std::move(finished), paths});
+        const auto follow = [this, finished = std::move(finished)](const FileOperationOutcome& outcome) {
+            FollowMoves(outcome);
+            if (finished)
+            {
+                finished(outcome);
+            }
+        };
+        auto completed = Complete({CurrentTexts().cannotMove, folder, false, follow, paths});
         m_operations.Move(std::move(paths), std::move(folder), std::move(completed));
         return;
     }
@@ -221,6 +228,18 @@ void FileOperationsViewModel::Transfer(std::vector<std::wstring> paths, std::wst
     auto completed = Complete({CurrentTexts().cannotCopy, folder, false, std::move(finished)});
     m_operations.Copy(std::move(paths), std::move(folder),
                       isDuplicate ? NameConflict::KeepBoth : NameConflict::Ask, std::move(completed));
+}
+
+void FileOperationsViewModel::FollowMoves(const FileOperationOutcome& outcome) const
+{
+    // The way back names both places, and only for entries that were really moved.
+    for (const UndoStep& step : outcome.undo)
+    {
+        if (step.kind == UndoStep::Kind::MoveBack)
+        {
+            m_renamed((std::filesystem::path{step.folder} / step.name).wstring(), step.path);
+        }
+    }
 }
 
 bool FileOperationsViewModel::CanSelect() const
@@ -366,6 +385,7 @@ void FileOperationsViewModel::Undo()
         }
     }
     const auto finished = [this, copies = std::move(copies)](const FileOperationOutcome& outcome) {
+        FollowMoves(outcome);
         // Copies on a drive without a recycle bin.
         if (outcome.needsPermanentDeletion && !copies.empty())
         {

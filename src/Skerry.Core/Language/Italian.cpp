@@ -228,6 +228,10 @@ constexpr Texts Italian{
     .visibleInHeader = L"Mostra nell’intestazione",
     .visibleInSidebar = L"Mostra nella barra laterale",
     .drivesInThisPc = L"Unità in “Questo PC”",
+    .networkDrives = L"Unità e condivisioni di rete",
+    .networkDrivesHint = L"Se “Unità e condivisioni di rete” è attivo, Skerry mostra quelle già connesse in "
+                         L"Windows e ne legge lo spazio libero. Se è disattivato, non le cerca. Puoi "
+                         L"comunque aprire cartelle di rete dalla barra degli indirizzi.",
     .cloudFolders = L"Cartelle cloud",
     .noCloudFolders = L"Nessuna cartella cloud trovata.",
     .noCloudServiceChosen = L"Nessun servizio è attivo.",

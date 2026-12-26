@@ -18,7 +18,7 @@ public:
     // Decides for the entry below the mouse whether pressing it there drags the files. Call it whenever the
     // mouse moves, because WinUI asks before the button is pressed.
     void Prepare(winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater const& entries, ViewMode mode,
-                 winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& args) const;
+                 winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& args);
     void Start(winrt::Microsoft::UI::Xaml::UIElement const& entry,
                winrt::Microsoft::UI::Xaml::DragStartingEventArgs const& args);
 
@@ -27,6 +27,8 @@ private:
     winrt::Microsoft::UI::Xaml::Controls::ItemsView m_list;
     const UserSettings& m_settings;
     ErrorReporter& m_errors;
+    // The latest place in the window.
+    winrt::Windows::Foundation::Point m_mouse{};
     // Of the latest drag.
     std::shared_ptr<DragPicture> m_picture;
 };

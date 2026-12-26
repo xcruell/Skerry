@@ -228,6 +228,10 @@ constexpr Texts English{
     .visibleInHeader = L"Show in the header",
     .visibleInSidebar = L"Show in the sidebar",
     .drivesInThisPc = L"Drives in “This PC”",
+    .networkDrives = L"Network drives and shares",
+    .networkDrivesHint = L"While “Network drives and shares” is on, Skerry shows those already connected in "
+                         L"Windows, and reads their free space. While it is off, it does not look for them. "
+                         L"You can still open network folders in the address bar.",
     .cloudFolders = L"Cloud folders",
     .noCloudFolders = L"No cloud folders found.",
     .noCloudServiceChosen = L"No service is switched on.",

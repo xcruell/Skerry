@@ -228,6 +228,10 @@ constexpr Texts Spanish{
     .visibleInHeader = L"Mostrar en la cabecera",
     .visibleInSidebar = L"Mostrar en la barra lateral",
     .drivesInThisPc = L"Unidades en «Este equipo»",
+    .networkDrives = L"Unidades y recursos de red",
+    .networkDrivesHint = L"Si «Unidades y recursos de red» está activado, Skerry muestra los que ya están "
+                         L"conectados en Windows y lee su espacio libre. Si está desactivado, no los busca. "
+                         L"Aun así, puedes abrir carpetas de red desde la barra de direcciones.",
     .cloudFolders = L"Carpetas en la nube",
     .noCloudFolders = L"No se encontraron carpetas en la nube.",
     .noCloudServiceChosen = L"No hay ningún servicio activado.",

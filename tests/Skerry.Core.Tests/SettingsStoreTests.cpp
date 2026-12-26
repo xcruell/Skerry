@@ -271,7 +271,8 @@ public:
         const SettingsStore store{folder.Path() / L"settings.json"};
         const Settings standard = store.Load().Value();
         Assert::IsTrue(standard.loadsWebsiteIcons && standard.suggestsWebsiteNames);
-        Assert::IsFalse(standard.showsDrivesInThisPc || standard.showsCloudFolders);
+        Assert::IsFalse(standard.showsDrivesInThisPc || standard.showsCloudFolders ||
+                        standard.showsNetworkDrives);
         Assert::IsFalse(store
                             .Save({.loadsWebsiteIcons = false,
                                    .suggestsWebsiteNames = false,
@@ -281,6 +282,7 @@ public:
                                    .hiddenCloudFolders = {L"C:\\OneDrive"},
                                    .showsDrivesInThisPc = true,
                                    .showsCloudFolders = true,
+                                   .showsNetworkDrives = true,
                                    .backgroundImage = L"C:\\Bilder\\ä.png",
                                    .backgroundArea = ImageArea::Content,
                                    .backgroundOpacity = 0.5,
@@ -290,7 +292,7 @@ public:
         const Settings loaded = store.Load().Value();
         Assert::IsFalse(loaded.loadsWebsiteIcons || loaded.suggestsWebsiteNames);
         Assert::IsTrue(loaded.hubPlacement == HubPlacement::Free);
-        Assert::IsTrue(loaded.showsDrivesInThisPc && loaded.showsCloudFolders);
+        Assert::IsTrue(loaded.showsDrivesInThisPc && loaded.showsCloudFolders && loaded.showsNetworkDrives);
         Assert::AreEqual(120.0, loaded.cloudSectionHeight.value());
         Assert::IsTrue(loaded.hiddenParts == std::vector<std::wstring>{L"drives"});
         Assert::IsTrue(loaded.hiddenCloudFolders == std::vector<std::wstring>{L"C:\\OneDrive"});

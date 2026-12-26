@@ -103,6 +103,14 @@ std::optional<DataPackageOperation> PermittedOperation(DragEventArgs const& args
     return AreOwn(args) ? std::optional{args.AllowedOperations()} : std::nullopt;
 }
 
+void RefuseDrop(DragEventArgs const& args)
+{
+    args.AcceptedOperation(DataPackageOperation::None);
+    args.DragUIOverride().IsCaptionVisible(false);
+    // Own files are usually just on their way to another place. That is no mistake.
+    args.DragUIOverride().IsGlyphVisible(!AreOwn(args));
+}
+
 std::optional<DropOffer> OfferFolder(DragEventArgs const& args, const DraggedFiles& files,
                                      const std::wstring& folder, std::wstring_view folderName,
                                      FrameworkElement const& target,
@@ -160,12 +168,13 @@ void EnableFileDrop(UIElement const& area, FrameworkElement const& frame, ErrorR
             const auto offer = drop->files ? drop->findOffer(args, *drop->files) : std::nullopt;
             if (!offer)
             {
-                args.AcceptedOperation(DataPackageOperation::None);
+                RefuseDrop(args);
                 HideFrame(*drop);
                 return;
             }
             args.AcceptedOperation(offer->operation);
             args.DragUIOverride().Caption(offer->caption);
+            args.DragUIOverride().IsCaptionVisible(true);
             // The symbol would show the reported operation, which can be another one for own files.
             args.DragUIOverride().IsGlyphVisible(!AreOwn(args));
             ShowFrame(*drop, offer->target);

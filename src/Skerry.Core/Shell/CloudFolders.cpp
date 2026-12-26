@@ -144,12 +144,8 @@ std::vector<PinnedFolder> FindCloudFolders()
 {
     constexpr const wchar_t* GoogleDrive = L"Google Drive";
     auto folders = ReadCloudRegistrations({});
-    for (const Drive& drive : ListDrives().drives)
+    for (const Drive& drive : ListDrives(false).drives)
     {
-        if (drive.kind != DriveKind::Local)
-        {
-            continue;
-        }
         // A drive that cannot be read, such as an empty card reader, has no name.
         const auto space = ReadDriveSpace(drive);
         if (space.HasValue() && space.Value().label == GoogleDrive)

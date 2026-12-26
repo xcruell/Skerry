@@ -245,11 +245,22 @@ public:
     {
         const std::wstring systemRoot = std::filesystem::temp_directory_path().root_path().wstring();
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
-        const auto drives = ListDrives().drives;
+        const auto drives = ListDrives(true).drives;
         const auto drive = std::ranges::find(drives, systemRoot, &Drive::root);
         Assert::IsTrue(drive != drives.end());
         const auto space = ReadDriveSpace(*drive);
         Assert::IsTrue(space.Value().total > 0 && space.Value().free <= space.Value().total);
+    }
+
+    TEST_METHOD(ListsNoNetworkDrivesUnlessWanted)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const auto [drives, error] = ListDrives(false);
+        Assert::IsFalse(drives.empty() || error.has_value());
+        for (const Drive& drive : drives)
+        {
+            Assert::IsTrue(drive.kind == DriveKind::Local);
+        }
     }
 
     TEST_METHOD(FindsNetworkLocationsWithoutTheNetwork)
@@ -297,7 +308,7 @@ public:
     TEST_METHOD(ReportsMissingDrives)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
-        const auto drives = ListDrives().drives;
+        const auto drives = ListDrives(true).drives;
         for (wchar_t letter = L'Z'; letter > L'C'; --letter)
         {
             const std::wstring root{letter, L':', L'\\'};
