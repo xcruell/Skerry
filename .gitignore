@@ -13,3 +13,8 @@ TestResults/
 # Dev screenshots
 docs/*.png
 docs/design/*.png
+docs/architecture.md
+
+# Packaging scripts
+package.ps1
+/scripts/SingleProgram.ps1
