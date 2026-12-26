@@ -10,6 +10,7 @@
 
 #include "Domain/FileTypes.h"
 #include "FileSystem/DirectoryReader.h"
+#include "Slipway.Core/Platform/LocalContent.h"
 
 namespace skerry
 {
@@ -25,7 +26,7 @@ constexpr size_t CacheCapacity = 96 * 1024 * 1024;
 
 } // namespace
 
-ThumbnailService::ThumbnailService(UnexpectedErrorHandler onUnexpectedError)
+ThumbnailService::ThumbnailService(slipway::UnexpectedErrorHandler onUnexpectedError)
     : m_onUnexpectedError{std::move(onUnexpectedError)}
 {
     const auto start = [this](int count, Lane& lane, Work serve) {
@@ -108,7 +109,8 @@ void ThumbnailService::ServeQuickly(PendingRequest& request)
     if (!request.request.mayReadContent)
     {
         const DWORD attributes = GetFileAttributesW(request.request.path.c_str());
-        request.request.mayReadContent = attributes != INVALID_FILE_ATTRIBUTES && HasLocalContent(attributes);
+        request.request.mayReadContent =
+            attributes != INVALID_FILE_ATTRIBUTES && slipway::HasLocalContent(attributes);
     }
     if (auto known = FindInCache(request.request))
     {
@@ -149,7 +151,7 @@ void ThumbnailService::ServeSlowly(PendingRequest& request)
 }
 
 void ThumbnailService::Complete(const PendingRequest& request,
-                                Result<std::shared_ptr<const Thumbnail>> result)
+                                slipway::Result<std::shared_ptr<const Thumbnail>> result)
 {
     if (!request.stop.stop_requested())
     {
@@ -157,7 +159,8 @@ void ThumbnailService::Complete(const PendingRequest& request,
     }
 }
 
-Result<std::shared_ptr<const Thumbnail>> ThumbnailService::LoadAndKeep(const ThumbnailRequest& request)
+slipway::Result<std::shared_ptr<const Thumbnail>> ThumbnailService::LoadAndKeep(
+    const ThumbnailRequest& request)
 {
     auto result = LoadThumbnail(request);
     if (result.HasValue())
@@ -167,7 +170,7 @@ Result<std::shared_ptr<const Thumbnail>> ThumbnailService::LoadAndKeep(const Thu
     return result;
 }
 
-Result<std::shared_ptr<const Thumbnail>> ThumbnailService::TypeIcon(const ThumbnailRequest& request)
+slipway::Result<std::shared_ptr<const Thumbnail>> ThumbnailService::TypeIcon(const ThumbnailRequest& request)
 {
     const std::pair key{std::filesystem::path{request.path}.extension().wstring(), request.pixelSize};
     {

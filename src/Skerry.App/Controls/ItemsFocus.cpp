@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Controls/ItemsFocus.h"
 
-#include "Controls/RepeaterElements.h"
+#include "Slipway/Controls/RepeaterElements.h"
 
 namespace skerry
 {
@@ -72,7 +72,7 @@ void ItemsFocus::MoveTo(int32_t index) const
 {
     BringIntoViewOptions options;
     options.AnimationDesired(false);
-    const auto element = BringIntoView(m_list, index, options);
+    const auto element = slipway::BringIntoView(m_list, index, options);
     const auto view = m_view.get();
     if (element && view)
     {

@@ -6,7 +6,8 @@ namespace skerry
 
 using namespace winrt::Microsoft::UI::Xaml;
 
-void EnableWheelSizing(UIElement const& area, ViewOptions& options, SizeKind kind, ErrorReporter& errors)
+void EnableWheelSizing(UIElement const& area, ViewOptions& options, SizeKind kind,
+                       slipway::ErrorReporter& errors)
 {
     area.PointerWheelChanged([&options, kind, &errors](winrt::Windows::Foundation::IInspectable const& sender,
                                                        Input::PointerRoutedEventArgs const& args) {

@@ -4,9 +4,9 @@
 #include "SearchView.g.cpp"
 #endif
 
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
-#include "ViewModels/ShortcutText.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
+#include "Slipway/Commands/KeyNames.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -25,7 +25,7 @@ constexpr double LargestShareInUse = 0.6;
 } // namespace
 
 SearchView::SearchView(com_ptr<skerry::FolderTabs> tabs, skerry::UserSettings& settings,
-                       skerry::IconProvider& icons, skerry::ErrorReporter& errors,
+                       skerry::IconProvider& icons, slipway::ErrorReporter& errors,
                        std::function<void()> leave, std::function<void()> showResult)
     : m_tabs{std::move(tabs)}, m_settings{settings}, m_icons{icons}, m_errors{errors},
       m_leave{std::move(leave)}, m_showResult{std::move(showResult)}
@@ -45,7 +45,7 @@ void SearchView::InitializeComponent()
     Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(SearchBox(), box_value(hstring{name}));
     SearchBox().PlaceholderText(
         std::format(L"{} ({})", skerry::CurrentTexts().search(),
-                    skerry::DescribeKeys(Windows::System::VirtualKeyModifiers::Control, VirtualKey::F)));
+                    slipway::DescribeKeys(Windows::System::VirtualKeyModifiers::Control, VirtualKey::F)));
     SearchBox().GotFocus(Guarded([](SearchView& self, auto&&, auto&&) {
         self.m_isInUse = true;
         self.UpdateWidth(true);
@@ -143,7 +143,7 @@ void SearchView::AvailableWidth(double width)
 void SearchView::UpdateWidth(bool isAnimated)
 {
     const double width =
-        std::min(skerry::ThemeResource<double>(m_isInUse ? L"SearchOpenWidth" : L"SearchWidth"),
+        std::min(slipway::ThemeResource<double>(m_isInUse ? L"SearchOpenWidth" : L"SearchWidth"),
                  m_availableWidth * (m_isInUse ? LargestShareInUse : LargestShare));
     const double previousWidth = ActualWidth();
     m_resizing.Stop();

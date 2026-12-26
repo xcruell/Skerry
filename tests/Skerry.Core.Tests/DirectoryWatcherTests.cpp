@@ -18,9 +18,9 @@ namespace
 
 constexpr DWORD Patience = 5000;
 
-FolderPath PathOf(const TestFolder& folder)
+slipway::FolderPath PathOf(const TestFolder& folder)
 {
-    return FolderPath::Parse(folder.Path().wstring()).Value();
+    return slipway::FolderPath::Parse(folder.Path().wstring()).Value();
 }
 
 void Write(const std::filesystem::path& path, const char* text)
@@ -81,8 +81,8 @@ public:
     TEST_METHOD(ReportsAMissingFolder)
     {
         const TestFolder folder;
-        const auto watcher = DirectoryWatcher::Watch(PathOf(folder).Child(L"fehlt"), [] {});
-        Assert::IsTrue(watcher.Error().kind == FileErrorKind::NotFound);
+        const auto watcher = DirectoryWatcher::Watch(PathOf(folder).Child(L"missing"), [] {});
+        Assert::IsTrue(watcher.Error().kind == slipway::FileErrorKind::NotFound);
     }
 };
 

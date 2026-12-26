@@ -147,8 +147,8 @@ void ArrangeInOrder(HubGrid& grid, std::span<const HubItem> items, const HubMeas
 
 HubSpan PermittedSpan(HubItemKind kind, HubSpan wanted) noexcept
 {
-    const bool needsWidth =
-        kind == HubItemKind::Drives || kind == HubItemKind::Recent || kind == HubItemKind::Heading;
+    const bool needsWidth = kind == HubItemKind::Drives || kind == HubItemKind::Recent ||
+                            kind == HubItemKind::Heading || kind == HubItemKind::System;
     return {std::clamp(wanted.columns, needsWidth ? 2 : 1, LargestHubSpan),
             std::clamp(wanted.rows, 1, LargestHubSpan)};
 }
@@ -242,6 +242,28 @@ HubGrid HubGrid::Arrange(std::span<const HubItem> items, double availableWidth, 
         grid.height = std::max(grid.height, grid.places.back().bottom);
     }
     return grid;
+}
+
+HubArrival ArriveAt(std::span<const HubItem> items, double x, double y, double availableWidth,
+                    const HubMeasures& measures, HubPlacement placement)
+{
+    const HubGrid grid = HubGrid::Arrange(items, availableWidth, measures, placement);
+    if (placement == HubPlacement::Free)
+    {
+        const double step = measures.cell + measures.spacing;
+        const HubPlace place{static_cast<int>(std::clamp<double>(std::floor(x / step), 0, grid.columns - 1)),
+                             static_cast<int>(std::clamp<double>(std::floor(y / step), 0, LastHubRow))};
+        return {items.size(), place, Bounds(place, {1, 1}, 0, measures)};
+    }
+    // The space between two tiles belongs to the first one.
+    const auto below = std::ranges::find_if(grid.places, [&](const EntryGrid::Rectangle& tile) {
+        return x >= tile.left && x < tile.right + measures.spacing && y >= tile.top &&
+               y < tile.bottom + measures.spacing;
+    });
+    const auto index = static_cast<size_t>(below - grid.places.begin());
+    std::vector<HubItem> all{items.begin(), items.end()};
+    all.insert(all.begin() + static_cast<ptrdiff_t>(index), HubItem{.kind = HubItemKind::Folder});
+    return {index, std::nullopt, HubGrid::Arrange(all, availableWidth, measures, placement).places[index]};
 }
 
 } // namespace skerry

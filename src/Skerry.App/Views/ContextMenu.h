@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
-#include "Platform/ShellThread.h"
+#include "Slipway/Composition/ErrorReporter.h"
+#include "Slipway.Core/Platform/ShellThread.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/CommandRegistry.h"
 #include "ViewModels/MenuOptions.h"
@@ -27,7 +27,8 @@ class ContextMenu
 {
 public:
     // thread looks up what new files can be created.
-    ContextMenu(MenuOptions& options, ShellThread& thread, IconProvider& icons, ErrorReporter& errors);
+    ContextMenu(MenuOptions& options, slipway::ShellThread& thread, IconProvider& icons,
+                slipway::ErrorReporter& errors);
     ~ContextMenu();
     ContextMenu(const ContextMenu&) = delete;
     ContextMenu& operator=(const ContextMenu&) = delete;
@@ -40,16 +41,16 @@ public:
 
     struct NewFile
     {
-        NewFileType type;
+        slipway::NewFileType type;
         // Only for types that Skerry has no icon for.
         std::shared_ptr<const Thumbnail> icon;
     };
     struct Services
     {
         MenuOptions& options;
-        ShellThread& thread;
+        slipway::ShellThread& thread;
         IconProvider& icons;
-        ErrorReporter& errors;
+        slipway::ErrorReporter& errors;
         // Read once, when they are needed for the first time.
         std::shared_ptr<const std::vector<NewFile>> newFiles;
     };

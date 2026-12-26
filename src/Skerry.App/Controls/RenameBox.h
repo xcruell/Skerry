@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 
 namespace skerry
 {
@@ -8,7 +8,7 @@ namespace skerry
 // Asks for a new name next to an entry. Enter and clicking elsewhere accept it, Esc does not. accept receives
 // only names that Windows allows.
 void ShowRenameBox(winrt::Microsoft::UI::Xaml::FrameworkElement const& entry, const std::wstring& name,
-                   bool isFolder, ErrorReporter& errors, std::function<void(std::wstring newName)> accept,
-                   std::function<void()> closed);
+                   bool isFolder, slipway::ErrorReporter& errors,
+                   std::function<void(std::wstring newName)> accept, std::function<void()> closed);
 
 } // namespace skerry

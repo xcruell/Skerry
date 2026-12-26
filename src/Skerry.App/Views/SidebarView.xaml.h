@@ -2,12 +2,13 @@
 
 #include "SidebarView.g.h"
 
-#include "Composition/ErrorReporter.h"
-#include "Controls/CollapsibleSections.h"
+#include "Slipway/Composition/ErrorReporter.h"
+#include "Slipway/Controls/CollapsibleSections.h"
 #include "Controls/EntryGridLayout.h"
 #include "Controls/FileDrag.h"
 #include "Controls/SectionResizing.h"
-#include "Controls/WheelScrolling.h"
+#include "Domain/HubItem.h"
+#include "Slipway/Controls/WheelScrolling.h"
 #include "Views/ContextMenu.h"
 #include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/FolderTabs.h"
@@ -20,11 +21,21 @@ namespace winrt::Skerry::implementation
 
 struct SidebarView : SidebarViewT<SidebarView>
 {
+    // Where the user can drag entries of the sidebar. Positions are measured from the window.
+    struct Hub
+    {
+        // Whether it is open for changes.
+        std::function<bool()> acceptsEntries;
+        // Without a position at the end.
+        std::function<void(std::optional<Windows::Foundation::Point> position)> showArrival;
+        std::function<void(skerry::HubItem item, Windows::Foundation::Point position)> accept;
+    };
+
     SidebarView(com_ptr<skerry::SidebarViewModel> sidebar, com_ptr<skerry::CloudFoldersViewModel> cloud,
                 com_ptr<skerry::FolderTabs> tabs, skerry::ContextMenu& contextMenu,
-                skerry::WheelScrolling& scrolling, skerry::CollapsibleSections& sections,
+                slipway::WheelScrolling& scrolling, slipway::CollapsibleSections& sections,
                 skerry::ViewOptions& options, skerry::WindowParts& parts, skerry::UserSettings& settings,
-                skerry::IconProvider& icons, skerry::ErrorReporter& errors);
+                skerry::IconProvider& icons, slipway::ErrorReporter& errors, Hub hub);
 
     ~SidebarView();
 
@@ -66,19 +77,21 @@ private:
     // What a tile stands for.
     [[nodiscard]] skerry::ActionTarget TargetOf(Microsoft::UI::Xaml::FrameworkElement const& tile) const;
     [[nodiscard]] std::array<Microsoft::UI::Xaml::Controls::ItemsRepeater, 5> AllTiles();
+    void ConnectHub();
     void ConnectTiles(Microsoft::UI::Xaml::Controls::ItemsRepeater const& tiles);
 
     com_ptr<skerry::SidebarViewModel> m_sidebar;
     com_ptr<skerry::CloudFoldersViewModel> m_cloud;
     com_ptr<skerry::FolderTabs> m_tabs;
     skerry::ContextMenu& m_contextMenu;
-    skerry::WheelScrolling& m_scrolling;
-    skerry::CollapsibleSections& m_sections;
+    slipway::WheelScrolling& m_scrolling;
+    slipway::CollapsibleSections& m_sections;
     skerry::ViewOptions& m_options;
     skerry::WindowParts& m_parts;
     skerry::UserSettings& m_settings;
     skerry::IconProvider& m_icons;
-    skerry::ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
+    Hub m_hub;
     // WinUI keeps unused elements with their template, and gives them to every list that has the same one.
     // That fails while several lists change at once, so each one has its own.
     const Skerry::FolderTemplates m_folderTemplates;

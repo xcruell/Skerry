@@ -1,11 +1,12 @@
 #pragma once
 
-#include "Controls/ValueSlider.h"
+#include "Slipway/Controls/ValueSlider.h"
 #include "ViewModels/ViewOptions.h"
 
 namespace skerry
 {
 
-[[nodiscard]] ValueSlider CreateSizeSlider(ViewOptions& options, SizeKind kind, ErrorReporter& errors);
+[[nodiscard]] slipway::ValueSlider CreateSizeSlider(ViewOptions& options, SizeKind kind,
+                                                    slipway::ErrorReporter& errors);
 
 } // namespace skerry

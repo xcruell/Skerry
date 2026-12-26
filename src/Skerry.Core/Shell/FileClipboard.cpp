@@ -7,7 +7,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-#include "Shell/ShellItems.h"
+#include "Slipway.Core/Shell/ShellItems.h"
 
 namespace skerry
 {
@@ -40,9 +40,9 @@ void SetEffect(IDataObject& data, const wchar_t* formatName, DWORD effect)
 
 } // namespace
 
-Result<wil::com_ptr<IDataObject>> CreateFileData(const std::vector<std::wstring>& paths, bool isCut)
+slipway::Result<wil::com_ptr<IDataObject>> CreateFileData(const std::vector<std::wstring>& paths, bool isCut)
 {
-    auto data = CreateFileDataObject(paths);
+    auto data = slipway::CreateFileDataObject(paths);
     if (data.HasValue())
     {
         SetEffect(*data.Value(), CFSTR_PREFERREDDROPEFFECT,
@@ -86,10 +86,10 @@ ClipboardFiles ReadFileData(IDataObject& data)
     return files;
 }
 
-FileClipboard::FileClipboard(ShellThread& thread) noexcept : m_thread{thread} {}
+FileClipboard::FileClipboard(slipway::ShellThread& thread) noexcept : m_thread{thread} {}
 
 void FileClipboard::Write(std::vector<std::wstring> paths, bool isCut,
-                          std::function<void(const FileError&)> onFailure)
+                          std::function<void(const slipway::FileError&)> onFailure)
 {
     m_thread.Post([paths = std::move(paths), isCut, onFailure = std::move(onFailure)] {
         const auto data = CreateFileData(paths, isCut);
@@ -106,19 +106,19 @@ void FileClipboard::Write(std::vector<std::wstring> paths, bool isCut,
         }
         if (FAILED(result))
         {
-            onFailure(FileError::FromHresult(result, paths.front()));
+            onFailure(slipway::FileError::FromHresult(result, paths.front()));
         }
     });
 }
 
-void FileClipboard::Read(std::function<void(Result<ClipboardFiles>)> completed)
+void FileClipboard::Read(std::function<void(slipway::Result<ClipboardFiles>)> completed)
 {
     m_thread.Post([completed = std::move(completed)] {
         const DWORD version = GetClipboardSequenceNumber();
         wil::com_ptr<IDataObject> data;
         if (const HRESULT result = OleGetClipboard(&data); FAILED(result))
         {
-            completed(FileError::FromHresult(result, {}));
+            completed(slipway::FileError::FromHresult(result, {}));
             return;
         }
         ClipboardFiles files = ReadFileData(*data);
@@ -127,7 +127,8 @@ void FileClipboard::Read(std::function<void(Result<ClipboardFiles>)> completed)
     });
 }
 
-void FileClipboard::FinishMove(unsigned long version, std::function<void(const FileError&)> onFailure)
+void FileClipboard::FinishMove(unsigned long version,
+                               std::function<void(const slipway::FileError&)> onFailure)
 {
     m_thread.Post([version, onFailure = std::move(onFailure)] {
         if (GetClipboardSequenceNumber() != version)
@@ -136,7 +137,7 @@ void FileClipboard::FinishMove(unsigned long version, std::function<void(const F
         }
         if (const HRESULT result = OleSetClipboard(nullptr); FAILED(result))
         {
-            onFailure(FileError::FromHresult(result, {}));
+            onFailure(slipway::FileError::FromHresult(result, {}));
         }
     });
 }

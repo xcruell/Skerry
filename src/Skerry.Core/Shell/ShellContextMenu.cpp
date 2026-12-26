@@ -8,7 +8,7 @@ namespace skerry
 namespace
 {
 
-Result<bool> ShowMenu(const ShellMenuRequest& request)
+slipway::Result<bool> ShowMenu(const ShellMenuRequest& request)
 {
     const auto menu = ShellMenu::Create(request);
     if (!menu.HasValue())
@@ -16,14 +16,14 @@ Result<bool> ShowMenu(const ShellMenuRequest& request)
         return menu.Error();
     }
     const UINT command = menu.Value().Track();
-    return command == 0 ? Result<bool>{false} : menu.Value().Run(command);
+    return command == 0 ? slipway::Result<bool>{false} : menu.Value().Run(command);
 }
 
 } // namespace
 
-ShellContextMenu::ShellContextMenu(ShellThread& thread) noexcept : m_thread{thread} {}
+ShellContextMenu::ShellContextMenu(slipway::ShellThread& thread) noexcept : m_thread{thread} {}
 
-void ShellContextMenu::Show(Request request, std::function<void(Result<bool>)> completed)
+void ShellContextMenu::Show(Request request, std::function<void(slipway::Result<bool>)> completed)
 {
     m_thread.Post(
         [request = std::move(request), completed = std::move(completed)] { completed(ShowMenu(request)); });

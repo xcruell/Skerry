@@ -4,7 +4,7 @@
 
 #include <Windows.h>
 
-#include "FolderPath.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 
 namespace skerry
 {
@@ -22,7 +22,7 @@ bool IsSameOrInside(std::wstring_view folder, std::wstring_view path)
 {
     folder = WithoutTrailingBackslash(folder);
     path = WithoutTrailingBackslash(path);
-    return folder.size() >= path.size() && IsSamePath(folder.substr(0, path.size()), path) &&
+    return folder.size() >= path.size() && slipway::IsSamePath(folder.substr(0, path.size()), path) &&
            (folder.size() == path.size() || folder[path.size()] == L'\\');
 }
 
@@ -32,19 +32,19 @@ bool LiesIn(std::wstring_view path, std::wstring_view folder)
 {
     const size_t end = path.rfind(L'\\');
     return end != std::wstring_view::npos &&
-           IsSamePath(path.substr(0, end), WithoutTrailingBackslash(folder));
+           slipway::IsSamePath(path.substr(0, end), WithoutTrailingBackslash(folder));
 }
 
 DropAction ChooseDropAction(const std::vector<std::wstring>& paths, std::wstring_view folder,
                             bool isControlDown, bool isShiftDown)
 {
-    if (paths.empty() || IsServer(folder) ||
+    if (paths.empty() || slipway::IsServer(folder) ||
         std::ranges::any_of(paths, [&](const std::wstring& path) { return IsSameOrInside(folder, path); }))
     {
         return DropAction::None;
     }
     // A whole drive or share can only be copied.
-    if (isControlDown || std::ranges::any_of(paths, IsRoot))
+    if (isControlDown || std::ranges::any_of(paths, slipway::IsRoot))
     {
         return DropAction::Copy;
     }
@@ -52,8 +52,9 @@ DropAction ChooseDropAction(const std::vector<std::wstring>& paths, std::wstring
     {
         return DropAction::None;
     }
-    const bool isSameDrive = std::ranges::all_of(
-        paths, [&](const std::wstring& path) { return IsSamePath(RootOf(path), RootOf(folder)); });
+    const bool isSameDrive = std::ranges::all_of(paths, [&](const std::wstring& path) {
+        return slipway::IsSamePath(slipway::RootOf(path), slipway::RootOf(folder));
+    });
     return isShiftDown || isSameDrive ? DropAction::Move : DropAction::Copy;
 }
 

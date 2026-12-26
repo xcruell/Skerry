@@ -1,11 +1,12 @@
 #include "pch.h"
 #include "Views/BatchRenameDialog.h"
 
-#include "Controls/ChoiceButton.h"
-#include "Controls/StyledElements.h"
+#include "Slipway/Controls/ChoiceButton.h"
+#include "Slipway/Controls/StyledElements.h"
 #include "Domain/BatchNames.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway.Core/Language/Language.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -24,7 +25,7 @@ constexpr size_t MostExamples = 50;
 class NamingForm : public std::enable_shared_from_this<NamingForm>
 {
 public:
-    NamingForm(FileOperationsViewModel::RenameBatch batch, ErrorReporter& errors)
+    NamingForm(FileOperationsViewModel::RenameBatch batch, slipway::ErrorReporter& errors)
         : m_batch{std::move(batch)}, m_errors{errors}
     {
     }
@@ -33,20 +34,21 @@ public:
     {
         const Texts& texts = CurrentTexts();
         StackPanel content;
-        content.Width(ThemeResource<double>(L"BatchRenameWidth"));
-        content.Spacing(ThemeResource<double>(L"LookSpacing"));
+        content.Width(slipway::ThemeResource<double>(L"BatchRenameWidth"));
+        content.Spacing(slipway::ThemeResource<double>(L"LookSpacing"));
         StackPanel ways;
         ways.Orientation(Orientation::Horizontal);
         const auto addWay = [&](const wchar_t* name, bool isReplacing) {
-            const auto button = CreateChoiceButton(name, winrt::box_value(winrt::hstring{name}), !isReplacing,
-                                                   m_errors, [weakSelf = weak_from_this(), isReplacing] {
-                                                       if (const auto self = weakSelf.lock())
-                                                       {
-                                                           self->Use(isReplacing);
-                                                       }
-                                                   });
-            button.Width(ThemeResource<double>(L"WideChoiceWidth"));
-            button.Height(ThemeResource<double>(L"ChoiceHeight"));
+            const auto button =
+                slipway::CreateChoiceButton(name, winrt::box_value(winrt::hstring{name}), !isReplacing,
+                                            m_errors, [weakSelf = weak_from_this(), isReplacing] {
+                                                if (const auto self = weakSelf.lock())
+                                                {
+                                                    self->Use(isReplacing);
+                                                }
+                                            });
+            button.Width(slipway::ThemeResource<double>(L"WideChoiceWidth"));
+            button.Height(slipway::ThemeResource<double>(L"ChoiceHeight"));
             ways.Children().Append(button);
         };
         addWay(texts.newNames(), false);
@@ -55,14 +57,14 @@ public:
 
         for (const StackPanel& fields : {m_numbering, m_replacing})
         {
-            fields.Spacing(ThemeResource<double>(L"LookSpacing"));
+            fields.Spacing(slipway::ThemeResource<double>(L"LookSpacing"));
             content.Children().Append(fields);
         }
-        m_pattern = AddField(m_numbering, texts.name(), L"* #");
-        m_first = AddField(m_numbering, texts.firstNumber(), L"1");
-        m_numbering.Children().Append(CreateText(texts.patternHint(), L"FormHintStyle"));
-        m_text = AddField(m_replacing, texts.searchedText(), L"");
-        m_replacement = AddField(m_replacing, texts.replacement(), L"");
+        m_pattern = slipway::AddField(m_numbering, texts.name(), L"* #");
+        m_first = slipway::AddField(m_numbering, texts.firstNumber(), L"1");
+        m_numbering.Children().Append(slipway::CreateText(texts.patternHint(), L"FormHintStyle"));
+        m_text = slipway::AddField(m_replacing, texts.searchedText(), L"");
+        m_replacement = slipway::AddField(m_replacing, texts.replacement(), L"");
         for (const TextBox& field : {m_pattern, m_first, m_text, m_replacement})
         {
             field.TextChanged([weakSelf = weak_from_this(), &errors = m_errors](auto&&, auto&&) {
@@ -74,16 +76,16 @@ public:
                 });
             });
         }
-        m_problem = CreateText({}, L"ProblemTextStyle");
+        m_problem = slipway::CreateText({}, L"ProblemTextStyle");
         content.Children().Append(m_problem);
         ScrollView scroller;
-        scroller.Height(ThemeResource<double>(L"BatchRenameListHeight"));
+        scroller.Height(slipway::ThemeResource<double>(L"BatchRenameListHeight"));
         scroller.Content(m_examples);
         content.Children().Append(scroller);
 
-        m_dialog = BuildDialog(owner, texts.renameItems(m_batch.items.size()), content);
+        m_dialog = slipway::BuildDialog(owner, texts.renameItems(m_batch.items.size()), content);
         m_dialog.PrimaryButtonText(texts.rename());
-        m_dialog.CloseButtonText(texts.cancel());
+        m_dialog.CloseButtonText(slipway::CurrentTexts().cancel());
         Use(false);
     }
 
@@ -97,9 +99,9 @@ public:
         return !m_order.empty();
     }
 
-    [[nodiscard]] std::vector<Renaming> Renamings() const
+    [[nodiscard]] std::vector<slipway::Renaming> Renamings() const
     {
-        std::vector<Renaming> renamings;
+        std::vector<slipway::Renaming> renamings;
         for (const size_t index : m_order)
         {
             renamings.push_back({m_batch.folder.PathOf(m_batch.items[index].name), m_newNames[index]});
@@ -156,9 +158,9 @@ private:
             }
             for (size_t index = 0; index < std::min(MostExamples, m_newNames.size()); ++index)
             {
-                m_examples.Children().Append(
-                    CreateText(std::format(L"{}  →  {}", m_batch.items[index].name, m_newNames[index]),
-                               L"ExampleTextStyle"));
+                m_examples.Children().Append(slipway::CreateText(
+                    std::format(L"{}  →  {}", m_batch.items[index].name, m_newNames[index]),
+                    L"ExampleTextStyle"));
             }
         }
         m_problem.Text(problem);
@@ -166,7 +168,7 @@ private:
     }
 
     FileOperationsViewModel::RenameBatch m_batch;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     bool m_isReplacing{};
     std::vector<std::wstring> m_newNames;
     // Empty if nothing can be renamed.
@@ -185,8 +187,8 @@ private:
 } // namespace
 
 void AskForNames(FrameworkElement const& owner, FileOperationsViewModel::RenameBatch batch,
-                 DialogQueue& dialogs, ErrorReporter& errors,
-                 std::function<void(std::vector<Renaming>)> confirmed)
+                 slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors,
+                 std::function<void(std::vector<slipway::Renaming>)> confirmed)
 {
     const auto form = std::make_shared<NamingForm>(std::move(batch), errors);
     form->Build(owner);
@@ -195,7 +197,7 @@ void AskForNames(FrameworkElement const& owner, FileOperationsViewModel::RenameB
         return open && open->CanRename();
     };
     // The last function keeps the form until the dialog is closed.
-    ShowForm(
+    slipway::ShowForm(
         form->Dialog(), accept, [form, confirmed = std::move(confirmed)] { confirmed(form->Renamings()); },
         dialogs, errors);
 }

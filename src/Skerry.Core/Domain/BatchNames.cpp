@@ -6,7 +6,7 @@
 
 #include <Windows.h>
 
-#include "Domain/FileName.h"
+#include "Slipway.Core/Domain/FileName.h"
 #include "Domain/PathMap.h"
 
 namespace skerry
@@ -22,13 +22,13 @@ std::vector<std::wstring> ChangeNames(const std::vector<FileItem>& items,
     std::vector<std::wstring> names;
     for (const FileItem& item : items)
     {
-        const size_t length = LengthWithoutExtension(item.name, item.isFolder);
+        const size_t length = slipway::LengthWithoutExtension(item.name, item.isFolder);
         names.push_back(change(item.name.substr(0, length)) + item.name.substr(length));
     }
     return names;
 }
 
-FileError Refuse(FileErrorKind kind, DWORD code, const std::wstring& name)
+slipway::FileError Refuse(slipway::FileErrorKind kind, DWORD code, const std::wstring& name)
 {
     return {kind, code, name};
 }
@@ -73,22 +73,22 @@ std::vector<std::wstring> ReplacedNames(const std::vector<FileItem>& items, cons
     });
 }
 
-Result<std::vector<size_t>> OrderRenamings(const std::vector<FileItem>& items,
-                                           const std::vector<std::wstring>& newNames,
-                                           const std::vector<std::wstring>& others)
+slipway::Result<std::vector<size_t>> OrderRenamings(const std::vector<FileItem>& items,
+                                                    const std::vector<std::wstring>& newNames,
+                                                    const std::vector<std::wstring>& others)
 {
     std::set<std::wstring, PathLess> taken{others.begin(), others.end()};
     PathMap<size_t> owners;
     for (size_t index = 0; index < items.size(); ++index)
     {
         owners.emplace(items[index].name, index);
-        if (!IsValidFileName(newNames[index]))
+        if (!slipway::IsValidFileName(newNames[index]))
         {
-            return Refuse(FileErrorKind::InvalidName, ERROR_INVALID_NAME, newNames[index]);
+            return Refuse(slipway::FileErrorKind::InvalidName, ERROR_INVALID_NAME, newNames[index]);
         }
         if (!taken.insert(newNames[index]).second)
         {
-            return Refuse(FileErrorKind::AlreadyExists, ERROR_ALREADY_EXISTS, newNames[index]);
+            return Refuse(slipway::FileErrorKind::AlreadyExists, ERROR_ALREADY_EXISTS, newNames[index]);
         }
     }
 
@@ -117,7 +117,7 @@ Result<std::vector<size_t>> OrderRenamings(const std::vector<FileItem>& items,
             if (progress[index] == Progress::Waiting)
             {
                 // They want to exchange their names.
-                return Refuse(FileErrorKind::AlreadyExists, ERROR_ALREADY_EXISTS, items[index].name);
+                return Refuse(slipway::FileErrorKind::AlreadyExists, ERROR_ALREADY_EXISTS, items[index].name);
             }
         }
         for (; !waiting.empty(); waiting.pop_back())

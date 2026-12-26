@@ -4,9 +4,10 @@
 #include "FileItemViewModel.g.cpp"
 #endif
 
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
-#include "ViewModels/ThumbnailBitmap.h"
+#include "Domain/FileItemFormatter.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
+#include "Slipway/Themes/PictureBitmap.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -69,7 +70,7 @@ hstring FileItemViewModel::Type() const
 
 hstring FileItemViewModel::Size() const
 {
-    return m_item.isFolder ? hstring{} : hstring{skerry::FormatSize(m_item.size)};
+    return m_item.isFolder ? hstring{} : hstring{slipway::FormatSize(m_item.size)};
 }
 
 Media::ImageSource FileItemViewModel::Thumbnail() const
@@ -94,7 +95,7 @@ bool FileItemViewModel::HasPreviewPlate() const noexcept
 
 double FileItemViewModel::ImageOpacity() const
 {
-    return m_isCut ? skerry::ThemeResource<double>(L"CutOpacity") : 1.0;
+    return m_isCut ? slipway::ThemeResource<double>(L"CutOpacity") : 1.0;
 }
 
 void FileItemViewModel::Update(skerry::FileItem item)
@@ -137,7 +138,7 @@ void FileItemViewModel::ShowThumbnail(const skerry::Thumbnail& thumbnail, double
     {
         return;
     }
-    m_thumbnail = skerry::CreateBitmap(thumbnail);
+    m_thumbnail = slipway::CreateBitmap(thumbnail);
     m_thumbnailWidth = thumbnail.size.width / scale;
     m_thumbnailHeight = thumbnail.size.height / scale;
     m_imageSize = thumbnail.originalSize;

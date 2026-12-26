@@ -1,10 +1,10 @@
 #include "pch.h"
 #include "ViewModels/FilePreview.h"
 
-#include "Composition/UiThread.h"
+#include "Slipway/Composition/UiThread.h"
 #include "Domain/FileTypes.h"
 #include "FileSystem/TextStart.h"
-#include "ViewModels/ThumbnailBitmap.h"
+#include "Slipway/Themes/PictureBitmap.h"
 
 namespace skerry
 {
@@ -20,7 +20,7 @@ constexpr double LargestIcon = 256;
 
 } // namespace
 
-FilePreview::FilePreview(ThumbnailService& thumbnails, IconProvider& icons, ErrorReporter& errors)
+FilePreview::FilePreview(ThumbnailService& thumbnails, IconProvider& icons, slipway::ErrorReporter& errors)
     : m_thumbnails{thumbnails}, m_icons{icons}, m_errors{errors}
 {
 }
@@ -45,7 +45,7 @@ winrt::fire_and_forget FilePreview::LoadText(Request request)
     const auto shared = std::make_shared<Request>(std::move(request));
     co_await winrt::resume_background();
 
-    std::optional<Result<std::optional<std::wstring>>> text;
+    std::optional<slipway::Result<std::optional<std::wstring>>> text;
     std::exception_ptr unexpectedError;
     try
     {
@@ -55,7 +55,7 @@ winrt::fire_and_forget FilePreview::LoadText(Request request)
     {
         unexpectedError = std::current_exception();
     }
-    PostToUiThread(dispatcher, [this, shared, text = std::move(text), unexpectedError] {
+    slipway::PostToUiThread(dispatcher, [this, shared, text = std::move(text), unexpectedError] {
         if (shared->stop.stop_requested())
         {
             return;
@@ -95,9 +95,9 @@ void FilePreview::LoadImage(Request request, int longestSide)
     m_thumbnails.Request(
         wanted, stop,
         [this, request = std::move(request), longestSide,
-         dispatcher =
-             DispatcherQueue::GetForCurrentThread()](Result<std::shared_ptr<const Thumbnail>> result) {
-            PostToUiThread(dispatcher, [this, request, longestSide, result = std::move(result)] {
+         dispatcher = DispatcherQueue::GetForCurrentThread()](
+            slipway::Result<std::shared_ptr<const Thumbnail>> result) {
+            slipway::PostToUiThread(dispatcher, [this, request, longestSide, result = std::move(result)] {
                 if (!request.stop.stop_requested())
                 {
                     m_errors.Guard(ErrorContext, [&] { Show(request, longestSide, result); });
@@ -107,7 +107,7 @@ void FilePreview::LoadImage(Request request, int longestSide)
 }
 
 void FilePreview::Show(const Request& request, int longestSide,
-                       const Result<std::shared_ptr<const Thumbnail>>& result)
+                       const slipway::Result<std::shared_ptr<const Thumbnail>>& result)
 {
     if (!result.HasValue())
     {
@@ -129,7 +129,7 @@ void FilePreview::Show(const Request& request, int longestSide,
         }
     }
     const double factor = std::min(1.0, fit);
-    request.shown({.image = CreateBitmap(thumbnail),
+    request.shown({.image = slipway::CreateBitmap(thumbnail),
                    .width = width * factor,
                    .height = height * factor,
                    .imageSize = thumbnail.originalSize});

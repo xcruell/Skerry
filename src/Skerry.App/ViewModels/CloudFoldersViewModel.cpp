@@ -1,12 +1,12 @@
 #include "pch.h"
 #include "ViewModels/CloudFoldersViewModel.h"
 
-#include "Composition/UiThread.h"
-#include "Domain/FolderPath.h"
+#include "Slipway/Composition/UiThread.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 #include "Domain/SortOrder.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 #include "Shell/CloudFolders.h"
-#include "ViewModels/ThumbnailBitmap.h"
+#include "Slipway/Themes/PictureBitmap.h"
 
 namespace skerry
 {
@@ -32,7 +32,7 @@ winrt::com_ptr<EntryImplementation> EntryOf(const IInspectable& entry)
 
 CloudFoldersViewModel::CloudFoldersViewModel(DirectoryReader reader, ThumbnailService& thumbnails,
                                              IconProvider& icons, FolderLooks& looks, UserSettings& settings,
-                                             ErrorReporter& errors)
+                                             slipway::ErrorReporter& errors)
     : m_reader{reader}, m_thumbnails{thumbnails}, m_icons{icons}, m_looks{looks}, m_settings{settings},
       m_hidden{settings, &Settings::hiddenCloudFolders}, m_errors{errors},
       m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_changeTimer{m_dispatcher.CreateTimer()},
@@ -167,7 +167,7 @@ winrt::fire_and_forget CloudFoldersViewModel::FindInBackground(
     {
         unexpectedError = std::current_exception();
     }
-    PostToUiThread(dispatcher, [weakSelf, folders = std::move(folders), unexpectedError] {
+    slipway::PostToUiThread(dispatcher, [weakSelf, folders = std::move(folders), unexpectedError] {
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(ErrorContext, [&] {
@@ -273,12 +273,12 @@ winrt::fire_and_forget CloudFoldersViewModel::LoadInBackground(
     auto outcome = std::make_shared<Outcome>();
     try
     {
-        const FolderPath folder = FolderPath::Parse(path).Value();
+        const slipway::FolderPath folder = slipway::FolderPath::Parse(path).Value();
         // Before reading, so that no change in between is missed.
         if (needsWatcher)
         {
             outcome->watcher = DirectoryWatcher::Watch(folder, [weakSelf, dispatcher, path] {
-                PostToUiThread(dispatcher, [weakSelf, path] {
+                slipway::PostToUiThread(dispatcher, [weakSelf, path] {
                     if (const auto self = weakSelf.get())
                     {
                         self->NoteChange(path);
@@ -299,7 +299,7 @@ winrt::fire_and_forget CloudFoldersViewModel::LoadInBackground(
     {
         outcome->unexpectedError = std::current_exception();
     }
-    PostToUiThread(dispatcher, [weakSelf, path, stop, outcome] {
+    slipway::PostToUiThread(dispatcher, [weakSelf, path, stop, outcome] {
         const auto self = weakSelf.get();
         if (self && !stop.stop_requested())
         {
@@ -382,7 +382,7 @@ std::vector<CloudEntry> CloudFoldersViewModel::CreateEntries() const
         {
             continue;
         }
-        const FolderPath folder = FolderPath::Parse(service->folder.path).Value();
+        const slipway::FolderPath folder = slipway::FolderPath::Parse(service->folder.path).Value();
         for (const FileItem& file : *service->content)
         {
             entries.push_back({{file.name, folder.PathOf(file.name)},
@@ -438,7 +438,7 @@ void CloudFoldersViewModel::ShowCurrentFolder(const std::wstring& path)
     for (const IInspectable& item : m_entries)
     {
         const auto entry = EntryOf(item);
-        entry->IsCurrent(IsSamePath(entry->Entry().place.path, path));
+        entry->IsCurrent(slipway::IsSamePath(entry->Entry().place.path, path));
     }
 }
 
@@ -470,8 +470,8 @@ IconProvider::ImageSource CloudFoldersViewModel::TypeIcon(const std::wstring& pa
         m_thumbnails.Request(
             {.path = path, .mayReadContent = false, .pixelSize = TypeIconSize}, m_stop.get_token(),
             [weakSelf = get_weak(), dispatcher = m_dispatcher,
-             extension](Result<std::shared_ptr<const Thumbnail>> icon) {
-                PostToUiThread(dispatcher, [weakSelf, extension, icon = std::move(icon)] {
+             extension](slipway::Result<std::shared_ptr<const Thumbnail>> icon) {
+                slipway::PostToUiThread(dispatcher, [weakSelf, extension, icon = std::move(icon)] {
                     if (const auto self = weakSelf.get())
                     {
                         self->m_errors.Guard(ErrorContext, [&] { self->ShowTypeIcon(extension, icon); });
@@ -483,14 +483,14 @@ IconProvider::ImageSource CloudFoldersViewModel::TypeIcon(const std::wstring& pa
 }
 
 void CloudFoldersViewModel::ShowTypeIcon(const std::wstring& extension,
-                                         const Result<std::shared_ptr<const Thumbnail>>& icon)
+                                         const slipway::Result<std::shared_ptr<const Thumbnail>>& icon)
 {
     if (!icon.HasValue())
     {
         m_errors.Log(ErrorContext, icon.Error().Message());
         return;
     }
-    m_typeIcons.insert_or_assign(extension, CreateBitmap(*icon.Value()));
+    m_typeIcons.insert_or_assign(extension, slipway::CreateBitmap(*icon.Value()));
     ShowIcons();
 }
 

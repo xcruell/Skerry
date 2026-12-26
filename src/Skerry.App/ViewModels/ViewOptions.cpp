@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "ViewModels/ViewOptions.h"
 
-#include "Themes/ThemeResource.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -14,7 +14,8 @@ constexpr double Step = 1.15;
 
 SizeLimits ReadLimits(const wchar_t* minimum, const wchar_t* standard, const wchar_t* maximum)
 {
-    return {ThemeResource<double>(minimum), ThemeResource<double>(standard), ThemeResource<double>(maximum)};
+    return {slipway::ThemeResource<double>(minimum), slipway::ThemeResource<double>(standard),
+            slipway::ThemeResource<double>(maximum)};
 }
 
 } // namespace

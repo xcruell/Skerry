@@ -1,21 +1,16 @@
 #include "DirectoryReader.h"
+#include "Slipway.Core/Platform/LocalContent.h"
 
 #include <span>
 #include <string_view>
 
 #include <Windows.h>
+
 #include <lm.h>
 #include <wil/resource.h>
 
 namespace skerry
 {
-
-bool HasLocalContent(uint32_t attributes) noexcept
-{
-    constexpr DWORD NotLocal =
-        FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
-    return WI_AreAllFlagsClear(attributes, NotLocal);
-}
 
 namespace
 {
@@ -32,7 +27,7 @@ FileItem ToFileItem(const WIN32_FIND_DATAW& data)
         .name = data.cFileName,
         .isFolder = isFolder,
         .isHidden = WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_HIDDEN),
-        .isContentLocal = HasLocalContent(data.dwFileAttributes),
+        .isContentLocal = slipway::HasLocalContent(data.dwFileAttributes),
         // Windows reports the kind of a reparse point in this field.
         .isLink = WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_REPARSE_POINT) &&
                   IsReparseTagNameSurrogate(data.dwReserved0),
@@ -44,7 +39,7 @@ FileItem ToFileItem(const WIN32_FIND_DATAW& data)
 using unique_shares = wil::unique_any<SHARE_INFO_1*, decltype(&NetApiBufferFree), NetApiBufferFree>;
 
 // For Windows, a server is no folder.
-Result<std::vector<FileItem>> ReadShares(const std::wstring& server)
+slipway::Result<std::vector<FileItem>> ReadShares(const std::wstring& server)
 {
     unique_shares shares;
     DWORD count = 0;
@@ -54,7 +49,7 @@ Result<std::vector<FileItem>> ReadShares(const std::wstring& server)
                      MAX_PREFERRED_LENGTH, &count, &total, nullptr);
     if (status != NERR_Success)
     {
-        return FileError::FromWin32(status, server);
+        return slipway::FileError::FromWin32(status, server);
     }
     std::vector<FileItem> items;
     for (const SHARE_INFO_1& share : std::span{shares.get(), count})
@@ -72,18 +67,18 @@ Result<std::vector<FileItem>> ReadShares(const std::wstring& server)
 
 } // namespace
 
-std::optional<Result<std::vector<FileItem>>> DirectoryReader::Read(const FolderPath& folder,
-                                                                   std::stop_token stop) const
+std::optional<slipway::Result<std::vector<FileItem>>> DirectoryReader::Read(const slipway::FolderPath& folder,
+                                                                            std::stop_token stop) const
 {
     if (stop.stop_requested())
     {
         return std::nullopt;
     }
-    if (IsServer(folder.Text()))
+    if (slipway::IsServer(folder.Text()))
     {
         return ReadShares(folder.Text());
     }
-    const std::wstring pattern = ToExtendedPath(folder.PathOf(L"*"));
+    const std::wstring pattern = slipway::ToExtendedPath(folder.PathOf(L"*"));
 
     WIN32_FIND_DATAW data{};
     const wil::unique_hfind search{FindFirstFileExW(
@@ -92,11 +87,11 @@ std::optional<Result<std::vector<FileItem>>> DirectoryReader::Read(const FolderP
     {
         const DWORD error = GetLastError();
         // Only an empty drive reports this. Every other folder contains at least "." and "..".
-        if (error == ERROR_FILE_NOT_FOUND && IsRoot(folder.Text()))
+        if (error == ERROR_FILE_NOT_FOUND && slipway::IsRoot(folder.Text()))
         {
             return std::vector<FileItem>{};
         }
-        return FileError::FromWin32(error, folder.Text());
+        return slipway::FileError::FromWin32(error, folder.Text());
     }
 
     std::vector<FileItem> items;
@@ -116,7 +111,7 @@ std::optional<Result<std::vector<FileItem>>> DirectoryReader::Read(const FolderP
     if (const DWORD error = GetLastError(); error != ERROR_NO_MORE_FILES)
     {
         // An incomplete list must not look like the content of the folder.
-        return FileError::FromWin32(error, folder.Text());
+        return slipway::FileError::FromWin32(error, folder.Text());
     }
     return items;
 }

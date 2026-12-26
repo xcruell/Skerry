@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
-#include "Controls/DragPicture.h"
+#include "Slipway/Controls/DragPicture.h"
 #include "ViewModels/FolderTabs.h"
 
 namespace skerry
@@ -13,7 +13,7 @@ class EntryDragging
 {
 public:
     EntryDragging(FolderTabs::Tab tab, winrt::Microsoft::UI::Xaml::Controls::ItemsView list,
-                  const UserSettings& settings, ErrorReporter& errors);
+                  const UserSettings& settings, slipway::ErrorReporter& errors);
 
     // Decides for the entry below the mouse whether pressing it there drags the files. Call it whenever the
     // mouse moves, because WinUI asks before the button is pressed.
@@ -26,11 +26,11 @@ private:
     FolderTabs::Tab m_tab;
     winrt::Microsoft::UI::Xaml::Controls::ItemsView m_list;
     const UserSettings& m_settings;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     // The latest place in the window.
     winrt::Windows::Foundation::Point m_mouse{};
     // Of the latest drag.
-    std::shared_ptr<DragPicture> m_picture;
+    std::shared_ptr<slipway::DragPicture> m_picture;
 };
 
 } // namespace skerry

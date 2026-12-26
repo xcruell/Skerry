@@ -34,7 +34,7 @@ std::wstring ReadCommand(const std::filesystem::path& key)
 // Of any copy of Skerry.
 bool IsOurs(const std::wstring& command)
 {
-    return command.ends_with(std::format(L"\\{}\"", ProgramName));
+    return command.ends_with(std::format(L"\\{}\"", slipway::ProgramFileName(Identity)));
 }
 
 LSTATUS WriteValue(const std::filesystem::path& key, const wchar_t* name, const std::wstring& text)
@@ -71,12 +71,12 @@ bool ExplorerShortcut::IsOn() const
     return ReadCommand(m_root / CommandKey) == Command();
 }
 
-std::optional<FileError> ExplorerShortcut::TurnOn() const
+std::optional<slipway::FileError> ExplorerShortcut::TurnOn() const
 {
     const auto key = m_root / CommandKey;
     if (const std::wstring current = ReadCommand(key); !current.empty() && !IsOurs(current))
     {
-        return FileError::FromWin32(ERROR_ALREADY_EXISTS, current);
+        return slipway::FileError::FromWin32(ERROR_ALREADY_EXISTS, current);
     }
     // Until the second value is there, Windows still opens the Explorer.
     LSTATUS status = WriteValue(key, nullptr, Command());
@@ -90,10 +90,10 @@ std::optional<FileError> ExplorerShortcut::TurnOn() const
     }
     // The first error explains more than one that may follow from it.
     static_cast<void>(TurnOff());
-    return FileError::FromWin32(static_cast<DWORD>(status), key);
+    return slipway::FileError::FromWin32(static_cast<DWORD>(status), key);
 }
 
-std::optional<FileError> ExplorerShortcut::TurnOff() const
+std::optional<slipway::FileError> ExplorerShortcut::TurnOff() const
 {
     return IsOurs(ReadCommand(m_root / CommandKey)) ? Remove() : std::nullopt;
 }
@@ -103,7 +103,7 @@ std::wstring ExplorerShortcut::Command() const
     return std::format(L"\"{}\"", m_program.wstring());
 }
 
-std::optional<FileError> ExplorerShortcut::Remove() const
+std::optional<slipway::FileError> ExplorerShortcut::Remove() const
 {
     auto key = m_root / CommandKey;
     LSTATUS status = RegDeleteKeyW(HKEY_CURRENT_USER, key.c_str());
@@ -121,7 +121,7 @@ std::optional<FileError> ExplorerShortcut::Remove() const
     {
         return std::nullopt;
     }
-    return FileError::FromWin32(static_cast<DWORD>(status), key);
+    return slipway::FileError::FromWin32(static_cast<DWORD>(status), key);
 }
 
 } // namespace skerry

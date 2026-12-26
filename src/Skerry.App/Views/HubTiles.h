@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Controls/WheelScrolling.h"
+#include "Slipway/Controls/WheelScrolling.h"
 #include "Shell/ThumbnailService.h"
 #include "ViewModels/FolderLooks.h"
 #include "ViewModels/HubViewModel.h"
@@ -18,8 +18,8 @@ public:
         IconProvider& icons;
         FolderLooks& looks;
         ThumbnailService& thumbnails;
-        WheelScrolling& scrolling;
-        ErrorReporter& errors;
+        slipway::WheelScrolling& scrolling;
+        slipway::ErrorReporter& errors;
     };
     struct Actions
     {
@@ -66,9 +66,10 @@ private:
     [[nodiscard]] FrameworkElement CreateNote(const HubViewModel::Tile& tile);
     [[nodiscard]] FrameworkElement CreateDrives(const HubViewModel::Tile& tile);
     [[nodiscard]] FrameworkElement CreateRecent(const HubViewModel::Tile& tile);
-    void ShowRecent(StackPanel const& lines, const Result<std::vector<HubItem>>& items);
+    [[nodiscard]] FrameworkElement CreateSystem(const HubViewModel::Tile& tile);
+    void ShowRecent(StackPanel const& lines, const slipway::Result<std::vector<HubItem>>& items);
     // A plate with a title. The title opens the menu, so that it can be reached without a mouse.
-    [[nodiscard]] FrameworkElement CreateWidget(const HubViewModel::Tile& tile, Icon icon,
+    [[nodiscard]] FrameworkElement CreateWidget(const HubViewModel::Tile& tile, slipway::IconName icon,
                                                 const wchar_t* title, FrameworkElement const& content) const;
     [[nodiscard]] winrt::Microsoft::UI::Xaml::Controls::ScrollView CreateScroller(
         winrt::Microsoft::UI::Xaml::UIElement const& content) const;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "ViewModels/FileOperationsViewModel.h"
 
 namespace skerry
@@ -48,7 +48,7 @@ void RefuseDrop(winrt::Microsoft::UI::Xaml::DragEventArgs const& args);
 // Lets area accept files, also from other programs. frame is laid around the target. It has to lie in a
 // Canvas.
 void EnableFileDrop(winrt::Microsoft::UI::Xaml::UIElement const& area,
-                    winrt::Microsoft::UI::Xaml::FrameworkElement const& frame, ErrorReporter& errors,
+                    winrt::Microsoft::UI::Xaml::FrameworkElement const& frame, slipway::ErrorReporter& errors,
                     FindDropOffer findOffer);
 
 } // namespace skerry

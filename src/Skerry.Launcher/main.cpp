@@ -6,11 +6,11 @@
 #include <Windows.h>
 #include <wil/result.h>
 
-#include "Language/Language.h"
-#include "Platform/EmbeddedProgram.h"
-#include "Platform/KnownFolders.h"
+#include "Slipway.Core/Language/Language.h"
+#include "Language/Texts.h"
+#include "Slipway.Core/Platform/EmbeddedProgram.h"
 #include "Platform/ProgramLayout.h"
-#include "Platform/ProgramStart.h"
+#include "Slipway.Core/Platform/ProgramStart.h"
 
 namespace
 {
@@ -20,25 +20,25 @@ std::wstring StartSkerry(const std::wstring& arguments)
 {
     using namespace skerry;
 
-    UseLanguage(ChooseLanguage({}, WindowsLanguages()));
-    std::filesystem::path folder = ProgramDirectory();
-    if (const auto embedded = FindEmbeddedProgram())
+    slipway::UseLanguage(slipway::ChooseLanguage({}, slipway::WindowsLanguages()));
+    std::filesystem::path folder = slipway::ProgramDirectory();
+    if (const auto embedded = slipway::FindEmbeddedProgram())
     {
-        folder = UnpackedProgramDirectory() / embedded->id;
-        if (const auto error = Unpack(*embedded, folder))
+        folder = slipway::UnpackedProgramDirectory(Identity) / embedded->id;
+        if (const auto error = slipway::Unpack(Identity, *embedded, folder))
         {
             return error->Message();
         }
     }
-    const auto program = folder / AppFolderName / ProgramName;
-    const auto error = StartProgram(program, arguments);
+    const auto program = folder / slipway::AppFolderName / slipway::ProgramFileName(Identity);
+    const auto error = slipway::StartProgram(program, arguments);
     if (!error)
     {
         return {};
     }
     // Usually because somebody started this program from within the zip file.
-    return error->kind == FileErrorKind::NotFound ? CurrentTexts().programMissing(program.wstring())
-                                                  : error->Message();
+    return error->kind == slipway::FileErrorKind::NotFound ? CurrentTexts().programMissing(program.wstring())
+                                                           : error->Message();
 }
 
 int ShowError(const std::wstring& message)
@@ -61,11 +61,11 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR arguments, _I
     }
     catch (const wil::ResultException& error)
     {
-        return ShowError(skerry::CurrentTexts().windowsError(
+        return ShowError(slipway::CurrentTexts().windowsError(
             std::format(L"0x{:08X}", static_cast<uint32_t>(error.GetErrorCode()))));
     }
     catch (const std::exception&)
     {
-        return ShowError(skerry::CurrentTexts().unknownError());
+        return ShowError(slipway::CurrentTexts().unknownError());
     }
 }

@@ -4,15 +4,12 @@
 #include <string>
 #include <string_view>
 
+#include "Slipway.Core/Domain/FolderPath.h"
+
 namespace skerry
 {
 
-// An order of paths that, like Windows, ignores upper and lower case.
-struct PathLess
-{
-    using is_transparent = void;
-    [[nodiscard]] bool operator()(std::wstring_view left, std::wstring_view right) const noexcept;
-};
+using slipway::PathLess;
 
 // Something the user has chosen for single folders.
 template <typename Value> using PathMap = std::map<std::wstring, Value, PathLess>;

@@ -50,7 +50,7 @@ public:
         const wchar_t* id;
         // Lines separate entries of different groups.
         int group;
-        Phrase<> Texts::* text;
+        slipway::Phrase<> Texts::* text;
     };
     [[nodiscard]] static const Description& Describe(MenuEntry entry);
     // For entries of other programs.
@@ -76,6 +76,8 @@ public:
 
     [[nodiscard]] bool IsVisible(std::wstring_view id) const;
     void Show(std::wstring_view id, bool isVisible);
+    // Everything that All lists.
+    void ShowAll(bool areVisible);
 
 private:
     UserSettings& m_settings;

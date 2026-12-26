@@ -1,304 +1,309 @@
-# Architektur
+# Architecture
 
-Verzeichnis: welche Klasse ist wofür zuständig. Vor jeder neuen Klasse hier nachsehen und Neues eintragen.
+A directory of which class is responsible for what. Look here before writing a new class, and add new ones.
 
-Abhängigkeiten gehen nur in eine Richtung: `Views` → `ViewModels` → `Skerry.Core`. Core kennt weder XAML noch die App.
+Dependencies go in one direction only: `Views` → `ViewModels` → `Skerry.Core`. Core knows neither XAML nor the app.
 
-## Skerry.Core (`src/Skerry.Core`, Namespace `skerry`)
+What other programs need as well (windows, colors, controls, the settings page, updates, file operations and more) is in the shared base **Slipway**, a repository of its own. Skerry builds with the folder `../Slipway` if there is one (`Directory.Build.props`), otherwise and for packages with the submodule `external/Slipway`. Its directory is `docs/parts.md` there. Slipway does not know Skerry. `Slipway.Core` is compiled into `Skerry.Core`, `Slipway` into `Skerry.App`.
 
-| Datei | Aufgabe |
+## Skerry.Core (`src/Skerry.Core`, namespace `skerry`)
+
+| File | Purpose |
 |---|---|
-| `Platform/PlatformCapabilities` | Einzige Stelle, die nach der Windows-Version fragt. Aufrufer fragen nach einer Fähigkeit, nie nach einer Versionsnummer. |
-| `Platform/Logger` | Schreibt das Protokoll, eine UTF-8-Datei pro Tag. Aus jedem Thread nutzbar. |
-| `Platform/KnownFolders` | Pfade besonderer Ordner: Protokolle, Updates, Benutzerordner und Programmordner. |
-| `Platform/ShellThread` | Eigener STA-Thread mit Nachrichtenschleife für Aufrufe an die Windows-Shell. |
-| `Platform/MouseSettings` | Mausrad-Einstellung von Windows. |
-| `Platform/Utf8` | Umwandlung zwischen UTF-8 und Windows-Text. |
-| `Platform/Json` | JSON lesen, für Einstellungen und Antworten von GitHub. |
-| `Platform/HttpsRequest` | Einzige Stelle mit Internetzugriff. Nur HTTPS, nur für Updates und die Symbole von Webseiten im Hub. |
-| `Platform/ProgramStart` | Programme starten und auf ihr Ende warten. |
-| `Platform/EmbeddedProgram` | Der Programmordner, der in der einzelnen `.exe` steckt: finden und auspacken. |
-| `Platform/ProgramLayout` | Aufbau des fertigen Programmordners: `Skerry.exe` und daneben der Ordner `app`. |
-| `Language/Texts` | Alle Texte der Oberfläche als eine Struktur, dazu eine Datei pro Sprache (`German.cpp`, `English.cpp` …). |
-| `Language/Phrase` | Ein Text mit Platzhaltern. Fehlt in einer Übersetzung ein Text oder Platzhalter, bricht das Bauen ab. |
-| `Language/Language` | Liste der Sprachen, Auswahl nach Einstellung oder Windows, `CurrentTexts()` für den Zugriff. |
-| `Domain/VersionNumber` | Versionsnummer lesen und vergleichen. |
-| `Updates/UpdateService` | Fragt GitHub nach der neuesten Version und lädt sie herunter, nur auf Klick. |
-| `Updates/Release` | Liest die Antwort von GitHub und lehnt alles Unerwartete ab. |
-| `Updates/CheckedFile` | Schreibt eine neue Datei und prüft ihre SHA-256-Prüfsumme. |
-| `Updates/UpdateInstaller` | Tauscht die Programmdateien aus und legt sie bei Fehlern zurück. |
-| `Updates/StartOptions` | Startparameter, mit denen sich alte und neue Version beim Update gegenseitig starten. |
-| `Domain/Result`, `Domain/FileError` | Rückgabewert mit erwartbarem Fehler. `FileError` übersetzt als einzige Stelle Windows-Fehlercodes. |
-| `Domain/FolderPath` | Geprüfter, vollständiger Ordnerpfad. Versteht Eingaben der Adressleiste. `ToExtendedPath` hebt die Längengrenze auf, `IsSamePath` vergleicht Pfade wie Windows, `NameIn` liefert den letzten Teil. |
-| `Domain/FileItem` | Ein Eintrag eines Ordners. |
-| `Domain/SortOrder` | Sortierung: Ordner zuerst, Zahlen natürlich (2 vor 10). |
-| `Domain/NavigationHistory` | Besuchte Ordner für Zurück und Vorwärts. |
-| `Domain/PinnedFolder` | Ein Ordner im Schnellzugriff: Name und Pfad. |
-| `Domain/PathMap` | Etwas, das der Benutzer für einzelne Ordner gewählt hat. Vergleicht Pfade wie Windows und zieht beim Umbenennen mit. |
-| `Domain/FolderArrangement`, `Domain/FolderLook` | Ansicht und Sortierung eines Ordners; Farbe, Symbol oder eigenes Bild eines Ordners. |
-| `Domain/FolderDrawing` | Färbt die Ordnerzeichnung (SVG) um und setzt ein Symbol darauf. |
-| `Domain/HubItem`, `Domain/HubGrid` | Eine Kachel des Hubs; Lage aller Kacheln im Raster, der Reihe nach oder frei. |
-| `Domain/TypeAhead` | Findet den Eintrag, der mit den getippten Buchstaben beginnt. |
-| `Domain/FileItemFormatter` | Größe, Datum und Typ eines Eintrags als Text, dazu die Beschreibung der Auswahl für die Fußzeile. |
-| `FileSystem/DirectoryReader` | Liest einen Ordner. Blockiert, daher nie im UI-Thread aufrufen. |
-| `FileSystem/DirectoryWatcher` | Meldet, dass sich in einem Ordner etwas geändert hat, egal durch welches Programm. |
-| `FileSystem/TextStart` | Liest den Anfang einer Textdatei für die Vorschau. |
-| `FileSystem/FolderSearch` | Sucht einen Namen in einem Ordner mit allen Unterordnern. Meldet Treffer in Portionen und zählt, was sich nicht lesen ließ. |
-| `Domain/DropAction` | Entscheidet beim Ablegen zwischen Kopieren und Verschieben. |
-| `Domain/EntryGrid` | Berechnet, wo die Einträge eines Ordners liegen, auch die außerhalb des Bildschirms. |
-| `Domain/FileName` | Regeln für Dateinamen, dazu der Vergleich für die Suche. |
-| `Domain/BatchNames` | Neue Namen für mehrere Einträge und eine Reihenfolge, in der keiner auf einen noch belegten Namen trifft. |
-| `Domain/SectionHeights` | Verteilt die Höhe der Seitenleiste auf ihre Abschnitte. |
-| `FileSystem/DriveReader` | Laufwerke und in Windows verbundene Netzwerkorte auflisten und ihren Speicherplatz lesen. Durchsucht nie das Netzwerk. |
-| `Operations/FileOperationService` | Einzige Stelle, die Dateien verändert: kopieren, verschieben, umbenennen, löschen, Ordner anlegen, rückgängig. |
-| `Operations/OperationRecorder` | Zeichnet auf, was Windows bei einem Vorgang wirklich getan hat, und bricht ab, bevor etwas ungefragt endgültig gelöscht wird. Nur `FileOperationService` benutzt ihn. |
-| `Shell/FileClipboard` | Dateien ausschneiden, kopieren und einfügen, auch im Austausch mit dem Explorer. |
-| `Shell/ThumbnailLoader` | Lädt und skaliert ein Vorschaubild oder Symbol. Kleine Bilder mit harten Kanten. Bilder liest Skerry selbst, den Rest liefert Windows. |
-| `Shell/ThumbnailService` | Hintergrund-Threads, Reihenfolge (neueste Anfrage zuerst) und Cache für Vorschaubilder. Langsame Vorschauen haben eigene Threads. |
-| `Shell/DesktopWallpaper` | Hintergrundbild des Desktops je Monitor, verkleinert und weichgezeichnet. |
-| `Shell/FileLauncher` | Öffnet Dateien im Standardprogramm, dazu die Windows-Dialoge „Öffnen mit“ und „Eigenschaften“. |
-| `Shell/ShellContextMenu` | Klassisches Windows-Menü mit den Einträgen anderer Programme. |
-| `Shell/ShellItems` | Übersetzt Pfade in die Objekte der Windows-Shell. |
-| `Shell/QuickAccessService` | Liest die angehefteten Ordner aus dem Schnellzugriff von Windows, zum Importieren. Ändert dort nichts. |
-| `Shell/HubSources` | Quellen für den Hub: Desktop, zuletzt verwendete Dateien und das Ziel eines Pfads. |
-| `Shell/IconStore` | Kopien eigener Symbole unter `%LOCALAPPDATA%\Skerry\icons`, verkleinert und als PNG. |
-| `Shell/ExplorerShortcut` | Win+E auf Skerry umleiten und zurück, nur für den aktuellen Benutzer. Einträge anderer Programme bleiben unberührt. |
-| `Shell/FileChooser` | Windows-Dialoge zum Auswählen von Dateien und Ordnern. |
-| `Websites/WebAddress` | Prüft die Adresse einer Webseite. Etwas anderes, etwa ein Programm, lässt sich damit nicht öffnen. |
-| `Websites/PageHead` | Findet in einer Webseite die Adressen ihrer Symbole und ihren Namen. |
-| `Websites/WebsiteDetails` | Lädt Symbol und Namen einer Webseite, nur beim Anlegen oder Ändern der Kachel und nur von dieser Webseite. |
-| `Settings/SettingsStore` | Liest und schreibt `settings.json`. Unbekannte Einträge bleiben erhalten. Beim Speichern wird nur geschrieben, was sich geändert hat, damit sich mehrere Fenster nicht gegenseitig überschreiben. |
+| `Platform/KnownFolders` | Paths of special folders: logs, updates, the user's folders and the program folder. |
+| `Platform/SystemMonitor` | Measures processor, memory, graphics card and network through Windows and the graphics driver, without administrator rights. |
+| `Platform/ProgramLayout` | Layout of the finished program folder: `Skerry.exe` with the folder `app` next to it. |
+| `Language/Texts` | All texts of the interface as one structure, with one file per language (`German.cpp`, `English.cpp` …). |
+| `Domain/FileItem` | One entry of a folder. |
+| `Domain/SortOrder` | Sorting: folders first, numbers in natural order (2 before 10). |
+| `Domain/NavigationHistory` | Visited folders for Back and Forward. |
+| `Domain/PinnedFolder` | A folder in the quick access: name and path. |
+| `Domain/PathMap` | Something the user has chosen for single folders. Compares paths like Windows and follows when a folder is renamed. |
+| `Domain/FolderArrangement`, `Domain/FolderLook` | View and sorting of a folder; color, symbol or own picture of a folder. |
+| `Domain/FolderDrawing` | Recolors the drawing of a folder (SVG) and puts a symbol on it. |
+| `Domain/IconOutline` | Draws an outline around the content of an own symbol that follows its shape. |
+| `Domain/IconContent` | Cuts small symbols out of the empty frame that Windows draws around them, and recognizes symbols that are only black or only white. |
+| `Domain/HubItem`, `Domain/HubGrid` | A tile of the hub; the position of all tiles in the grid, one after the other or free. |
+| `Domain/SystemOptions`, `Domain/SystemReading` | What a system widget shows, and one measurement of it, with amounts, data rates and temperatures as text. |
+| `Domain/TransferSpeed` | How fast a transfer gets on and how long it still takes. |
+| `Domain/TypeAhead` | Finds the entry that begins with the typed letters. |
+| `Domain/FileItemFormatter` | Size, date and type of an entry as text, and the description of the selection for the status bar. |
+| `FileSystem/DirectoryReader` | Reads a folder, or the shares of a server (`\\\\server`). Blocks, so never call it on the UI thread. |
+| `FileSystem/DirectoryWatcher` | Reports that something in a folder has changed, whichever program did it. |
+| `FileSystem/TextStart` | Reads the beginning of a text file for the preview. |
+| `FileSystem/FolderSearch` | Searches a folder and all its subfolders for a name. Reports matches in portions and counts what could not be read. |
+| `Domain/DropAction` | Decides between copying and moving when something is dropped. |
+| `Domain/EntryGrid` | Calculates where the entries of a folder are, including those outside the screen. |
+| `Domain/FileTypes` | Which files are pictures, and which the large preview shows as a picture or text. Fixed lists; only the name decides. |
+| `Domain/BatchNames` | New names for several entries, and an order in which none meets a name that is still in use. |
+| `Domain/SectionHeights` | Divides the height of the sidebar among its sections. |
+| `Domain/SectionOrder` | Completes and cleans up a stored order. |
+| `FileSystem/DriveReader` | Lists drives and, on request (`showsNetworkDrives`, off by default), network places connected in Windows, and reads their free space. Never searches the network. |
+| `Shell/FileClipboard` | Cuts, copies and pastes files, also in exchange with the Explorer. |
+| `Shell/ThumbnailLoader` | Loads and scales a thumbnail or symbol. Small pictures get hard edges. Skerry reads pictures itself, Windows supplies the rest. |
+| `Shell/ThumbnailService` | Background threads, order (newest request first) and cache for thumbnails. Slow previews have threads of their own. |
+| `Shell/FileLauncher` | Opens files in their default program or as administrator, and the terminal in a folder, plus the Windows dialogs "Open with" and "Properties". |
+| `Shell/LinkTarget` | Finds the file a shortcut leads to, without searching for targets that were moved. |
+| `Shell/ShellMenu` | The menu of Windows for files, a folder or the empty area: shows it, reads its entries and runs one of them. |
+| `Shell/ShellContextMenu` | The classic Windows menu behind "More options", based on `ShellMenu`. |
+| `Shell/ForeignEntry` | A menu entry of another program, with an identifier to recognize it again. |
+| `Shell/ForeignMenu` | Fetches and runs foreign entries through the helper process, see [Foreign menu entries](#foreign-menu-entries). |
+| `Shell/MenuHost` | The other side of `ForeignMenu`, runs in the helper process. |
+| `Shell/MenuMessages` | Messages between the two, with checks of all lengths. |
+| `Shell/NewFileTypes` | Kinds of files that Windows offers under "New". |
+| `Shell/ProgramChoices` | Programs that can open a file. |
+| `Shell/QuickAccessService` | Reads the pinned folders from the quick access of Windows, to import them. Changes nothing there. |
+| `Shell/CloudFolders` | Finds folders that programs such as Nextcloud and OneDrive have registered in Windows, and the drive of Google Drive. Reads neither their content nor the network. |
+| `Shell/SvgImage` | Draws SVG files with Direct2D as thumbnails, because Windows has none for them. Direct2D leaves out text and filters. |
+| `Shell/HubSources` | Sources for the hub: the desktop, recently used files and the target of a path. |
+| `Shell/IconStore` | Copies of own symbols in `%LOCALAPPDATA%\Skerry\icons`, scaled down and as PNG. |
+| `Shell/PngImage` | Pixels as PNG. |
+| `Shell/ExplorerShortcut` | Redirects Win+E to Skerry and back, for the current user only. Entries of other programs stay untouched. |
+| `Websites/WebAddress` | Checks the address of a website. Anything else, such as a program, cannot be opened with it. |
+| `Websites/PageHead` | Finds the addresses of its symbols and its name in a web page. |
+| `Websites/WebsiteDetails` | Loads the symbol and name of a website, only when its tile is created or changed and only from that website. |
+| `Settings/SettingsStore` | Reads and writes `settings.json`. Unknown entries are kept. Saving writes only what has changed, so that several windows do not overwrite each other. |
 
 ## Skerry.App (`src/Skerry.App`)
 
-| Datei | Aufgabe |
+| File | Purpose |
 |---|---|
-| `App.xaml` | Programmstart: baut die Dienste, öffnet das Hauptfenster, meldet Startfehler. |
-| `Composition/AppServices` | Erzeugt alle langlebigen Dienste einmal beim Start. Klassen erhalten nur die Dienste, die sie brauchen. |
-| `Composition/ErrorReporter` | Grenze für unerwartete Fehler: protokollieren und anzeigen. Die Meldung läuft in einem eigenen Thread, weil ein Fehler mitten im Layout auftreten kann. `Guard` umschließt Befehle und Ereignisse der Oberfläche, `Handler` macht daraus einen Ereignis-Handler einer Ansicht. |
-| `Composition/UiThread` | `PostToUiThread` bringt Ergebnisse von Hintergrund-Threads in den UI-Thread. |
-| `Composition/ProgramLanguage` | Setzt beim Start die Sprache für Skerry, Windows-Dialoge und WinUI. |
-| `Composition/UpdateInstallation` | Installiert diese Version über eine andere. Läuft statt des Hauptfensters. |
-| `Composition/UserSettings` | Die Einstellungen zur Laufzeit. Gemeinsam genutzt, speichert Änderungen gesammelt kurz danach und beim Schließen. War die Datei beim Start gesperrt, wird sie nicht überschrieben. |
-| `ViewModels/ViewOptions` | Alle Größen, die der Benutzer ändern kann (`SizeKind`: Kacheln, Zeilen, Seitenleiste, Hub und weitere). |
-| `ViewModels/FolderArrangements` | Ansicht und Sortierung je Ordner, oder für alle gemeinsam, wenn das Merken abgeschaltet ist. |
-| `ViewModels/FolderLooks` | Farbe und Symbol je Ordner. Liefert das passende Icon. |
-| `ViewModels/HubViewModel` | Die Kacheln des Hubs: anlegen, ändern, sortieren, platzieren, auf Seiten verteilen, aus dem Desktop übernehmen. Der Bearbeitungsmodus merkt sich den alten Stand zum Verwerfen. |
-| `ViewModels/ThumbnailBitmap` | Macht aus einem Vorschaubild ein Bild für XAML. |
-| `ViewModels/MenuOptions` | Welche Einträge des Rechtsklickmenüs der Benutzer sehen will. |
-| `ViewModels/WindowParts` | Welche Teile des Fensters der Benutzer sehen will. |
-| `ViewModels/HiddenEntries` | Liste ausgeblendeter Dinge in den Einstellungen, für `MenuOptions` und `WindowParts`. |
-| `ViewModels/UpdateViewModel` | Schritte eines Updates (suchen, laden, installieren) für die Einstellungen. Gehört zum Programm, damit ein Download beim Schließen der Seite weiterläuft. |
-| `ViewModels/FolderViewModel` | Zustand der Ordneransicht: Navigation, Laden, Sortierung, Meldungen, Vorschaubilder der sichtbaren Einträge. |
-| `ViewModels/FileOperationsViewModel` | Auswahl, Zwischenablage und Rückgängig. Startet Dateivorgänge und meldet ihr Ergebnis. |
-| `ViewModels/FilePreview` | Lädt die große Vorschau einer Datei: Bild oder Anfang des Textes. Inhalte aus der Cloud liest es nie. |
-| `ViewModels/FolderTabs` | Die offenen Tabs. Jeder hat eigenen Ordner, Auswahl, Suche und Befehle, Rückgängig gilt für alle gemeinsam. |
-| `ViewModels/FileItemViewModel` | Ein Eintrag, wie die Oberfläche ihn anzeigt. |
-| `ViewModels/SidebarViewModel` | Der eigene Schnellzugriff von Skerry (anheften, lösen, sortieren, aus Windows importieren), die Ordner von „Dieser PC“ und die Laufwerke, dazu `PinnedFolderViewModel` und `DriveViewModel` für je einen Eintrag. |
-| `ViewModels/TargetActions` | Aktionen für ein Ziel (Auswahl, Kachel der Seitenleiste oder offener Ordner), die keine Dateien ändern: öffnen, anheften, Pfad kopieren, Eigenschaften. |
-| `ViewModels/ShortcutText` | Tastenkürzel als Text, mit den Tastennamen der Sprache. |
-| `ViewModels/CommandRegistry` | Alle Befehle mit Name, Symbol, Tastenkürzel und Bedingung. `ForTarget` liefert einen Befehl für ein anderes Ziel als die Auswahl. Knöpfe, Menüs und Tasten verweisen nur darauf. |
-| `Views/MainWindow` | Hauptfenster. Verbindet Fensterrahmen, Tabs und Seitenleiste und zeigt die Ordneransicht des aktiven Tabs. Dessen Adressleiste, die Suche und die Knöpfe „Ansicht“ und „Einstellungen“ stehen in der Titelleiste. |
-| `Views/AddressBarView` | Navigation und Adressfeld. Jeder Tab hat eine eigene. |
-| `Views/SearchView` | Suchfeld in der Titelleiste. Gilt für den aktiven Tab. Wird breiter, solange es benutzt wird. |
-| `Views/TabStripView` | Zeile mit den Tabs, nur ab zwei Tabs sichtbar. |
-| `Views/FolderView` | Ein Tab: Ordnerinhalt und Fußzeile, dazu Tastenkürzel und Meldungen. Seine Adressleiste (`Toolbar`) zeigt `MainWindow` in der Titelleiste. |
-| `Views/PaneState` | Ob ein Tab aktiv ist, in der geteilten Ansicht daneben liegt oder verborgen ist. |
-| `Views/ContextMenu` | Legt fest, welche Befehle ein Rechtsklick auf Einträge, freie Fläche oder Seitenleiste anbietet. |
-| `Views/FolderItemsView` | Die Einträge eines Ordners in allen drei Ansichten, mit Spaltenköpfen. |
-| `Views/ViewOptionsView` | Auswahl von Ansicht, passenden Größen und Sortierung. |
-| `Views/SidebarView` | Seitenleiste mit drei Abschnitten, die sich einklappen lassen. Zeigt den Schnellzugriff in der Form, die in den Einstellungen gewählt ist. |
-| `Views/EntryDragging` | Zieht Dateien aus der Liste und entscheidet, wo in einem Eintrag das möglich ist. |
-| `Views/DetailsColumns` | Breite der Spalten in der Detailansicht, und welche genug Platz haben. |
-| `Views/SettingsView` | Seite mit den Einstellungen, nach Themen geordnet, und „Über Skerry“. Baut immer nur das gewählte Thema. Liegt an der Stelle des aktiven Tabs, der solange pausiert. |
-| `Views/HubView` | Der Hub, die eigene Startseite. Liegt wie die Einstellungen an der Stelle des aktiven Tabs. |
-| `Views/HubTiles` | Baut das Aussehen der einzelnen Kacheln und Widgets. |
-| `Views/HubEditing` | Kacheln im Bearbeitungsmodus auswählen, einzeln oder gemeinsam verschieben und in der Größe ändern, mit Maus oder Tastatur. |
-| `Views/HubRectangle` | Im Bearbeitungsmodus mehrere Kacheln mit einem Rahmen auswählen. |
-| `Views/HubItemDialog` | Fragt nach Name und Adresse einer Kachel. |
-| `Views/FolderLookDialog` | Auswahl von Farbe, Symbol oder Bild für einen Ordner. |
-| `Views/PreviewDialog` | Große Vorschau mit der Leertaste. Pfeiltasten wechseln zum nächsten Eintrag. |
-| `Views/BatchRenameDialog` | Fragt nach neuen Namen für mehrere Einträge und zeigt vorher das Ergebnis. |
-| `Views/ShortcutOverview` | Liste aller Tastenkürzel in den Einstellungen. |
-| `Views/AppearanceView` | Auswahl von Theme, Farbstil, eigenen Farben und Hell/Dunkel, Teil der Einstellungen. |
-| `Views/QuickAccessView` | Form des Schnellzugriffs und die Listen zum Aufräumen und Importieren, Teil der Einstellungen. |
-| `Views/WindowShadow` | Eigener Fensterschatten unter Windows 10, aus vier schmalen Fenstern. Nur `WindowFrame` benutzt ihn. |
-| `Views/WindowFrame` | Ersetzt Titelleiste und Rahmen von Windows. Einzige Stelle der App mit Fenster-Handles. |
-| `Controls/WindowTitleBar` | Aussehen der Leiste oben mit Titel und Fensterknöpfen. `WindowFrame` verbindet sie mit dem Fenster. |
-| `Controls/WheelScrolling` | Schnelles Scrollen mit dem Mausrad, für alle scrollbaren Bereiche, mit einstellbarer Geschwindigkeit. |
-| `Controls/TileReordering` | Kacheln per Maus oder Strg+Umschalt+Pfeil umsortieren. |
-| `Controls/CommandButton` | Macht aus einem Knopf einen Symbolknopf für einen Befehl. |
-| `Controls/CommandMenu` | Baut ein Menü im Skerry-Design. Der gewählte Befehl läuft erst, wenn das Menü zu ist. |
-| `Controls/InstantToolTip` | Zeigt einen Tooltip ohne Wartezeit. |
-| `Controls/MiddleClick` | Mittlere Maustaste, etwa zum Öffnen und Schließen von Tabs. |
-| `Controls/RenameBox` | Eingabefeld für einen neuen Namen. |
-| `Controls/DeletionQuestion` | Rückfrage vor dem endgültigen Löschen. |
-| `Controls/FileDrag` | Dateien ablegen, auch von anderen Programmen. |
-| `Controls/SelectionRectangle` | Einträge mit einem Rahmen auswählen, der mit der Maus aufgezogen wird. |
-| `Controls/ItemsFocus` | Tastaturfokus in einer Liste, deren Einträge sich ändern. |
-| `Controls/EntryGridLayout` | Ordnet die Einträge nach `EntryGrid` an. Ersetzt die Layouts von WinUI, die beim Verkleinern abstürzen konnten. |
-| `Controls/HubLayout` | Ordnet die Kacheln des Hubs nach `HubGrid` an. |
-| `Controls/SectionStack` | Ordnet die Abschnitte der Seitenleiste an und legt ihre Höhen in einem Durchgang fest. Grenzen, die ein Ereignis nachträglich ändert, ließen WinUI abstürzen. |
-| `Controls/SectionResizing` | „Freistellen“ und „Fixieren“ der Höhe eines Abschnitts. |
-| `Controls/SplitPanes` | Teilt den Inhalt in zwei Hälften mit verschiebbarer Grenze. |
-| `Controls/Dialog` | Dialoge im Skerry-Design. `DialogQueue` zeigt sie nacheinander, weil WinUI bei zweien zugleich einen Fehler auslöst. `ShowForm` ergänzt die Eingabetaste und die Prüfung der Felder. |
-| `Controls/PageClosing` | Schließen einer Seite (Einstellungen, Hub) per Knopf und Esc. |
-| `Controls/StyledElements` | Texte und Symbole mit einem Stil aus `Themes`, wenn der Code sie erzeugt. |
-| `Controls/ColorButton` | Knopf, der eine frei wählbare Farbe zeigt und ändert. |
-| `Controls/RepeaterElements` | Findet den Eintrag zu einem Element oder einer Position in einem `ItemsRepeater` und scrollt zu einem Eintrag. |
-| `Controls/CollapsibleSections` | Überschriften, die ihren Inhalt ein- und ausklappen, in Seitenleiste und Einstellungen. Merkt sich den Zustand. |
-| `Controls/ValueSlider` | Schieberegler mit Name und Wert. Ein Doppelklick setzt ihn zurück. |
-| `Controls/SizeSlider` | `ValueSlider` für eine der Größen aus `ViewOptions`. |
-| `Controls/WheelSizing` | Strg und Mausrad ändern eine Größe aus `ViewOptions`. |
-| `Controls/SettingsCard` | Karten, Hinweise, Auswahlfelder und Knöpfe der Einstellungsseite. |
-| `Controls/SwitchButton` | Zeile mit Name und Schalter. |
-| `Controls/ChoiceButton` | Auswahlfeld, das wie eine Kachel aussieht. |
-| `Themes/ThemeResource` | Zugriff auf Größen und Stile aus `Themes`, wenn der Code sie braucht. |
-| `Themes/ColorStyles` | Farbwerte aller Farbstile. Reine Daten: Ein neuer Stil ist nur ein neuer Eintrag, die Tests prüfen ihn automatisch. `CreatePalette` leitet aus vier selbst gewählten Farben alle übrigen ab. |
-| `Themes/WindowThemes` | Die Themes: woraus die Flächen bestehen (deckend oder Glas). Reine Daten, mit jedem Farbstil kombinierbar. `ApplyTheme` rechnet beides zusammen, `TextBackgrounds` nennt alle Flächen, auf denen Text liegen kann. |
-| `Themes/GlassMaterial` | Was Glas mit den Farben dahinter macht: Tönung, Helligkeitsgrenzen, Sättigung, Unschärfe. Reine Rechnung, damit die Tests den Kontrast auf Glas prüfen können. |
-| `Themes/GlassEffect` | Dieselbe Rechnung als Effekt für die Grafikkarte, zusammen mit dem Weichzeichner. |
-| `Themes/GlassBrush` | Pinsel für Flächen aus Glas, die zeigen, was im Fenster hinter ihnen liegt. |
-| `Themes/WindowBackdrop` | Hintergrund des Fensters: durchsichtig, nötig für runde Ecken unter Windows 10, oder Glas mit dem Bildschirm dahinter. |
-| `Themes/DesktopGlass` | Entscheidet, was hinter dem Glas des Fensters zu sehen ist, siehe [Glas](#glas). |
-| `Themes/FolderChoices.h` | Farben und Symbole, die für Ordner zur Wahl stehen. |
-| `Themes/DriveTemplates.xaml` | Aussehen eines Laufwerks, in Seitenleiste und Hub. |
-| `Themes/ThemeService` | Einzige Stelle, die Farben und Theme umschaltet. Füllt die Pinsel aus `Colors.xaml` und merkt sich die Wahl in `UserSettings`. |
-| `Themes/BackgroundImage` | Das Hintergrundbild, das der Benutzer gewählt hat. |
-| `Themes/Colors.xaml` | Pinsel nach Bedeutung, ohne Farbwerte. Nur der Kontrastmodus ist hier festgelegt, er kommt von Windows. |
-| `Themes/Metrics.xaml` | Größen, Abstände, Radien, Schriften. |
-| `Themes/IconButton.xaml` | Aussehen aller Knöpfe, die nur ein Symbol zeigen (Fenster, Werkzeugleiste). |
-| `Themes/Tile.xaml`, `Themes/Section.xaml`, `Themes/Sidebar.xaml`, `Themes/Choice.xaml`, `Themes/ColumnHeader.xaml`, `Themes/Dialog.xaml`, `Themes/Menu.xaml`, `Themes/Settings.xaml`, `Themes/Hub.xaml`, `Themes/Pane.xaml`, `Themes/SelectionFrame.xaml` | Aussehen und Zustände der Kacheln, der einklappbaren Überschriften, der Seitenleiste, der Auswahlfelder, der Spaltenköpfe, der Dialoge, der Menüs, der Einstellungen, des Hubs und der geteilten Ansicht. |
-| `ProgramVersion.h` | Einzige Stelle für die Versionsnummer. |
-| `Skerry.rc` | Programmsymbol und Versionsangaben der `.exe`. Quelle des Symbols ist `assets/icons/app/skerry.svg`, die `.ico` daneben ist daraus erzeugt (16 bis 256 Pixel). `docs/design/skerry-logo.svg` ist das Logo als einzelne Datei zum Weitergeben. |
-| `Themes/IconProvider` | Einzige Stelle, die Icon-Dateien kennt. Ordnet auch Dateitypen ihre Icons zu. Neue Icons zusätzlich in `Skerry.App.vcxproj` eintragen. |
+| `App.xaml` | Program start: builds the services, opens the main window, reports errors during the start. |
+| `Composition/AppServices` | Creates all long-lived services once at the start. Classes receive only the services they need. |
+| `ViewModels/ViewOptions` | All sizes the user can change (`SizeKind`: tiles, rows, sidebar, hub and more). |
+| `ViewModels/FolderArrangements` | View and sorting per folder, or shared by all if remembering is turned off. |
+| `ViewModels/FolderLooks` | Color and symbol per folder. Supplies the matching icon. |
+| `ViewModels/HubViewModel` | The tiles of the hub: create, change, sort, place, spread over pages, take over from the desktop. The edit mode remembers the previous state so that changes can be discarded. |
+| `ViewModels/MenuOptions` | Which entries of the context menu the user wants to see and in which order, including those of other programs. |
+| `ViewModels/WindowParts` | Which parts of the window the user wants to see. Most are visible until hidden, a few only on request (`isWanted`). Also knows the order of the sections in the sidebar. |
+| `ViewModels/HiddenEntries` | List of hidden things in the settings, for `MenuOptions`, `WindowParts` and `CloudFoldersViewModel`. |
+| `ViewModels/FolderViewModel` | State of the folder view: navigation, loading, sorting, messages, thumbnails of the visible entries. |
+| `ViewModels/FileOperationsViewModel` | Selection, clipboard and undo. Starts file operations and reports their result. |
+| `ViewModels/FilePreview` | Loads the large preview of a file: a picture or the beginning of the text. `MediaPlayback` handles video and sound, only for the kinds in `Domain/FileTypes`. Never reads content from the cloud. |
+| `ViewModels/FolderTabs` | The open tabs; `TabList` (Slipway) manages their order. Each has its own folder, selection, search and commands, undo is shared by all. |
+| `ViewModels/FileItemViewModel` | An entry as the interface shows it. |
+| `ViewModels/SidebarViewModel` | Skerry's own quick access (pin, unpin, sort, import from Windows), the folders of "This PC" and the drives, with `PinnedFolderViewModel` and `DriveViewModel` for one entry each. |
+| `ViewModels/CloudFoldersViewModel` | The section with the cloud services. With only one service it shows the content of its folder directly, with several each can be expanded. Reads and watches only what is visible, and never the content of files. `CloudEntryViewModel` is one row in it. |
+| `ViewModels/TargetActions` | Actions for a target (selection, tile of the sidebar or open folder) that change no files: open, pin, copy the path, properties. |
+| `ViewModels/CommandRegistry` | All commands with name, symbol, shortcut and condition. Applies the shortcuts the user has changed. `ForTarget` supplies a command for another target than the selection. Buttons, menus and keys only refer to it. |
+| `ViewModels/CommandLists` | Commands with complete names such as "Sort by: Name", and which of them the command search offers. |
+| `Views/MainWindow` | Main window. Connects the window frame, tabs and sidebar and shows the folder view of the active tab. Its address bar, the search and the buttons "View" and "Settings" are in the title bar. |
+| `Views/AddressBarView` | Navigation and address. Shows the folders of the path as buttons, the first ones in the menu "…" if space is short. Files can be dropped on them, the middle mouse button opens them in a new tab. A click beside them, F4 or Ctrl+L show the text for editing. Each tab has its own. |
+| `Views/SearchView` | Search box in the title bar. Applies to the active tab. Gets wider while it is in use. |
+| `Views/TabStripView` | Row with the tabs, visible only from two tabs on. `TabStrip` (Slipway) draws it. |
+| `Views/FolderView` | A tab: content of the folder and status bar, with shortcuts and messages. `MainWindow` shows its address bar (`Toolbar`) in the title bar. |
+| `Views/PaneState` | Whether a tab is active, beside the active one in the split view, or hidden. |
+| `Views/ContextMenu` | Determines which commands a right click on entries, the empty area or the sidebar offers, and inserts foreign entries once they are there. |
+| `Views/FolderItemsView` | The entries of a folder in all three views, with column headers. |
+| `Views/ViewOptionsView` | Choice of view, matching sizes and sorting. |
+| `Views/SidebarView` | Sidebar with up to four sections that can be collapsed. Shows the quick access in the form chosen in the settings. |
+| `Views/EntryDragging` | Drags files out of the list and decides where in an entry that is possible. |
+| `Views/DetailsColumns` | Width of the columns in the details view, and which of them have enough space. |
+| `Views/SettingsView` | Page with the settings, arranged by topic, and "About Skerry". Builds only the chosen topic. Takes the place of the active tab, which is paused meanwhile. |
+| `Views/HubView` | The hub, Skerry's own start page. Like the settings it takes the place of the active tab. |
+| `Views/HubTiles` | Builds the look of the single tiles and widgets. |
+| `Views/HubEditing` | Selects tiles in the edit mode, and moves and resizes them alone or together, with mouse or keyboard. |
+| `Views/HubRectangle` | Selects several tiles with a frame in the edit mode. |
+| `Views/HubItemDialog` | Asks for the name and address of a tile. |
+| `Views/SystemWidget` | Shows the measurements of `SystemMonitor` in the hub as bars, history or numbers. Measures in the background, and only while the widget is visible. |
+| `Views/SystemOptionsDialog` | Asks what a system widget shows. |
+| `Views/RunningOperations` | Shows running file operations as cards that can be paused and cancelled, and asks the questions. Outlives tabs and windows. |
+| `Views/NameClashDialog` | Asks what happens with names that are already in use: replace, keep both or skip. |
+| `Views/FolderLookDialog` | Choice of color, symbol or picture for a folder. |
+| `Views/PreviewDialog` | Large preview with the space bar. The arrow keys go to the next entry that has a preview. |
+| `Views/SidebarSections` | Sections of the sidebar in the settings: show, hide, arrange, with their options. |
+| `Views/BatchRenameDialog` | Asks for new names for several entries and shows the result beforehand. |
+| `Views/FixedShortcuts` | Shortcuts that cannot be changed, for the list in the settings. `ShortcutsCard` (Slipway) shows those that can. |
+| `Views/QuickAccessView` | Form of the quick access and the lists for cleaning up and importing, part of the settings. |
+| `Controls/RenameBox` | Text box for a new name. |
+| `Controls/DeletionQuestion` | Question before something is deleted permanently. |
+| `Controls/MediaPlayback` | Plays video and sound in the preview, with its own buttons and sliders. |
+| `Controls/FileDrag` | Dropping files, also from other programs. |
+| `Controls/SelectionRectangle` | Selects entries with a frame that is drawn with the mouse. |
+| `Controls/ItemsFocus` | Keyboard focus in a list whose entries change. |
+| `Controls/EntryGridLayout` | Arranges the entries by `EntryGrid`. Replaces the layouts of WinUI, which could crash when the window got smaller. |
+| `Controls/HubLayout` | Arranges the tiles of the hub by `HubGrid`. |
+| `Controls/TileCarrying` | Drags tiles of the sidebar into the hub while it is being edited. Stays within the window and never moves files. |
+| `Controls/SectionStack` | Arranges the sections of the sidebar and sets their heights in one pass. Limits that an event changed afterwards made WinUI crash. |
+| `Controls/SectionResizing` | "Unlock" and "lock" for the height of a section. |
+| `Controls/SizeSlider` | `ValueSlider` for one of the sizes in `ViewOptions`. |
+| `Controls/WheelSizing` | Ctrl and the mouse wheel change a size in `ViewOptions`. |
+| `Themes/FolderChoices.h` | Colors and symbols that can be chosen for folders. |
+| `Themes/DriveTemplates.xaml` | Look of a drive, in the sidebar and the hub. |
+| `Themes/FolderTemplates.xaml` | Look of a folder in the sidebar, for each form of the quick access. |
+| `Themes/Metrics.xaml` | Sizes and spacing that only Skerry has. |
+| `Themes/Address.xaml`, `Themes/ColumnHeader.xaml`, `Themes/Hub.xaml`, `Themes/Rename.xaml`, `Themes/SectionResizing.xaml`, `Themes/SelectionFrame.xaml`, `Themes/Sidebar.xaml`, `Themes/Tile.xaml` | Look and states of the address, the column headers, the hub, the rename box, the handles between sections, the selection frame, the sidebar and the tiles. |
+| `ProgramVersion.h` | The only place for the version number. |
+| `Skerry.rc` | Program icon and version details of the `.exe`. The source of the icon is `assets/icons/app/skerry.svg`; the `.ico` next to it is made from it (16 to 256 pixels). `docs/design/skerry-logo.svg` is the logo as a single file to pass on. |
+| `Themes/IconProvider` | The only place that knows icon files, based on the one of Slipway. Also assigns icons to file types. New icons must be added to `Skerry.App.vcxproj` as well. |
 
-### Sprachen
+### Languages
 
-Kein Text für den Benutzer steht direkt im Code oder XAML, alles kommt aus `CurrentTexts()`. Die Sprache gilt für den ganzen Prozess und steht nach dem Start fest. Das ist die einzige Ausnahme von der Regel „kein globaler Zustand“: Sonst müsste jede Klasse, die eine Fehlermeldung erzeugt, die Texte übergeben bekommen. Eine neue Wahl in den Einstellungen gilt deshalb ab dem nächsten Start.
+No text for the user is written directly in code or XAML, everything comes from `CurrentTexts()`. The language applies to the whole process and changes only when the user chooses another one. This is the only exception to the rule "no global state": otherwise every class that creates an error message would have to be given the texts.
 
-Ohne Wahl richtet sich Skerry nach Windows, sonst gilt Englisch. Protokoll und Namen von Vorgängen (`Guard`) sind immer englisch.
+Texts on the screen do not change by themselves. After a new choice `slipway::LanguageChange` therefore opens a second window with the same tabs in the same place (`MainWindow::HandOver`) and closes the old one only when the new one is drawn. Services that belong to a window (`ThemeService`, `BackgroundImage`) belong to the new one from then on.
 
-Neue Sprache: eine Datei neben `German.cpp` anlegen, sie in `Texts.h`, `Language.cpp` und `Skerry.Core.vcxproj` eintragen und in `package.ps1` den Sprachordner von WinUI ergänzen.
+Without a choice Skerry follows Windows, and falls back to English. The log and the names of operations (`Guard`) are always English.
 
-### Wie das Fenster ohne Rahmen funktioniert
+A new language is first added to Slipway (`Language/Language.h`, `Language.cpp` and a file of texts). In Skerry it needs a file next to `German.cpp`, entries in `Texts.h`, `Texts.cpp` and `Skerry.Core.vcxproj`, and the language folder of WinUI in `package.ps1`.
 
-`WindowFrame` dehnt die Inhaltsfläche über das ganze Fenster aus (`WM_NCCALCSIZE`). Der Fensterstil bleibt unverändert, deshalb funktionieren Schatten, Andocken und Systemmenü weiter. Über `InputNonClientPointerSource` erfährt Windows, welche Flächen Titelleiste, Rand oder Maximieren-Knopf sind. Knöpfe und Eingabefelder in `WindowTitleBar.Center` und `WindowTitleBar.Tools` sind als `Passthrough` eingetragen und bleiben normal bedienbar. Alles dazwischen verschiebt das Fenster.
+### How the window works without a frame
 
-Runde Ecken: Windows 11 rundet selbst. Unter Windows 10 ist das Fenster durchsichtig, und nur die abgerundete Fläche in `MainWindow` wird gemalt. Windows legt hinter durchsichtige Stellen aber immer eine getönte Scheibe, und sein Schatten bringt einen eckigen Rahmen mit. Deshalb bekommt das Fenster eine abgerundete Form (`SetWindowRgn`), und `WindowShadow` zeichnet den Schatten. Maximiert und angedockt sind die Ecken eckig, die Form wird dann rechteckig statt entfernt: Sonst zeigt Windows 10 den Inhalt im Vollbild um die Rahmenbreite versetzt. Sie deckt nur die Inhaltsfläche ab, denn ein maximiertes Fenster ragt über den Bildschirm hinaus und wäre sonst auf Nachbarmonitoren und der Taskleiste zu sehen. Weil die Form außen Greiffläche kostet, zählen nahe der Ecken auch die Ränder als Ecke (`WindowFrame::ConnectCorners`).
+`WindowFrame` extends the content over the whole window (`WM_NCCALCSIZE`). The window style stays unchanged, which keeps the shadow, snapping and the system menu working. Through `InputNonClientPointerSource` Windows learns which areas are title bar, border or maximize button. Buttons and text boxes in `WindowTitleBar.Center` and `WindowTitleBar.Tools` are registered as `Passthrough` and work normally. Everything between them moves the window.
 
-Während der Benutzer das Fenster verschiebt oder in der Größe ändert, passt `WindowFrame` Form und Eckbereiche nicht an, sondern erst beim Loslassen. Der Schatten besteht aus vier Streifen statt einer großen Fläche. Beides hält das Ändern der Größe flüssig.
+Round corners: Windows 11 rounds them itself. On Windows 10 the window is transparent and only the rounded area in `MainWindow` is painted. Windows, however, always puts a tinted sheet behind transparent areas, and its shadow brings a square frame. The window therefore gets a rounded shape (`SetWindowRgn`), and `WindowShadow` draws the shadow. Maximized and snapped windows have square corners, and the shape becomes rectangular instead of being removed: otherwise Windows 10 shows the content in full screen shifted by the width of the frame. The shape covers only the content, because a maximized window reaches beyond the screen and would otherwise be visible on neighboring monitors and the taskbar. Since the shape takes away some of the area for resizing, the edges close to a corner count as the corner too (`WindowFrame::ConnectCorners`).
 
-`AppWindow` und `InputNonClientPointerSource` unterstützen keine schwachen Referenzen. `winrt::auto_revoke` stürzt bei ihnen ab, ihre Ereignisse werden daher in `WindowFrame::Disconnect` abgemeldet.
+While the user moves or resizes the window, `WindowFrame` does not adapt the shape and corner areas, only on release. The shadow consists of four strips instead of one large area. Both keep resizing smooth.
 
-Beim Start hält `WindowFrame::HideUntilDrawn` das Fenster unsichtbar (`DWMWA_CLOAK`), bis die Oberfläche einmal gezeichnet ist. Sonst wären kurz ein leeres Fenster und einzelne Teile zu sehen.
+`AppWindow` and `InputNonClientPointerSource` do not support weak references. `winrt::auto_revoke` crashes with them, so their events are unregistered in `WindowFrame::Disconnect`.
 
-### Wie ein Ordner geladen wird
+At the start `WindowFrame::HideUntilDrawn` keeps the window invisible (`DWMWA_CLOAK`) until the interface has been drawn once. Otherwise an empty window and single parts would be visible for a moment.
 
-`FolderViewModel` leert die Liste, liest und sortiert im Hintergrund und kehrt in den UI-Thread zurück. Ein Ordnerwechsel bricht den laufenden Vorgang über `std::stop_token` ab. Vorschaubilder haben nur Einträge auf dem Bildschirm: `FolderItemsView` meldet, welche erscheinen und verschwinden.
+### How a folder is loaded
 
-### Wie ein Vorschaubild entsteht
+`FolderViewModel` empties the list, reads and sorts in the background and returns to the UI thread. Changing the folder cancels the running operation through `std::stop_token`. Only entries on the screen have thumbnails: `FolderItemsView` reports which ones appear and disappear.
 
-Vorschauen von 3D-Modellen, Rohfotos und neuen `.exe`-Dateien dauern bis zu mehreren Sekunden, und Windows lässt alle Dateien hinter ihnen warten. `ThumbnailService` hat deshalb zwei Gruppen von Threads:
+### How a thumbnail is made
 
-1. Die schnelle liefert Bilder (liest Skerry selbst), von Windows gespeicherte Vorschauen und für alles andere sofort das Symbol des Dateityps.
-2. Die langsame lädt danach die richtige Vorschau, die das Symbol ersetzt.
+Previews of 3D models, raw photos and new `.exe` files take up to several seconds, and Windows makes all files behind them wait. `ThumbnailService` therefore has two groups of threads:
 
-Dateien, die nur in der Cloud liegen, behalten das Symbol, damit sie nicht heruntergeladen werden.
+1. The fast one supplies pictures (Skerry reads them itself), previews stored by Windows, and for everything else the symbol of the file type at once.
+2. The slow one then loads the real preview, which replaces the symbol.
 
-### Schnellzugriff
+Files that are only in the cloud keep the symbol, so that they are not downloaded.
 
-Skerry führt eine eigene Liste in `settings.json` (`pinnedFolders`). Fehlt der Eintrag, übernimmt `SidebarViewModel` beim Start einmal die Ordner aus Windows. Danach sind beide Listen unabhängig.
+### Quick access
 
-`FolderItemsView` tauscht die Einträge erst aus, wenn der Fokus sie verlassen hat (`ItemsFocus::RunWithoutFocus`). Der `ItemsRepeater` hält das Element mit dem Fokus fest und würde es sonst mit altem Inhalt und alter Vorlage weiterverwenden.
+Skerry keeps its own list in `settings.json` (`pinnedFolders`). If the entry is missing, `SidebarViewModel` takes over the folders from Windows once at the start. After that the two lists are independent.
 
-### Änderungen durch andere Programme
+Skerry looks for cloud folders only while the user has that section turned on (`showsCloudFolders`, off by default).
 
-`DirectoryWatcher` meldet nur, dass sich etwas geändert hat, nicht was. Skerry liest den Ordner dann neu und ändert nur die Unterschiede. So kann keine Liste von Änderungen überlaufen, und viele Änderungen kurz nacheinander lösen nur ein Lesen aus.
+`FolderItemsView` replaces the entries only after the focus has left them (`ItemsFocus::RunWithoutFocus`). The `ItemsRepeater` holds on to the element with the focus and would otherwise keep using it with old content and an old template.
 
-Solange ein Ordner beobachtet wird, lässt Windows die Ordner darüber nicht umbenennen. Deshalb beobachtet nur der aktive Tab. Die anderen lesen neu, sobald sie wieder sichtbar werden (`FolderViewModel::Pause` und `Resume`).
+### Changes by other programs
 
-### Wie Dateien verändert werden
+`DirectoryWatcher` reports only that something has changed, not what. Skerry then reads the folder again and changes only the differences. That way no list of changes can overflow, and many changes in quick succession cause only one reading.
 
-`FileOperationsViewModel` ruft `FileOperationService` auf, der auf einem eigenen `ShellThread` arbeitet, damit langes Kopieren Vorschaubilder und Seitenleiste nicht aufhält. Fortschritt und Fragen bei gleichen Namen zeigt Windows selbst. Danach liest `FolderViewModel::Reload` den Ordner neu und ändert nur, was sich unterscheidet. Bildlauf, Vorschaubilder und Auswahl bleiben so erhalten.
+While a folder is being watched, Windows does not allow the folders above it to be renamed. Only the active tab therefore watches. The others read again as soon as they become visible (`FolderViewModel::Pause` and `Resume`).
 
-### Ziehen und Auswählen mit der Maus
+### How files are changed
 
-Ob ein Ablegen kopiert oder verschiebt, entscheidet `ChooseDropAction` in Core. Verschieben erledigt immer Skerry selbst. Dem Quellprogramm wird deshalb **kein** Verschieben gemeldet: Es würde die Originale sonst zusätzlich löschen, womöglich bevor sie angekommen sind.
+`FileOperationsViewModel` calls `FileOperationService` (Slipway), which works on a `ShellThread` of its own, so that long copying does not hold up thumbnails and the sidebar. Afterwards `FolderViewModel::Reload` reads the folder again and changes only what differs. Scroll position, thumbnails and selection are kept.
 
-Das Ziehen übernimmt WinUI vollständig. Die Funktion von Windows (`DoDragDrop`) geht nicht: WinUI bekommt die Maus auf einem Weg, den sie nicht kennt, und das Fenster steht still, bis die Taste losgelassen wird. Nachteil: WinUI verrät anderen Programmen nicht, welche Maustaste gedrückt ist. Der Explorer hält das Ziehen dann für eines mit der rechten Taste und kann mit einem Menü nachfragen. Skerry erlaubt darum nur eine Aktion, wählbar in den Einstellungen (`OutsideDrop`), oder alle mit Menü. Mit gedrückter Strg- oder Umschalttaste fragt der Explorer trotzdem immer, das lässt sich von Skerry aus nicht ändern. WinUI fragt außerdem nur bei einer Mausbewegung nach der Aktion, daher wechselt der Text beim Drücken von Strg erst dann. Dateien, die in Skerry bleiben, erkennt `FileDrag` an einer eigenen Markierung. Für sie gilt die Einschränkung nicht.
+`RunningOperations` shows the progress and passes pausing and cancelling on through `OperationControl` (Slipway). Names that are already in use are looked for before anything changes, and asked about once. Windows itself still asks about missing permissions, files in use and names that are taken only during the operation. Replaced files do not go to the recycle bin and cannot be restored. If Skerry is closed during an operation, `MainWindow` asks first.
 
-Während `ItemsView` Einträge verliert, kann das Lesen seiner Auswahl fehlschlagen. `FolderItemsView::ChangeSelection` liest sie deshalb erst, wenn alle Änderungen fertig sind.
+### Dragging and selecting with the mouse
 
-In Listen und Details zieht der Name die Datei, der freie Platz daneben den Auswahlrahmen. WinUI prüft `CanDrag` beim Drücken der Taste, `EntryDragging::Prepare` setzt es daher schon vorher, wenn die Maus über den Eintrag fährt.
+`ChooseDropAction` in Core decides whether dropping copies or moves. Skerry always does the moving itself. The source program is therefore **not** told about a move: it would delete the originals as well, possibly before they have arrived.
 
-Der Rahmen erfasst auch Einträge, die aus dem Bild gescrollt sind und kein Element mehr haben. `EntryGrid` berechnet ihre Lage.
+WinUI does all of the dragging. The function of Windows (`DoDragDrop`) does not work: WinUI receives the mouse in a way that function does not know, and the window freezes until the button is released. The drawback: WinUI does not tell other programs which mouse button is pressed. The Explorer then takes the drag for one with the right button and may ask with a menu. Skerry therefore allows only one action, which can be chosen in the settings (`OutsideDrop`), or all of them with a menu. With Ctrl or Shift pressed the Explorer always asks, which Skerry cannot change. WinUI also asks for the action only when the mouse moves, so after pressing Ctrl the text changes only then. `FileDrag` recognizes files that stay within Skerry by a mark of its own. The restriction does not apply to them.
+
+The picture at the mouse pointer takes WinUI a noticeable time, although the files are ready after about 10 ms. `DragPicture` (Slipway) bridges this time with its own and disappears with the first `DragEnter` or `DragOver`, so that both are never visible together. The own picture is made invisible before it is removed, because XAML may otherwise go on drawing it until something else changes.
+
+WinUI keeps unused tiles of an `ItemsRepeater` with the template and hands them to every list with the same template. If several such lists change at the same time, WinUI stops with an error. Every list therefore needs a template of its own, that is, its own instance of `FolderTemplates` or `DriveTemplates`.
+
+`MediaPlayback` uses the player of WinUI and the codecs of Windows, but not its control bar, which uses the symbol fonts of Windows. Files that are only in the cloud are never played, because they would be downloaded. On closing, the player releases the file at once. It starts by itself only if the user has turned that on (`playsPreviewAtOnce`).
+
+WinUI keeps the text at the mouse pointer until somebody changes it. `RefuseDrop` therefore hides it over places that take no files. `MainWindow` calls it for the whole window, as far as no view handles the drag itself.
+
+Color, symbol and view of a folder belong to its path. When Skerry moves or renames it, they follow (`FileOperationsViewModel::FollowMoves`), also on undo. Skerry does not notice what other programs move.
+
+While `ItemsView` loses entries, reading its selection can fail. `FolderItemsView::ChangeSelection` therefore reads it only when all changes are done.
+
+In the list and the details the name drags the file, and the free space beside it draws the selection frame. WinUI checks `CanDrag` when the button is pressed, so `EntryDragging::Prepare` sets it earlier, when the mouse moves over the entry.
+
+The frame also covers entries that have been scrolled out of view and no longer have an element. `EntryGrid` calculates their position.
 
 ### Hub
 
-Der Hub ersetzt auf Wunsch die Startseite und einen leeren Desktop. Seine Kacheln stehen in `settings.json` (`hub`): Programme, Dateien, Ordner, Webseiten, Überschriften, Notizen, Uhr, Laufwerke und zuletzt verwendete Dateien. Webseiten öffnen im Standardbrowser. Ihr Symbol lädt Skerry einmal von der Webseite selbst und behält die Kopie, bis die Kachel geändert wird. Beim Anlegen schlägt es auch ihren Namen vor. Beides lässt sich abschalten.
+If the user wants, the hub replaces the start page and an empty desktop. Its tiles are in `settings.json` (`hub`): programs, files, folders, websites, headings, notes, clock, drives, recently used files and the system widget. Websites open in the default browser. Skerry loads their symbol once from the website itself and keeps the copy until the tile is changed. When a tile is created it also suggests the name of the website. Both can be turned off.
 
-Kacheln zeigen das echte Symbol eines Programms. Liegt eine Datei nur in der Cloud, erkennt `ThumbnailService` das an ihren Attributen und nimmt das Symbol des Dateityps.
+Tiles show the real symbol of a program. If a file is only in the cloud, `ThumbnailService` sees that from its attributes and uses the symbol of the file type.
 
-### Suche
+### Search
 
-`FolderViewModel::Search` filtert die Namen im offenen Ordner. Ist es eingeschaltet, sucht `FolderSearch` im Hintergrund zusätzlich in den Unterordnern. Versteckte Ordner, Verknüpfungen auf Ordner und reine Cloud-Ordner werden ausgelassen, nach 2000 Treffern ist Schluss. Treffer aus Unterordnern werden nicht überwacht. Ein Ordnerwechsel leert die Suche, in Skerry angelegte oder eingefügte Dateien ebenfalls, damit sie sichtbar sind.
+`FolderViewModel::Search` filters the names in the open folder. If turned on, `FolderSearch` also searches the subfolders in the background. Hidden folders, links to folders and folders that are only in the cloud are left out, and the search ends after 2000 matches. Matches from subfolders are not watched. Changing the folder clears the search, and so do files created or pasted in Skerry, so that they are visible.
 
-Tastenkürzel für Dateien (`Command::isForFiles`) gelten nicht, solange der Benutzer tippt oder ein Dialog offen ist. Sonst würde Entf in der Adressleiste Dateien löschen.
+Shortcuts for files (`Command::isForContent`) do not apply while the user types or a dialog is open. Otherwise Delete in the address bar would delete files.
 
 ### Updates
 
-Jeder Schritt braucht einen Klick: suchen, herunterladen, installieren. Eine laufende `.exe` lässt sich nicht ersetzen, deshalb installiert die neue Version sich selbst:
+Searching and downloading need one click each. The installation starts with a click or when Skerry is closed. A running `.exe` cannot be replaced, so the new version installs itself:
 
-1. Skerry lädt das Zip nach `%LOCALAPPDATA%\Skerry\updates`, prüft es gegen die Prüfsumme von GitHub und entpackt es mit `tar.exe` von Windows.
-2. Es startet die neue `app\Skerry.exe` von dort mit `--install-update` und beendet sich.
-3. Die neue Version wartet darauf, verschiebt die alten Dateien in den Unterordner „Previous version“, kopiert sich an deren Stelle und legt den Unterordner in den Papierkorb. Geht etwas schief, kommen die alten Dateien zurück.
-4. Sie startet Skerry am gewohnten Ort mit `--updated`. Dieses räumt den Download weg.
+1. Skerry downloads the zip to `%LOCALAPPDATA%\Skerry\updates`, checks it against the checksum from GitHub and unpacks it with the `tar.exe` of Windows.
+2. It starts the new `app\Skerry.exe` from there with `--install-update` and ends.
+3. The new version waits for that, moves the old files into the subfolder "Previous version", copies itself to their place and puts the subfolder into the recycle bin. If something goes wrong, the old files come back.
+4. It starts Skerry in its usual place with `--updated`, which removes the download.
 
-Ausgetauscht werden nur Einträge aus `app\package-contents.txt`, der Liste von `package.ps1`, also `Skerry.exe` und der Ordner `app`. Eigene Dateien daneben bleiben. Der Ordner `app` wird als Ganzes ersetzt. Ohne diese Liste, etwa bei selbst gebauten Versionen, bietet Skerry keine Installation an.
+If the user only closed Skerry, the arguments are `--install-update-silently` and `--updated-silently`: no window opens then, and the second program only removes the download. If another window of the same Skerry is still open, or Windows is shutting down, nothing is installed on closing.
 
-Für ein Release: Version in `ProgramVersion.h` erhöhen, `package.ps1` ausführen, auf GitHub ein Release mit dem Tag `v` + Version anlegen und das Zip unverändert anhängen, dazu die einzelne `.exe`. Die Updates benutzen nur das Zip.
+Only entries in `app\package-contents.txt`, the list made by `package.ps1`, are exchanged: `Skerry.exe` and the folder `app`. The user's own files next to them stay. The folder `app` is replaced as a whole. Without this list, for example in versions built by oneself, Skerry offers no installation.
 
-### Glas
+For a release: raise the version in `ProgramVersion.h`, run `package.ps1`, create a release on GitHub with the tag `v` + version and attach the zip unchanged, along with the single `.exe`. Updates use only the zip.
 
-Windows zeichnet nur weich, was hinter einem Fenster liegt, solange die Transparenzeffekte eingeschaltet sind. `DesktopGlass` wählt deshalb selbst und wechselt sofort, wenn sich die Einstellung ändert:
+### Glass
 
-- **An:** `WindowBackdrop` zeigt den echten Bildschirm hinter Skerry. Unter Windows 11 gibt es dafür eine offizielle Einstellung (`DWMWA_USE_HOSTBACKDROPBRUSH`), unter Windows 10 nur die nicht dokumentierte Funktion `SetWindowCompositionAttribute` (`WindowFrame::RequestDesktopPicture`).
-- **Aus:** Skerry malt das weichgezeichnete Hintergrundbild des Desktops an die Stelle, an der es hinter dem Fenster läge. Andere Fenster sind dann nicht zu sehen. Hat das Bild nur eine Farbe, kommen weiche Lichter in den Farben des Farbstils dazu.
+Windows blurs what is behind a window only while its transparency effects are turned on. `DesktopGlass` therefore chooses by itself and switches at once when that setting changes:
 
-Beide Wege rechnen mit demselben `GlassMaterial`. Es drückt jede Farbe dahinter in einen festen Helligkeitsbereich, deshalb bleibt Text immer lesbar. Der Kontrastmodus von Windows schaltet das Glas ab.
+- **On:** `WindowBackdrop` shows the real screen behind Skerry. Windows 11 has an official setting for this (`DWMWA_USE_HOSTBACKDROPBRUSH`), Windows 10 only the undocumented function `SetWindowCompositionAttribute` (`WindowFrame::RequestDesktopPicture`).
+- **Off:** Skerry paints the blurred wallpaper of the desktop where it would be behind the window. Other windows are not visible then.
 
-### Klassisches Windows-Menü
+Both ways calculate with the same `GlassMaterial`. It presses every color behind it into a fixed range of brightness, which keeps text readable up to 50 % transparency. The contrast mode of Windows turns the glass off.
 
-`ShellContextMenu` läuft auf einem eigenen `ShellThread` mit unsichtbarem Fenster, weil der Thread beschäftigt ist, solange das Menü offen ist. Erweiterungen anderer Programme laufen dabei im Prozess von Skerry und können ihn abstürzen lassen. Kommt das vor, wandert das Menü in einen Hilfsprozess.
+The user sets transparency and blur (`GlassLook`), and `Adjust` works them into the theme. 50 % transparency is the default and the most at which text is readable everywhere; the tests check several positions. Above that, the tint and the brightness limits of the window disappear (`WindowTheme::openness`), which a note in the settings explains. Dialogs and menus stay readable. The screen never gets completely sharp, even at 0 % blur, because Windows blurs it beforehand. The painted wallpaper always has the same blur.
 
-Die Shell liefert Farben ohne eingerechnete Deckkraft (gemessen unter Windows 10). `ThumbnailLoader` rechnet sie um, weil WinUI das erwartet.
+While the user drags a slider or changes the color style, `WindowBackdrop` changes only values of the existing brush. A new brush needs a moment in which the screen would be visible uncovered. For the same reason the glass stays on at 0 % transparency, only opaque.
+
+The large areas (`Pane`) are only slightly brightened and no glass of their own. A glass brush would draw the background image behind it a second time, and its opacity would be wrong.
+
+In the glass theme the two lights lie in front of the areas (`ThemeService::ArrangeLayers`), so that the sliders do not change them. Behind them they would be rounded twice and show rings at low blur.
+
+Menus are glass too (`PopupGlass`). For that they must stay within the window, because the brush sees only what is in the same window. In low windows they may reach beyond it and are opaque then (`Popup`), as the small flyouts always are: in a `FlyoutPresenter` the brush sees nothing behind it. `WindowFrame` keeps menus usable that lie above the title bar.
+
+### Shadow when the window is restored
+
+Windows shows the shadow windows at once when the main window returns from the taskbar, although it is still on its way. `WindowShadow` refuses that (`SW_PARENTOPENING`). `WindowFrame` waits for the animation and then fades the shadow in. Windows does not report its end; the waiting time was measured. If animations are turned off in Windows, the shadow appears at once.
+
+### Classic Windows menu
+
+`ShellContextMenu` runs on a `ShellThread` of its own with an invisible window, because the thread is busy as long as the menu is open. Extensions of other programs run in the process of Skerry meanwhile.
+
+### Foreign menu entries
+
+For Skerry's own menu the extensions of other programs run in `Skerry.MenuHost.exe` (`src/Skerry.MenuHost`), so that a crash or hang there does not take Skerry with it. The helper process starts with the first right click and stays for the next ones. It ends with Skerry, because the pipe closes then. If it does not answer for 15 seconds, the next right click ends it.
+
+- `ContextMenu` waits 150 ms at most. What is still missing then gets a grayed-out place and is filled in later, so that nothing moves under the mouse.
+- After running an entry the helper process stays until the started program is done. The next menu gets a new one.
+- `ShellMenu` leaves out what Skerry offers itself, and the submenus "New", "Send to" and "Include in library", because Windows fills them only when they are opened.
+
+The shell supplies colors that are not multiplied by their opacity (measured on Windows 10). `ThumbnailLoader` converts them, because WinUI expects that.
 
 ## Skerry.Launcher (`src/Skerry.Launcher`)
 
-Die kleine `Skerry.exe`, die im fertigen Programmordner neben `app` liegt. Sie startet `app\Skerry.exe` und beendet sich. Fehlt der Ordner, erklärt sie, dass das Zip vollständig entpackt werden muss. Sie übersetzt die wenigen nötigen Dateien aus Core selbst, weil sie ohne C++-Laufzeit auskommen muss. Beim Entwickeln wird sie nicht gebraucht, `run.ps1` startet Skerry direkt.
+The small `Skerry.exe` next to `app` in the finished program folder. It starts `app\Skerry.exe` and ends. If the folder is missing, it explains that the zip must be unpacked completely. It compiles the few files it needs from Core itself, because it has to do without the C++ runtime. It is not needed during development, `run.ps1` starts Skerry directly.
 
-Dasselbe Programm ist auch die einzelne `.exe`: `package.ps1` legt den ganzen Programmordner komprimiert als Ressource hinein. Beim ersten Start packt sie ihn nach `%LOCALAPPDATA%\Skerry\program` aus, jede Version in einen eigenen Ordner, und startet ihn von dort. Als letzte Datei entsteht `unpacked.txt`. Fehlt sie, wurde das Auspacken unterbrochen und beginnt von vorn. Updates ersetzen den ausgepackten Ordner, die einzelne `.exe` selbst bleibt, wie sie ist, und startet danach die neue Version. Ordner älterer einzelner `.exe` räumt Skerry nicht weg.
+The same program is also the single `.exe`: `package.ps1` puts the whole program folder into it as a compressed resource. At the first start it unpacks it to `%LOCALAPPDATA%\Skerry\program`, each version into a folder of its own, and starts it from there. The last file written is `unpacked.txt`. If it is missing, unpacking was interrupted and begins again. Updates replace the unpacked folder; the single `.exe` itself stays as it is and starts the new version afterwards. Skerry does not remove folders of older single `.exe` files.
 
 ## Tests (`tests/Skerry.Core.Tests`)
 
-CppUnitTest aus Visual Studio, gebaut mit AddressSanitizer.
+CppUnitTest from Visual Studio, built with AddressSanitizer.
 
-| Datei | Aufgabe |
+| File | Purpose |
 |---|---|
-| `TestFolder` | Frischer Ordner unter `%TEMP%\SkerryTest`, der sich selbst aufräumt. Einzige Stelle, die direkt löschen darf. |
+| `TestFolder` | A fresh folder in `%TEMP%\SkerryTest` that cleans up after itself. The only place that may delete directly. |
 
-## Bauen
+## Building
 
-| Datei | Aufgabe |
+| File | Purpose |
 |---|---|
-| `build.ps1`, `test.ps1`, `run.ps1` | Bauen, testen, starten. |
-| `package.ps1` | Baut von Grund auf und legt den fertigen Programmordner samt Zip und einzelner `.exe` unter `build/Package` ab. Dazu gehören die Visual-C++-Laufzeit und alle Lizenztexte. Von den Sprachordnern von WinUI bleiben nur die der Sprachen von Skerry. |
-| `scripts/SingleProgram.ps1` | Packt den Programmordner in die einzelne `.exe`. |
-| `scripts/VisualStudio.ps1` | Findet Visual Studio und ruft MSBuild auf. |
-| `Directory.Build.props` | Ausgabeordner, Pakete und Windows-SDK für alle Projekte. |
-| `Cpp.Common.props` | Compiler- und Linkerregeln für alle Projekte. |
+| `build.ps1`, `test.ps1`, `run.ps1` | Build, test, start. |
+| `package.ps1` | Builds from scratch and puts the finished program folder, a zip and the single `.exe` into `build/Package`. They include the Visual C++ runtime and all license texts. Of the language folders of WinUI only those of Skerry's languages stay. |
+| `scripts/SingleProgram.ps1` | Packs the program folder into the single `.exe`. |
+| `scripts/Slipway.ps1` | Finds Slipway, fetches it if necessary and offers its build functions. |
+| `scripts/UpdateSlipway.ps1` | Sets the submodule to the newest version on GitHub. |
+| `Directory.Build.props` | Output folder, packages and Windows SDK for all projects. |
+| `Cpp.Common.props` | Compiler and linker rules for all projects. |
 
-Alle Ausgaben liegen unter `build/`, NuGet-Pakete unter `packages/`. Die `packages.lock.json` halten die Paketversionen fest und gehören ins Repository.
+All output is in `build/`, NuGet packages in `packages/`. The `packages.lock.json` files fix the versions of the packages and belong in the repository.
 
-Festlegung: COM-Zeiger sind in Core `wil::com_ptr`, da Core kein C++/WinRT benutzt, und in der App `winrt::com_ptr`.
+COM pointers are `wil::com_ptr` in Core, which does not use C++/WinRT, and `winrt::com_ptr` in the app.

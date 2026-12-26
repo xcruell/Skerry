@@ -3,6 +3,8 @@
 #include <optional>
 #include <string>
 
+#include "Domain/SystemOptions.h"
+
 namespace skerry
 {
 
@@ -19,6 +21,7 @@ enum class HubItemKind
     Clock,
     Drives,
     Recent,
+    System,
 };
 
 // How the tiles of the hub find their places.
@@ -70,6 +73,8 @@ struct HubItem
     std::wstring target;
     // The file name of the icon that was loaded from a website. Empty: none.
     std::wstring icon;
+    // Only for HubItemKind::System.
+    SystemOptions system;
 
     [[nodiscard]] bool operator==(const HubItem&) const = default;
 };

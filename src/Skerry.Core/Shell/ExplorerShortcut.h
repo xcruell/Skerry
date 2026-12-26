@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 
-#include "Domain/FileError.h"
+#include "Slipway.Core/Domain/FileError.h"
 
 namespace skerry
 {
@@ -22,13 +22,13 @@ public:
     // Whether Win+E opens this program. Another copy of Skerry does not count.
     [[nodiscard]] bool IsOn() const;
     // AlreadyExists if a different program has taken Win+E. Its entry is not touched.
-    [[nodiscard]] std::optional<FileError> TurnOn() const;
+    [[nodiscard]] std::optional<slipway::FileError> TurnOn() const;
     // Does nothing if Win+E does not open Skerry.
-    [[nodiscard]] std::optional<FileError> TurnOff() const;
+    [[nodiscard]] std::optional<slipway::FileError> TurnOff() const;
 
 private:
     [[nodiscard]] std::wstring Command() const;
-    [[nodiscard]] std::optional<FileError> Remove() const;
+    [[nodiscard]] std::optional<slipway::FileError> Remove() const;
 
     std::filesystem::path m_program;
     std::filesystem::path m_root;

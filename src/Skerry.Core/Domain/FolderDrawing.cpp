@@ -22,7 +22,8 @@ constexpr size_t ColorDigits = 6;
 constexpr double PlateCenterX = 24;
 constexpr double PlateCenterY = 27.5;
 constexpr double PlateRadius = 11;
-constexpr double SymbolSize = 16;
+constexpr double SymbolSizeOnPlate = 16;
+constexpr double SymbolSizeAlone = 20;
 
 uint32_t Shade(uint32_t color, double amount)
 {
@@ -66,7 +67,8 @@ std::optional<double> DrawingSize(std::string_view svg)
 
 } // namespace
 
-std::string DrawFolder(std::string folder, std::optional<uint32_t> color, std::string_view symbol)
+std::string DrawFolder(std::string folder, std::optional<uint32_t> color, std::string_view symbol,
+                       bool hasPlate)
 {
     if (color)
     {
@@ -82,12 +84,16 @@ std::string DrawFolder(std::string folder, std::optional<uint32_t> color, std::s
         return folder;
     }
     // The plate keeps the symbol visible on every color.
-    folder.insert(end,
-                  std::format("<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"#FFFFFF\" fill-opacity=\"0.92\"/>"
-                              "<g transform=\"translate({} {}) scale({})\">{}</g>",
-                              PlateCenterX, PlateCenterY, PlateRadius, PlateCenterX - SymbolSize / 2,
-                              PlateCenterY - SymbolSize / 2, SymbolSize / *size,
-                              symbol.substr(symbolStart + 1, symbolEnd - symbolStart - 1)));
+    const std::string plate =
+        hasPlate
+            ? std::format("<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"#FFFFFF\" fill-opacity=\"0.92\"/>",
+                          PlateCenterX, PlateCenterY, PlateRadius)
+            : std::string{};
+    const double symbolSize = hasPlate ? SymbolSizeOnPlate : SymbolSizeAlone;
+    folder.insert(end, std::format("{}<g transform=\"translate({} {}) scale({})\">{}</g>", plate,
+                                   PlateCenterX - symbolSize / 2, PlateCenterY - symbolSize / 2,
+                                   symbolSize / *size,
+                                   symbol.substr(symbolStart + 1, symbolEnd - symbolStart - 1)));
     return folder;
 }
 

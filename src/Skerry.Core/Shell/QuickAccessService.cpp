@@ -10,7 +10,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-#include "Shell/ShellItems.h"
+#include "Slipway.Core/Shell/ShellItems.h"
 
 namespace skerry
 {
@@ -33,12 +33,12 @@ bool IsPinned(IShellItem2& item, const PROPERTYKEY& isPinnedKey)
     return isPinned != FALSE;
 }
 
-Result<std::vector<PinnedFolder>> ReadFolders()
+slipway::Result<std::vector<PinnedFolder>> ReadFolders()
 {
     PROPERTYKEY isPinnedKey{};
     THROW_IF_FAILED(PSGetPropertyKeyFromName(L"System.Home.IsPinned", &isPinnedKey));
 
-    const auto quickAccess = FindShellItem(QuickAccessPath);
+    const auto quickAccess = slipway::FindShellItem(QuickAccessPath);
     if (!quickAccess.HasValue())
     {
         return quickAccess.Error();
@@ -47,7 +47,7 @@ Result<std::vector<PinnedFolder>> ReadFolders()
     HRESULT result = quickAccess.Value()->BindToHandler(nullptr, BHID_EnumItems, IID_PPV_ARGS(&entries));
     if (FAILED(result))
     {
-        return FileError::FromHresult(result, QuickAccessPath);
+        return slipway::FileError::FromHresult(result, QuickAccessPath);
     }
 
     std::vector<PinnedFolder> folders;
@@ -70,7 +70,7 @@ Result<std::vector<PinnedFolder>> ReadFolders()
 
 } // namespace
 
-QuickAccessService::QuickAccessService(ShellThread& thread) noexcept : m_thread{thread} {}
+QuickAccessService::QuickAccessService(slipway::ShellThread& thread) noexcept : m_thread{thread} {}
 
 void QuickAccessService::ReadPinnedFolders(Completion completed)
 {

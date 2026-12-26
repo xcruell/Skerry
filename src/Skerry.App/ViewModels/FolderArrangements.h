@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Composition/UserSettings.h"
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 
 namespace skerry
 {
@@ -17,8 +17,8 @@ public:
     FolderArrangements(const FolderArrangements&) = delete;
     FolderArrangements& operator=(const FolderArrangements&) = delete;
 
-    [[nodiscard]] FolderArrangement Of(const FolderPath& folder) const;
-    void Change(const FolderPath& folder, const FolderArrangement& arrangement);
+    [[nodiscard]] FolderArrangement Of(const slipway::FolderPath& folder) const;
+    void Change(const slipway::FolderPath& folder, const FolderArrangement& arrangement);
     void FollowRename(const std::wstring& oldPath, const std::wstring& newPath);
 
     // Whether a change applies only to the folder where it was made. The arrangements of single folders

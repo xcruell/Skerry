@@ -2,7 +2,7 @@
 #include "Controls/FileDrag.h"
 
 #include "Domain/DropAction.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 
 namespace skerry
 {
@@ -51,7 +51,8 @@ void ShowFrame(const FileDrop& drop, FrameworkElement const& target)
     drop.frame.Visibility(Visibility::Visible);
 }
 
-winrt::fire_and_forget ReadFiles(std::shared_ptr<FileDrop> drop, DragEventArgs args, ErrorReporter& errors)
+winrt::fire_and_forget ReadFiles(std::shared_ptr<FileDrop> drop, DragEventArgs args,
+                                 slipway::ErrorReporter& errors)
 {
     const auto deferral = args.GetDeferral();
     const auto complete = wil::scope_exit([&] { deferral.Complete(); });
@@ -144,7 +145,7 @@ std::optional<DropOffer> OfferFolder(DragEventArgs const& args, const DraggedFil
                      }};
 }
 
-void EnableFileDrop(UIElement const& area, FrameworkElement const& frame, ErrorReporter& errors,
+void EnableFileDrop(UIElement const& area, FrameworkElement const& frame, slipway::ErrorReporter& errors,
                     FindDropOffer findOffer)
 {
     const auto drop = std::make_shared<FileDrop>();

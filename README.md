@@ -105,11 +105,13 @@ Requires Windows 10 22H2 or later and Visual Studio 2026 with the workload **Win
 powershell -ExecutionPolicy Bypass -File run.ps1
 ```
 
+Skerry is built on [Slipway](https://github.com/xcruell/Slipway), which this repository contains as a submodule. The script fetches it if it is missing. The source code downloads of GitHub do not contain it, so clone the repository with Git. If there is a folder `Slipway` beside the one of Skerry, that one is used instead.
+
 ## Credits
 
 Icons:
 
-- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), © Microsoft Corporation, [MIT License](assets/icons/LICENSE-fluentui-system-icons.txt). The icons in `assets/icons/custom` are partly modified.
+- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), © Microsoft Corporation, [MIT License](https://github.com/xcruell/Slipway/blob/main/assets/icons/LICENSE-fluentui-system-icons.txt). Some of them are modified.
 - [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) for file types, © Material Extensions, [MIT License](assets/icons/LICENSE-material-icon-theme.txt).
 
 The background images were made for Skerry and are under its license.

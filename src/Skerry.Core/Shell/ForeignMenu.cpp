@@ -18,7 +18,8 @@ constexpr std::chrono::seconds LongestWait{15};
 
 } // namespace
 
-ForeignMenu::ForeignMenu(ShellThread& thread, std::filesystem::path host, Logger& logger) noexcept
+ForeignMenu::ForeignMenu(slipway::ShellThread& thread, std::filesystem::path host,
+                         slipway::Logger& logger) noexcept
     : m_thread{thread}, m_host{std::move(host)}, m_logger{logger}
 {
 }
@@ -109,9 +110,9 @@ void ForeignMenu::Read(ShellMenuRequest request, std::function<void(std::vector<
             if (!reply)
             {
                 // It has crashed, or was ended because it did not answer.
-                m_logger.Write(LogLevel::Warning, L"Menu host", L"Ended without an answer");
+                m_logger.Write(slipway::LogLevel::Warning, L"Menu host", L"Ended without an answer");
                 m_current = {};
-                onFailure(FileError::FromWin32(ERROR_BROKEN_PIPE, m_path));
+                onFailure(slipway::FileError::FromWin32(ERROR_BROKEN_PIPE, m_path));
             }
             else if (reply->error)
             {
@@ -130,7 +131,7 @@ void ForeignMenu::Run(uint32_t command, FailureHandler onFailure)
         Host host = std::exchange(m_current, {});
         if (!host.process)
         {
-            onFailure(FileError::FromWin32(ERROR_BROKEN_PIPE, m_path));
+            onFailure(slipway::FileError::FromWin32(ERROR_BROKEN_PIPE, m_path));
             return;
         }
         // Lets the windows of the program appear in front. Windows refuses it if Skerry itself is not in
@@ -139,7 +140,7 @@ void ForeignMenu::Run(uint32_t command, FailureHandler onFailure)
         const bool isSent = Send(host.requests.get(), MenuHostRequest{.command = command});
         if (!isSent)
         {
-            onFailure(FileError::FromWin32(ERROR_BROKEN_PIPE, m_path));
+            onFailure(slipway::FileError::FromWin32(ERROR_BROKEN_PIPE, m_path));
             return;
         }
         Running& running = m_running.emplace_back();
@@ -161,7 +162,7 @@ void CALLBACK ForeignMenu::OnFinished(PTP_CALLBACK_INSTANCE, void* context, PTP_
         THROW_IF_WIN32_BOOL_FALSE(GetExitCodeProcess(running.process.get(), &result));
         if (result != ERROR_SUCCESS)
         {
-            running.onFailure(FileError::FromHresult(static_cast<HRESULT>(result), running.path));
+            running.onFailure(slipway::FileError::FromHresult(static_cast<HRESULT>(result), running.path));
         }
     }
     CATCH_LOG();

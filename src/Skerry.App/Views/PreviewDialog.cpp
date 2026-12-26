@@ -2,11 +2,12 @@
 #include "Views/PreviewDialog.h"
 
 #include "Controls/MediaPlayback.h"
-#include "Controls/StyledElements.h"
+#include "Slipway/Controls/StyledElements.h"
 #include "Domain/FileItemFormatter.h"
 #include "Domain/FileTypes.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway.Core/Language/Language.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -29,11 +30,11 @@ public:
           m_media{std::make_shared<MediaPlayback>(services.settings, services.icons, services.errors)}
     {
         const auto window = owner.XamlRoot().Size();
-        const double share = ThemeResource<double>(L"PreviewShare");
+        const double share = slipway::ThemeResource<double>(L"PreviewShare");
         m_space = {std::floor(window.Width * share), std::floor(window.Height * share),
                    owner.XamlRoot().RasterizationScale()};
-        m_text = CreateText({}, L"PreviewTextStyle");
-        m_message = CreateText({}, L"LookTextStyle");
+        m_text = slipway::CreateText({}, L"PreviewTextStyle");
+        m_message = slipway::CreateText({}, L"FormTextStyle");
         m_message.VerticalAlignment(VerticalAlignment::Center);
         m_scroller.Content(m_text);
         Grid stage;
@@ -52,13 +53,13 @@ public:
         Grid::SetRow(m_media->Bar(), 1);
         stage.Children().Append(m_media->Picture());
         stage.Children().Append(m_media->Bar());
-        m_details = CreateText({}, L"LookTextStyle");
+        m_details = slipway::CreateText({}, L"FormTextStyle");
         StackPanel content;
-        content.Spacing(ThemeResource<double>(L"LookSpacing"));
+        content.Spacing(slipway::ThemeResource<double>(L"LookSpacing"));
         content.Children().Append(stage);
         content.Children().Append(m_details);
-        m_dialog = BuildDialog(owner, L"", content);
-        m_dialog.CloseButtonText(CurrentTexts().close());
+        m_dialog = slipway::BuildDialog(owner, L"", content);
+        m_dialog.CloseButtonText(slipway::CurrentTexts().close());
         // Otherwise WinUI limits the size to that of a question.
         const auto unlimited = winrt::box_value(std::numeric_limits<double>::infinity());
         m_dialog.Resources().Insert(winrt::box_value(L"ContentDialogMaxWidth"), unlimited);
@@ -74,7 +75,7 @@ public:
     void Connect()
     {
         m_media->Connect({.opened =
-                              [weakSelf = weak_from_this()](std::optional<PixelSize> size) {
+                              [weakSelf = weak_from_this()](std::optional<slipway::PixelSize> size) {
                                   if (const auto self = weakSelf.lock())
                                   {
                                       self->ShowOpened(size);
@@ -113,7 +114,7 @@ public:
             return;
         }
         FilePreview::Space space = m_space;
-        space.height -= isSound ? ThemeResource<double>(L"MediaBarHeight") : 0;
+        space.height -= isSound ? slipway::ThemeResource<double>(L"MediaBarHeight") : 0;
         m_previews.Load(file.path, file.item, space, m_loading.get_token(),
                         [weakSelf = weak_from_this(), item = file.item](FilePreview::Content content) {
                             if (const auto self = weakSelf.lock())
@@ -166,7 +167,7 @@ private:
         m_media->Bar().Visibility(showsBar ? Visibility::Visible : Visibility::Collapsed);
     }
 
-    void ShowOpened(std::optional<PixelSize> size) const
+    void ShowOpened(std::optional<slipway::PixelSize> size) const
     {
         m_details.Text(DescribeItem(m_item, size));
         // A sound keeps its picture, which may be there already.

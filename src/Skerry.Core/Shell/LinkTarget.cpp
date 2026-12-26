@@ -9,15 +9,15 @@
 
 #include <propkey.h>
 
-#include "Domain/FolderPath.h"
-#include "Shell/ShellItems.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Slipway.Core/Shell/ShellItems.h"
 
 namespace skerry
 {
 
-Result<std::wstring> FindLinkTarget(const std::wstring& link)
+slipway::Result<std::wstring> FindLinkTarget(const std::wstring& link)
 {
-    const auto item = FindShellItem(link);
+    const auto item = slipway::FindShellItem(link);
     if (!item.HasValue())
     {
         return item.Error();
@@ -26,13 +26,13 @@ Result<std::wstring> FindLinkTarget(const std::wstring& link)
     const HRESULT result = item.Value().query<IShellItem2>()->GetString(PKEY_Link_TargetParsingPath, &text);
     if (FAILED(result))
     {
-        return FileError::FromHresult(result, link);
+        return slipway::FileError::FromHresult(result, link);
     }
     std::wstring target = text.get();
     // Not IShellLink::Resolve, which searches the whole drive for a missing file.
-    if (GetFileAttributesW(ToExtendedPath(target).c_str()) == INVALID_FILE_ATTRIBUTES)
+    if (GetFileAttributesW(slipway::ToExtendedPath(target).c_str()) == INVALID_FILE_ATTRIBUTES)
     {
-        return FileError::FromWin32(GetLastError(), std::move(target));
+        return slipway::FileError::FromWin32(GetLastError(), std::move(target));
     }
     return target;
 }

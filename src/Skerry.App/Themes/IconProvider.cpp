@@ -9,8 +9,11 @@
 #include <Shlwapi.h>
 #include <shcore.h>
 
-#include "Domain/FileAddress.h"
+#include "Slipway.Core/Domain/FileAddress.h"
+#include "Slipway.Core/Platform/ImageFile.h"
+#include "Shell/PngImage.h"
 #include "Domain/FolderDrawing.h"
+#include "Domain/IconContent.h"
 #include "Platform/KnownFolders.h"
 #include "Themes/FolderChoices.h"
 
@@ -19,144 +22,6 @@ namespace skerry
 
 namespace
 {
-
-const wchar_t* PathOf(Icon icon)
-{
-    switch (icon)
-    {
-    case Icon::Administrator:
-        return L"fluent-color/shield";
-    case Icon::Terminal:
-        return L"fluent-color/code-block";
-    case Icon::Shortcut:
-        return L"fluent-color/link-multiple";
-    case Icon::Play:
-        return L"custom/play";
-    case Icon::Pause:
-        return L"custom/pause";
-    case Icon::Sound:
-        return L"custom/speaker";
-    case Icon::SoundOff:
-        return L"custom/speaker-off";
-    case Icon::Skerry:
-        return L"app/skerry";
-    case Icon::Back:
-        return L"custom/arrow-left";
-    case Icon::Forward:
-        return L"custom/arrow-right";
-    case Icon::Up:
-        return L"custom/arrow-up";
-    case Icon::Refresh:
-        return L"custom/refresh";
-    case Icon::View:
-        return L"fluent-color/apps-list-detail";
-    case Icon::NewFolder:
-        return L"custom/folder-add";
-    case Icon::Cut:
-        return L"custom/cut";
-    case Icon::Copy:
-        return L"custom/copy";
-    case Icon::Paste:
-        return L"custom/paste";
-    case Icon::Rename:
-        return L"custom/rename";
-    case Icon::Delete:
-        return L"custom/delete";
-    case Icon::Undo:
-        return L"custom/undo";
-    case Icon::NewTab:
-        return L"fluent-color/add-circle";
-    case Icon::CloseTab:
-        return L"fluent-color/dismiss-circle";
-    case Icon::Open:
-        return L"custom/open";
-    case Icon::OpenWith:
-        return L"fluent-color/apps";
-    case Icon::Pin:
-        return L"fluent-color/pin";
-    case Icon::Unpin:
-        return L"custom/pin-off";
-    case Icon::Link:
-        return L"fluent-color/link";
-    case Icon::Properties:
-        return L"custom/info";
-    case Icon::More:
-        return L"custom/more";
-    case Icon::Sort:
-        return L"fluent-color/data-bar-vertical-ascending";
-    case Icon::Settings:
-        return L"fluent-color/settings";
-    case Icon::Folder:
-        return L"custom/folder";
-    case Icon::Home:
-        return L"fluent-color/home";
-    case Icon::Desktop:
-        return L"fluent-color/laptop";
-    case Icon::Documents:
-        return L"fluent-color/document-text";
-    case Icon::Downloads:
-        return L"custom/download";
-    case Icon::Music:
-        return L"custom/music";
-    case Icon::Pictures:
-        return L"fluent-color/image";
-    case Icon::Videos:
-        return L"fluent-color/video";
-    case Icon::LocalDrive:
-        return L"custom/hard-drive";
-    case Icon::NetworkDrive:
-        return L"custom/network-drive";
-    case Icon::Website:
-        return L"fluent-color/globe";
-    case Icon::File:
-        return L"fluent-color/document";
-    case Icon::Hub:
-        return L"fluent-color/home";
-    case Icon::Heading:
-        return L"fluent-color/text-edit-style";
-    case Icon::Warning:
-        return L"fluent-color/warning";
-    case Icon::AddPage:
-        return L"fluent-color/document-add";
-    case Icon::Note:
-        return L"fluent-color/clipboard-text-edit";
-    case Icon::Clock:
-        return L"fluent-color/clock";
-    case Icon::Recent:
-        return L"fluent-color/history";
-    case Icon::Add:
-        return L"fluent-color/add-circle";
-    case Icon::Tiles:
-        return L"fluent-color/apps";
-    case Icon::Look:
-        return L"fluent-color/paint-brush";
-    case Icon::Split:
-        return L"fluent-color/content-view";
-    case Icon::Edit:
-        return L"fluent-color/edit";
-    case Icon::Save:
-        return L"fluent-color/checkmark-circle";
-    case Icon::Discard:
-        return L"fluent-color/dismiss-circle";
-    case Icon::Lock:
-        return L"fluent-color/lock-closed";
-    case Icon::Files:
-        return L"fluent-color/document-folder";
-    case Icon::Mouse:
-        return L"fluent-color/options";
-    case Icon::Keyboard:
-        return L"fluent-color/apps-list";
-    case Icon::Language:
-        return L"fluent-color/chat-multiple";
-    case Icon::Update:
-        return L"fluent-color/arrow-sync";
-    case Icon::Sidebar:
-        return L"fluent-color/list-bar";
-    case Icon::Cloud:
-        return L"fluent-color/cloud";
-    }
-    FAIL_FAST();
-}
 
 struct FileType
 {
@@ -217,23 +82,30 @@ std::wstring PathOfSymbol(const std::wstring& symbol)
 // Small and next to the program, so it is read directly.
 std::string ReadDrawing(const std::wstring& path)
 {
-    const auto file = ProgramDirectory() / L"icons" / (path + L".svg");
+    const auto file = slipway::ProgramDirectory() / L"icons" / (path + L".svg");
     std::ifstream stream{file, std::ios::binary};
     std::string drawing{std::istreambuf_iterator<char>{stream}, {}};
     THROW_HR_IF_MSG(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), drawing.empty(), "%ls", file.c_str());
     return drawing;
 }
 
-} // namespace
-
-IconProvider::IconProvider(const IconStore& own, ErrorReporter& errors) noexcept
-    : m_own{own}, m_errors{errors}
+winrt::Windows::Storage::Streams::IRandomAccessStream StreamOf(std::span<const char> content)
 {
+    winrt::com_ptr<IStream> bytes;
+    bytes.attach(
+        SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size())));
+    THROW_IF_NULL_ALLOC(bytes);
+    winrt::Windows::Storage::Streams::IRandomAccessStream stream{nullptr};
+    THROW_IF_FAILED(CreateRandomAccessStreamOverStream(
+        bytes.get(), BSOS_DEFAULT, winrt::guid_of<decltype(stream)>(), winrt::put_abi(stream)));
+    return stream;
 }
 
-IconProvider::ImageSource IconProvider::Get(Icon icon)
+} // namespace
+
+IconProvider::IconProvider(const IconStore& own, slipway::ErrorReporter& errors) noexcept
+    : m_own{own}, m_errors{errors}
 {
-    return Load(PathOf(icon));
 }
 
 IconProvider::ImageSource IconProvider::ForFile(const FileItem& file)
@@ -263,24 +135,47 @@ IconProvider::ImageSource IconProvider::ForOwnImage(const std::wstring& name)
         return nullptr;
     }
     const std::wstring path = m_own.PathOf(name);
-    const auto loaded = m_loaded.find(path);
-    if (loaded != m_loaded.end())
+    const auto loaded = m_ownImages.find(path);
+    if (loaded != m_ownImages.end())
     {
         return loaded->second;
     }
     const winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage image{
-        winrt::Windows::Foundation::Uri{FileAddress(path)}};
-    m_loaded.emplace(path, image);
+        winrt::Windows::Foundation::Uri{slipway::FileAddress(path)}};
+    m_ownImages.emplace(path, image);
     return image;
+}
+
+bool IconProvider::NeedsPlate(const std::wstring& name)
+{
+    if (!m_own.Contains(name))
+    {
+        return false;
+    }
+    const auto [known, isNew] = m_needingPlate.try_emplace(m_own.PathOf(name), false);
+    if (isNew)
+    {
+        const auto file = slipway::ImageFile::Open(known->first);
+        const auto picture = file ? file->Read() : std::nullopt;
+        known->second = picture && IsOnlyBlackOrWhite(*picture);
+    }
+    return known->second;
 }
 
 IconProvider::ImageSource IconProvider::ForFolder(const FolderLook& look)
 {
+    if (look.outline)
+    {
+        if (const auto image = WithOutline(look.image, *look.outline))
+        {
+            return image;
+        }
+    }
     if (const auto image = ForOwnImage(look.image))
     {
         return image;
     }
-    const auto [folder, isNew] = m_folders.try_emplace({look.color, look.symbol}, nullptr);
+    const auto [folder, isNew] = m_folders.try_emplace({look.color, look.symbol, look.hasPlate}, nullptr);
     if (isNew)
     {
         folder->second = Draw(look);
@@ -288,37 +183,49 @@ IconProvider::ImageSource IconProvider::ForFolder(const FolderLook& look)
     return folder->second;
 }
 
+IconProvider::ImageSource IconProvider::WithOutline(const std::wstring& name, const IconOutline& outline)
+{
+    if (!m_own.Contains(name))
+    {
+        return nullptr;
+    }
+    const std::wstring path = m_own.PathOf(name);
+    const std::tuple key{path, outline.color, outline.width};
+    if (const auto drawn = m_outlined.find(key); drawn != m_outlined.end())
+    {
+        return drawn->second;
+    }
+    constexpr int LongerSide = 192;
+    const auto file = slipway::ImageFile::Open(path);
+    const auto picture = file ? file->Scale(LongerSide) : std::nullopt;
+    if (!picture)
+    {
+        return nullptr;
+    }
+    // The user tries many colors and widths. Those on the screen stay, even if they are forgotten here.
+    constexpr size_t MostOutlined = 32;
+    if (m_outlined.size() >= MostOutlined)
+    {
+        m_outlined.clear();
+    }
+    // As a file, because WinUI scales those down more cleanly than plain pixels.
+    const winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage image;
+    static_cast<void>(image.SetSourceAsync(StreamOf(EncodePng(AddOutline(*picture, outline)))));
+    m_outlined.emplace(key, image);
+    return image;
+}
+
 IconProvider::ImageSource IconProvider::Draw(const FolderLook& look)
 {
     const std::wstring symbol = PathOfSymbol(look.symbol);
-    const std::string drawing =
-        DrawFolder(ReadDrawing(PathOf(Icon::Folder)), look.color, symbol.empty() ? "" : ReadDrawing(symbol));
-    winrt::com_ptr<IStream> bytes;
-    bytes.attach(
-        SHCreateMemStream(reinterpret_cast<const BYTE*>(drawing.data()), static_cast<UINT>(drawing.size())));
-    THROW_IF_NULL_ALLOC(bytes);
-    winrt::Windows::Storage::Streams::IRandomAccessStream stream{nullptr};
-    THROW_IF_FAILED(CreateRandomAccessStreamOverStream(
-        bytes.get(), BSOS_DEFAULT, winrt::guid_of<decltype(stream)>(), winrt::put_abi(stream)));
+    const std::string drawing = DrawFolder(ReadDrawing(Icon::Folder.path), look.color,
+                                           symbol.empty() ? "" : ReadDrawing(symbol), look.hasPlate);
     using winrt::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource;
     const SvgImageSource source;
     source.OpenFailed([&errors = m_errors](auto&&, auto const& args) {
         errors.Report(L"Folder icon", std::format(L"SVG status {}", static_cast<int>(args.Status())));
     });
-    static_cast<void>(source.SetSourceAsync(stream));
-    return source;
-}
-
-IconProvider::ImageSource IconProvider::Load(const std::wstring& path)
-{
-    const auto loaded = m_loaded.find(path);
-    if (loaded != m_loaded.end())
-    {
-        return loaded->second;
-    }
-    const winrt::Microsoft::UI::Xaml::Media::Imaging::SvgImageSource source{
-        winrt::Windows::Foundation::Uri{std::format(L"ms-appx:///icons/{}.svg", path)}};
-    m_loaded.emplace(path, source);
+    static_cast<void>(source.SetSourceAsync(StreamOf(drawing)));
     return source;
 }
 

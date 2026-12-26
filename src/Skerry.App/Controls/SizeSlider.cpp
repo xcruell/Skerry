@@ -1,8 +1,8 @@
 #include "pch.h"
 #include "Controls/SizeSlider.h"
 
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -45,21 +45,21 @@ Measure Describe(SizeKind kind)
 
 } // namespace
 
-ValueSlider CreateSizeSlider(ViewOptions& options, SizeKind kind, ErrorReporter& errors)
+slipway::ValueSlider CreateSizeSlider(ViewOptions& options, SizeKind kind, slipway::ErrorReporter& errors)
 {
     constexpr double Percent = 100;
     const auto [name, isInPixels] = Describe(kind);
     const SizeLimits& limits = options.Limits(kind);
-    return ValueSlider{{.name = name,
-                        .unit = isInPixels ? L"px" : L"%",
-                        .factor = isInPixels ? 1 : Percent,
-                        .minimum = limits.minimum,
-                        .maximum = limits.maximum,
-                        .step = ThemeResource<double>(L"SizeSliderStep"),
-                        .read = [&options, kind] { return options.Size(kind); },
-                        .write = [&options, kind](double size) { options.Size(kind, size); },
-                        .reset = [&options, kind] { options.ResetSize(kind); }},
-                       errors};
+    return slipway::ValueSlider{{.name = name,
+                                 .unit = isInPixels ? L"px" : L"%",
+                                 .factor = isInPixels ? 1 : Percent,
+                                 .minimum = limits.minimum,
+                                 .maximum = limits.maximum,
+                                 .step = slipway::ThemeResource<double>(L"SizeSliderStep"),
+                                 .read = [&options, kind] { return options.Size(kind); },
+                                 .write = [&options, kind](double size) { options.Size(kind, size); },
+                                 .reset = [&options, kind] { options.ResetSize(kind); }},
+                                errors};
 }
 
 } // namespace skerry

@@ -1,7 +1,7 @@
 # Builds the Core tests with AddressSanitizer and runs them.
 # Usage: powershell -ExecutionPolicy Bypass -File test.ps1
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\scripts\VisualStudio.ps1"
+. "$PSScriptRoot\scripts\Slipway.ps1"
 
 Invoke-MSBuild -Project "$PSScriptRoot\tests\Skerry.Core.Tests\Skerry.Core.Tests.vcxproj" `
     -Configuration 'Debug' -Properties '-p:SkerryAsan=true'

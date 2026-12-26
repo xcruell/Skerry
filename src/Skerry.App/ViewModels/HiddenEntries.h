@@ -14,6 +14,8 @@ public:
     [[nodiscard]] bool Contains(std::wstring_view id) const;
     // Returns whether that changed something.
     bool Hide(std::wstring_view id, bool isHidden);
+    // Leaves those alone that are not in ids.
+    void HideAll(const std::vector<std::wstring>& ids, bool areHidden);
 
 private:
     UserSettings& m_settings;

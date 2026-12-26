@@ -9,7 +9,7 @@
 #include <wil/result.h>
 
 #include "Shell/LinkTarget.h"
-#include "Shell/ShellItems.h"
+#include "Slipway.Core/Shell/ShellItems.h"
 
 namespace skerry
 {
@@ -57,13 +57,13 @@ void Report(DWORD error, const std::wstring& path, const FileLauncher::FailureHa
 {
     if (error != ERROR_SUCCESS && error != ERROR_CANCELLED)
     {
-        onFailure(FileError::FromWin32(error, path));
+        onFailure(slipway::FileError::FromWin32(error, path));
     }
 }
 
 } // namespace
 
-FileLauncher::FileLauncher(ShellThread& thread) noexcept : m_thread{thread} {}
+FileLauncher::FileLauncher(slipway::ShellThread& thread) noexcept : m_thread{thread} {}
 
 void FileLauncher::Open(std::wstring path, FailureHandler onFailure)
 {
@@ -144,7 +144,7 @@ void FileLauncher::ShowProperties(std::vector<std::wstring> paths, FailureHandle
                    paths.front(), onFailure);
             return;
         }
-        const auto items = CreateShellItemArray(paths);
+        const auto items = slipway::CreateShellItemArray(paths);
         if (!items.HasValue())
         {
             onFailure(items.Error());
@@ -154,7 +154,7 @@ void FileLauncher::ShowProperties(std::vector<std::wstring> paths, FailureHandle
         THROW_IF_FAILED(items.Value()->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data)));
         if (const HRESULT result = SHMultiFileProperties(data.get(), 0); FAILED(result))
         {
-            onFailure(FileError::FromHresult(result, paths.front()));
+            onFailure(slipway::FileError::FromHresult(result, paths.front()));
         }
     });
 }

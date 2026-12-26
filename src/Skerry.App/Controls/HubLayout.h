@@ -23,6 +23,9 @@ struct HubLayout : winrt::Microsoft::UI::Xaml::Controls::NonVirtualizingLayoutT<
     // From one cell to the next.
     [[nodiscard]] double Step() const;
 
+    // Where a new tile goes. position is measured from the first cell.
+    [[nodiscard]] HubArrival ArrivalAt(winrt::Windows::Foundation::Point position) const;
+
     winrt::Windows::Foundation::Size MeasureOverride(
         winrt::Microsoft::UI::Xaml::Controls::NonVirtualizingLayoutContext const& context,
         winrt::Windows::Foundation::Size const& availableSize);
@@ -35,6 +38,8 @@ private:
 
     std::function<Content()> m_content;
     HubGrid m_grid;
+    // What XAML has offered last.
+    double m_width{};
 };
 
 } // namespace skerry

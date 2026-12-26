@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-#include "Platform/ShellThread.h"
+#include "Slipway.Core/Platform/ShellThread.h"
 #include "Shell/ThumbnailLoader.h"
 
 namespace skerry
@@ -23,9 +23,9 @@ namespace skerry
 class ThumbnailService
 {
 public:
-    using Completion = std::function<void(Result<std::shared_ptr<const Thumbnail>>)>;
+    using Completion = std::function<void(slipway::Result<std::shared_ptr<const Thumbnail>>)>;
 
-    explicit ThumbnailService(UnexpectedErrorHandler onUnexpectedError);
+    explicit ThumbnailService(slipway::UnexpectedErrorHandler onUnexpectedError);
     // Waits for running requests. Waiting ones are discarded.
     ~ThumbnailService();
     ThumbnailService(const ThumbnailService&) = delete;
@@ -61,13 +61,15 @@ private:
     void Run(Lane& lane, Work serve, std::stop_token stop);
     void ServeQuickly(PendingRequest& request);
     void ServeSlowly(PendingRequest& request);
-    static void Complete(const PendingRequest& request, Result<std::shared_ptr<const Thumbnail>> result);
-    [[nodiscard]] Result<std::shared_ptr<const Thumbnail>> LoadAndKeep(const ThumbnailRequest& request);
-    [[nodiscard]] Result<std::shared_ptr<const Thumbnail>> TypeIcon(const ThumbnailRequest& request);
+    static void Complete(const PendingRequest& request,
+                         slipway::Result<std::shared_ptr<const Thumbnail>> result);
+    [[nodiscard]] slipway::Result<std::shared_ptr<const Thumbnail>> LoadAndKeep(
+        const ThumbnailRequest& request);
+    [[nodiscard]] slipway::Result<std::shared_ptr<const Thumbnail>> TypeIcon(const ThumbnailRequest& request);
     [[nodiscard]] std::shared_ptr<const Thumbnail> FindInCache(const ThumbnailRequest& request);
     void AddToCache(const ThumbnailRequest& request, std::shared_ptr<const Thumbnail> thumbnail);
 
-    UnexpectedErrorHandler m_onUnexpectedError;
+    slipway::UnexpectedErrorHandler m_onUnexpectedError;
     std::mutex m_mutex;
     Lane m_quickLane;
     Lane m_slowLane;

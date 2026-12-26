@@ -8,6 +8,7 @@
 #include <wil/result.h>
 
 #include "Settings/SettingsStore.h"
+#include "Platform/ProgramLayout.h"
 #include "Shell/ForeignMenu.h"
 #include "Shell/MenuMessages.h"
 #include "Shell/NewFileTypes.h"
@@ -52,13 +53,12 @@ public:
     TEST_METHOD(MessagesArriveUnchanged)
     {
         const Pipe pipe;
-        const auto icon =
-            std::make_shared<const Thumbnail>(Thumbnail{.size = {2, 1}, .pixels = {1, 2, 3, 4, 5, 6, 7, 8}});
+        const auto icon = std::make_shared<const Thumbnail>(Thumbnail{{{2, 1}, {1, 2, 3, 4, 5, 6, 7, 8}}});
         const MenuHostReply sent{
             .entries = {{.command = 7, .text = L"Größe", .verb = L"size", .isEnabled = false, .icon = icon},
                         {.isSeparator = true},
                         {.text = L"More", .children = {{.command = 9, .text = L"Inner", .isChecked = true}}}},
-            .error = FileError::FromWin32(ERROR_ACCESS_DENIED, L"C:\\a")};
+            .error = slipway::FileError::FromWin32(ERROR_ACCESS_DENIED, L"C:\\a")};
         Assert::IsTrue(Send(pipe.writeEnd.get(), sent));
         const auto received = ReceiveReply(pipe.readEnd.get());
         Assert::IsTrue(received.has_value());
@@ -72,7 +72,7 @@ public:
         Assert::IsTrue(received->entries.at(1).isSeparator);
         Assert::IsTrue(received->entries.at(2).children.at(0).isChecked);
         Assert::IsNull(received->entries.at(2).icon.get());
-        Assert::IsTrue(received->error && received->error->kind == FileErrorKind::AccessDenied);
+        Assert::IsTrue(received->error && received->error->kind == slipway::FileErrorKind::AccessDenied);
 
         Assert::IsTrue(Send(pipe.writeEnd.get(),
                             MenuHostRequest{.menu = ShellMenuRequest{{L"C:\\a", L"C:\\b"}, true, {-5, 6}}}));
@@ -117,14 +117,14 @@ public:
         std::promise<DWORD> first;
         std::promise<DWORD> second;
         const TestFolder folder;
-        Logger logger{folder.Path()};
-        ShellThread thread{[] { std::abort(); }};
+        slipway::Logger logger{folder.Path(), Identity};
+        slipway::ShellThread thread{[] { std::abort(); }};
         ForeignMenu menu{thread, std::filesystem::path{system} / L"hostname.exe", logger};
         for (std::promise<DWORD>* result : {&first, &second})
         {
             menu.Read(
                 {.paths = {L"C:\\a"}}, [](auto&&) { Assert::Fail(); },
-                [result](const FileError& error) { result->set_value(error.code); });
+                [result](const slipway::FileError& error) { result->set_value(error.code); });
             Assert::AreEqual(DWORD{ERROR_BROKEN_PIPE}, result->get_future().get());
         }
     }
@@ -133,7 +133,7 @@ public:
     {
         const auto types = ReadNewFileTypes();
         Assert::AreEqual(L".txt", types.front().extension.c_str());
-        for (const NewFileType& type : types)
+        for (const slipway::NewFileType& type : types)
         {
             Assert::IsFalse(type.name.empty(), type.extension.c_str());
             Assert::IsTrue(type.templateFile.empty() || std::filesystem::exists(type.templateFile));

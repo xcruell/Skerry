@@ -2,21 +2,22 @@
 
 #include "SettingsView.g.h"
 
-#include "Controls/CollapsibleSections.h"
+#include "Slipway/Controls/CollapsibleSections.h"
 #include "Controls/SizeSlider.h"
-#include "Controls/WheelScrolling.h"
+#include "Slipway/Controls/WheelScrolling.h"
+#include "Slipway/Controls/Slipway.TopicsPage.xaml.h"
 #include "Shell/ExplorerShortcut.h"
-#include "Shell/FileChooser.h"
+#include "Slipway.Core/Shell/FileChooser.h"
 #include "Shell/FileLauncher.h"
-#include "Themes/BackgroundImage.h"
-#include "Themes/ThemeService.h"
+#include "Slipway/Themes/BackgroundImage.h"
+#include "Slipway/Themes/ThemeService.h"
 #include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/CommandRegistry.h"
 #include "ViewModels/FolderArrangements.h"
 #include "ViewModels/HubViewModel.h"
 #include "ViewModels/MenuOptions.h"
 #include "ViewModels/SidebarViewModel.h"
-#include "ViewModels/UpdateViewModel.h"
+#include "Slipway/Updates/UpdateViewModel.h"
 #include "ViewModels/WindowParts.h"
 
 namespace winrt::Skerry::implementation
@@ -31,29 +32,31 @@ struct SettingsView : SettingsViewT<SettingsView>
         std::function<void(std::wstring folder)> openFolder;
         std::function<void()> closeProgram;
         std::function<void()> changeLanguage;
+        std::function<std::vector<slipway::Command>()> readCommands;
     };
 
     struct Services
     {
         skerry::UserSettings& settings;
-        skerry::ThemeService& themes;
-        com_ptr<skerry::BackgroundImage> background;
-        const skerry::FileChooser& chooser;
+        slipway::ThemeService& themes;
+        com_ptr<slipway::BackgroundImage> background;
+        const slipway::FileChooser& chooser;
         const skerry::ExplorerShortcut& explorerShortcut;
         skerry::FileLauncher& launcher;
         com_ptr<skerry::SidebarViewModel> sidebar;
         com_ptr<skerry::CloudFoldersViewModel> cloud;
         com_ptr<skerry::HubViewModel> hub;
-        skerry::WheelScrolling& scrolling;
-        skerry::CollapsibleSections& sections;
+        slipway::WheelScrolling& scrolling;
+        slipway::CollapsibleSections& sections;
         skerry::ViewOptions& options;
         skerry::WindowParts& parts;
         skerry::FolderArrangements& arrangements;
         skerry::MenuOptions& menu;
-        skerry::UpdateViewModel& updates;
+        slipway::UpdateViewModel& updates;
         const skerry::CommandRegistry& commands;
+        slipway::CustomShortcuts& shortcuts;
         skerry::IconProvider& icons;
-        skerry::ErrorReporter& errors;
+        slipway::ErrorReporter& errors;
     };
 
     SettingsView(Services services, WindowActions window);
@@ -67,10 +70,6 @@ struct SettingsView : SettingsViewT<SettingsView>
 private:
     using StackPanel = Microsoft::UI::Xaml::Controls::StackPanel;
 
-    Microsoft::UI::Xaml::Controls::RadioButton AddTopic(const wchar_t* name, skerry::Icon icon,
-                                                        void (SettingsView::*show)());
-    // Without their names, the topics fit into a narrow window as well.
-    void FitTopics();
     void ShowAppearance();
     void ShowSidebar();
     void ShowFolders();
@@ -88,15 +87,11 @@ private:
     void AddSizes(StackPanel const& card, std::vector<skerry::SizeKind> kinds);
     void AddTextSize(StackPanel const& card);
     void AddPart(StackPanel const& card, skerry::WindowPart part);
-    // Runs now, and whenever a setting changes elsewhere, as long as the topic is shown.
-    void KeepUpdated(std::function<void()> update);
-    void Update();
 
     Services m_services;
     WindowActions m_window;
-    std::vector<Microsoft::UI::Xaml::Controls::TextBlock> m_topicNames;
+    com_ptr<Slipway::implementation::TopicsPage> m_page;
     Microsoft::UI::Xaml::Controls::RadioButton m_languageTopic{nullptr};
-    std::vector<std::function<void()>> m_updates;
     event_token m_optionsChanged;
     event_token m_updatesChanged;
     event_token m_cloudChanged;

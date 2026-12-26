@@ -1,9 +1,10 @@
 #include "pch.h"
 #include "ViewModels/SidebarViewModel.h"
 
-#include "Composition/UiThread.h"
-#include "Domain/FolderPath.h"
-#include "Language/Language.h"
+#include "Slipway/Composition/UiThread.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Language/Texts.h"
+#include "Slipway.Core/Language/Language.h"
 #include "Platform/KnownFolders.h"
 #include "ViewModels/DriveViewModel.h"
 #include "ViewModels/PinnedFolderViewModel.h"
@@ -47,7 +48,7 @@ const wchar_t* NameOf(SpecialFolder folder)
     case SpecialFolder::Music:
         return texts.music();
     case SpecialFolder::Pictures:
-        return texts.pictures();
+        return slipway::CurrentTexts().pictures();
     case SpecialFolder::Videos:
         return texts.videos();
     case SpecialFolder::Home:
@@ -59,7 +60,7 @@ const wchar_t* NameOf(SpecialFolder folder)
 } // namespace
 
 SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconProvider& icons,
-                                   FolderLooks& looks, UserSettings& settings, ErrorReporter& errors)
+                                   FolderLooks& looks, UserSettings& settings, slipway::ErrorReporter& errors)
     : m_windowsQuickAccess{windowsQuickAccess}, m_icons{icons}, m_looks{looks}, m_settings{settings},
       m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()},
       m_pinnedFolders{winrt::single_threaded_observable_vector<IInspectable>()},
@@ -139,7 +140,7 @@ void SidebarViewModel::SavePinnedFolders()
 
 void SidebarViewModel::PinFolder(const std::wstring& path)
 {
-    PinFolders({{FolderPath::Parse(path).Value().Name(), path}});
+    PinFolders({{slipway::FolderPath::Parse(path).Value().Name(), path}});
 }
 
 void SidebarViewModel::PinFolders(const std::vector<PinnedFolder>& folders)
@@ -159,7 +160,7 @@ void SidebarViewModel::UnpinFolder(const std::wstring& path)
 {
     for (uint32_t index = m_pinnedFolders.Size(); index-- > 0;)
     {
-        if (IsSamePath(FolderOf(m_pinnedFolders.GetAt(index)).path, path))
+        if (slipway::IsSamePath(FolderOf(m_pinnedFolders.GetAt(index)).path, path))
         {
             m_pinnedFolders.RemoveAt(index);
         }
@@ -169,8 +170,9 @@ void SidebarViewModel::UnpinFolder(const std::wstring& path)
 
 bool SidebarViewModel::IsPinned(const std::wstring& path) const
 {
-    return std::ranges::any_of(
-        m_pinnedFolders, [&](const IInspectable& entry) { return IsSamePath(FolderOf(entry).path, path); });
+    return std::ranges::any_of(m_pinnedFolders, [&](const IInspectable& entry) {
+        return slipway::IsSamePath(FolderOf(entry).path, path);
+    });
 }
 
 void SidebarViewModel::FindImportableFolders(std::function<void(ItemList folders)> found)
@@ -192,8 +194,8 @@ void SidebarViewModel::ReadFromWindows(std::function<void(const std::vector<Pinn
 {
     m_windowsQuickAccess.ReadPinnedFolders(
         [weakSelf = get_weak(), dispatcher = m_dispatcher,
-         completed = std::move(completed)](Result<std::vector<PinnedFolder>> result) {
-            PostToUiThread(dispatcher, [weakSelf, completed, result = std::move(result)] {
+         completed = std::move(completed)](slipway::Result<std::vector<PinnedFolder>> result) {
+            slipway::PostToUiThread(dispatcher, [weakSelf, completed, result = std::move(result)] {
                 if (const auto self = weakSelf.get())
                 {
                     self->m_errors.Guard(ErrorContext, [&] {
@@ -238,7 +240,7 @@ void SidebarViewModel::ShowCurrentFolder(const std::wstring& path)
         for (const auto& entry : folders)
         {
             const auto folder = ImplementationOf(entry);
-            folder->IsCurrent(IsSamePath(folder->Path(), path));
+            folder->IsCurrent(slipway::IsSamePath(folder->Path(), path));
         }
     }
 }
@@ -262,7 +264,8 @@ void SidebarViewModel::RefreshDrives()
         m_drives.Clear();
         for (const Drive& drive : m_shownDrives)
         {
-            const Icon icon = drive.kind == DriveKind::Network ? Icon::NetworkDrive : Icon::LocalDrive;
+            const slipway::IconName icon =
+                drive.kind == DriveKind::Network ? Icon::NetworkDrive : Icon::LocalDrive;
             m_drives.Append(winrt::make<DriveImplementation>(drive, m_icons.Get(icon)));
         }
         UpdateDriveFolders();
@@ -282,7 +285,7 @@ winrt::fire_and_forget SidebarViewModel::ReadSpaceInBackground(winrt::weak_ref<S
 {
     co_await winrt::resume_background();
 
-    std::optional<Result<DriveSpace>> space;
+    std::optional<slipway::Result<DriveSpace>> space;
     std::exception_ptr unexpectedError;
     try
     {
@@ -292,7 +295,7 @@ winrt::fire_and_forget SidebarViewModel::ReadSpaceInBackground(winrt::weak_ref<S
     {
         unexpectedError = std::current_exception();
     }
-    PostToUiThread(dispatcher, [weakSelf, drive, space, unexpectedError] {
+    slipway::PostToUiThread(dispatcher, [weakSelf, drive, space, unexpectedError] {
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(ErrorContext, [&] {
@@ -307,7 +310,7 @@ winrt::fire_and_forget SidebarViewModel::ReadSpaceInBackground(winrt::weak_ref<S
     });
 }
 
-void SidebarViewModel::ShowSpace(const Drive& drive, const Result<DriveSpace>& space)
+void SidebarViewModel::ShowSpace(const Drive& drive, const slipway::Result<DriveSpace>& space)
 {
     for (const auto& entry : m_drives)
     {

@@ -7,7 +7,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 
 namespace skerry
 {
@@ -63,20 +63,20 @@ std::string_view WithoutHalfLetter(std::string_view bytes)
 
 } // namespace
 
-Result<std::optional<std::wstring>> ReadTextStart(const std::wstring& path)
+slipway::Result<std::optional<std::wstring>> ReadTextStart(const std::wstring& path)
 {
-    const wil::unique_hfile file{CreateFileW(ToExtendedPath(path).c_str(), GENERIC_READ,
+    const wil::unique_hfile file{CreateFileW(slipway::ToExtendedPath(path).c_str(), GENERIC_READ,
                                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
     if (!file)
     {
-        return FileError::FromWin32(GetLastError(), path);
+        return slipway::FileError::FromWin32(GetLastError(), path);
     }
     std::string content(MostBytes, '\0');
     DWORD read = 0;
     if (!ReadFile(file.get(), content.data(), MostBytes, &read, nullptr))
     {
-        return FileError::FromWin32(GetLastError(), path);
+        return slipway::FileError::FromWin32(GetLastError(), path);
     }
     std::string_view bytes = std::string_view{content}.substr(0, read);
     if (bytes.starts_with(Utf16Mark))

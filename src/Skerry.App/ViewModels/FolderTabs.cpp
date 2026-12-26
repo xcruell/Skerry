@@ -1,19 +1,20 @@
 #include "pch.h"
 #include "ViewModels/FolderTabs.h"
 
-#include "Composition/UiThread.h"
+#include "Slipway/Composition/UiThread.h"
 
 namespace skerry
 {
 
-FolderTabs::FolderTabs(CreateTab create, FolderPath home, const OpenTabs& previous, ErrorReporter& errors)
+FolderTabs::FolderTabs(CreateTab create, slipway::FolderPath home, const OpenTabs& previous,
+                       slipway::ErrorReporter& errors)
     : m_create{std::move(create)}, m_home{std::move(home)}, m_errors{errors},
       m_dispatcher{winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()}
 {
     for (size_t index = 0; index < previous.folders.size(); ++index)
     {
         // The settings file may contain anything.
-        auto folder = FolderPath::Parse(previous.folders[index]);
+        auto folder = slipway::FolderPath::Parse(previous.folders[index]);
         if (!folder.HasValue())
         {
             continue;
@@ -21,18 +22,18 @@ FolderTabs::FolderTabs(CreateTab create, FolderPath home, const OpenTabs& previo
         const Tab tab = Add(std::move(folder).Value());
         if (index == previous.active)
         {
-            m_active = tab;
+            m_tabs.Activate(tab);
         }
         else if (index == previous.beside)
         {
             m_beside = tab;
         }
     }
-    if (!m_active)
+    if (m_tabs.All().empty())
     {
-        m_active = m_tabs.empty() ? Add(m_home) : m_tabs.front();
+        static_cast<void>(Add(m_home));
     }
-    if (m_beside == m_active)
+    if (m_beside == Active())
     {
         m_beside.reset();
     }
@@ -41,17 +42,17 @@ FolderTabs::FolderTabs(CreateTab create, FolderPath home, const OpenTabs& previo
 
 const std::vector<FolderTabs::Tab>& FolderTabs::All() const noexcept
 {
-    return m_tabs;
+    return m_tabs.All();
 }
 
 const FolderTabs::Tab& FolderTabs::Active() const noexcept
 {
-    return m_active;
+    return m_tabs.Active();
 }
 
 bool FolderTabs::HasSeveral() const noexcept
 {
-    return m_tabs.size() > 1;
+    return m_tabs.HasSeveral();
 }
 
 const FolderTabs::Tab& FolderTabs::Beside() const noexcept
@@ -67,9 +68,9 @@ bool FolderTabs::IsActiveOnRight() const noexcept
 OpenTabs FolderTabs::Remember() const
 {
     OpenTabs open;
-    for (const Tab& tab : m_tabs)
+    for (const Tab& tab : m_tabs.All())
     {
-        if (tab == m_active)
+        if (tab == Active())
         {
             open.active = open.folders.size();
         }
@@ -88,12 +89,12 @@ void FolderTabs::OpenHome()
     Activate(Add(m_home));
 }
 
-std::optional<FolderPath> FolderTabs::ParseOrTell(const std::wstring& folder) const
+std::optional<slipway::FolderPath> FolderTabs::ParseOrTell(const std::wstring& folder) const
 {
-    auto path = FolderPath::Parse(folder);
+    auto path = slipway::FolderPath::Parse(folder);
     if (!path.HasValue())
     {
-        m_active->folder->ShowNotice(path.Error().Message());
+        Active()->folder->ShowNotice(path.Error().Message());
         return std::nullopt;
     }
     return std::move(path).Value();
@@ -108,7 +109,7 @@ void FolderTabs::OpenInBackground(const std::wstring& folder)
     }
 }
 
-FolderTabs::Tab FolderTabs::Add(FolderPath folder)
+FolderTabs::Tab FolderTabs::Add(slipway::FolderPath folder)
 {
     Tab tab = m_create(*this, std::move(folder));
     tab->folder->Changed([weakSelf = get_weak()] {
@@ -117,55 +118,40 @@ FolderTabs::Tab FolderTabs::Add(FolderPath folder)
             self->m_errors.Guard(L"Tabs", [&] { self->m_changed(); });
         }
     });
-    m_tabs.push_back(tab);
+    m_tabs.Add(tab);
     return tab;
 }
 
 void FolderTabs::Activate(const Tab& tab)
 {
-    if (tab == m_beside)
+    // A copy, because tab may be the member that changes.
+    const Tab wanted = tab;
+    if (wanted == m_beside)
     {
         // Both stay where they are.
-        std::swap(m_active, m_beside);
+        m_beside = Active();
         m_isActiveOnRight = !m_isActiveOnRight;
     }
-    else
-    {
-        m_active = tab;
-    }
+    m_tabs.Activate(wanted);
     m_changed();
 }
 
 void FolderTabs::ActivateNext()
 {
-    ActivateNeighbor(1);
+    Activate(m_tabs.Next());
 }
 
 void FolderTabs::ActivatePrevious()
 {
-    ActivateNeighbor(m_tabs.size() - 1);
+    Activate(m_tabs.Previous());
 }
 
 void FolderTabs::ActivateAt(size_t index)
 {
-    const size_t wanted = index == Last ? m_tabs.size() - 1 : index;
-    if (wanted < m_tabs.size())
+    if (const auto tab = m_tabs.At(index))
     {
-        // A copy, because tabs may change places meanwhile.
-        const Tab tab = m_tabs[wanted];
-        Activate(tab);
+        Activate(*tab);
     }
-}
-
-void FolderTabs::ActivateNeighbor(size_t distance)
-{
-    Activate(Neighbor(distance));
-}
-
-FolderTabs::Tab FolderTabs::Neighbor(size_t distance) const
-{
-    const auto active = std::ranges::find(m_tabs, m_active) - m_tabs.begin();
-    return m_tabs[(static_cast<size_t>(active) + distance) % m_tabs.size()];
 }
 
 void FolderTabs::ToggleSplit()
@@ -176,7 +162,7 @@ void FolderTabs::ToggleSplit()
     }
     else
     {
-        m_beside = HasSeveral() ? Neighbor(1) : Add(m_active->folder->Folder());
+        m_beside = HasSeveral() ? m_tabs.Next() : Add(Active()->folder->Folder());
     }
     m_changed();
 }
@@ -196,10 +182,9 @@ void FolderTabs::OpenBeside(const std::wstring& folder)
 
 void FolderTabs::ActivateBeside()
 {
-    // A copy, because Activate changes the member.
-    if (const Tab beside = m_beside)
+    if (m_beside)
     {
-        Activate(beside);
+        Activate(m_beside);
     }
 }
 
@@ -211,37 +196,34 @@ void FolderTabs::EndSplit() noexcept
 
 void FolderTabs::Close(Tab tab)
 {
-    const auto found = std::ranges::find(m_tabs, tab);
-    if (!HasSeveral() || found == m_tabs.end())
+    const bool isActive = tab == Active();
+    if (!HasSeveral() || !m_tabs.Remove(tab))
     {
         return;
     }
-    const auto index = static_cast<size_t>(found - m_tabs.begin());
-    m_tabs.erase(found);
     m_closed.push_back(tab->folder->Folder());
-    if (m_active == tab)
+    if (isActive && m_beside)
     {
-        m_active = m_beside ? m_beside : m_tabs[std::min(index, m_tabs.size() - 1)];
-        EndSplit();
+        m_tabs.Activate(m_beside);
     }
-    else if (m_beside == tab)
+    if (isActive || m_beside == tab)
     {
         EndSplit();
     }
     m_changed();
     // One of its own commands may be closing the tab, so it has to exist until that has returned. False only
     // if the window is closing, which destroys the tab as well.
-    PostToUiThread(m_dispatcher, [closed = std::move(tab)] {});
+    slipway::PostToUiThread(m_dispatcher, [closed = std::move(tab)] {});
 }
 
 void FolderTabs::CloseActive()
 {
-    Close(m_active);
+    Close(Active());
 }
 
 void FolderTabs::ReopenClosed()
 {
-    FolderPath folder = std::move(m_closed.back());
+    slipway::FolderPath folder = std::move(m_closed.back());
     m_closed.pop_back();
     Activate(Add(std::move(folder)));
 }

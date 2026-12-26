@@ -20,7 +20,7 @@ struct MenuHostRequest
 struct MenuHostReply
 {
     std::vector<ForeignEntry> entries;
-    std::optional<FileError> error;
+    std::optional<slipway::FileError> error;
 };
 
 // False if the other side is gone.

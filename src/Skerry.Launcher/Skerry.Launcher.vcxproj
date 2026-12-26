@@ -43,12 +43,13 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <!-- Compiled again instead of linking Skerry.Core, which uses the C++ runtime from the libraries. -->
-    <ClCompile Include="$(RepoRoot)src\Skerry.Core\Domain\FileError.cpp" />
-    <ClCompile Include="$(RepoRoot)src\Skerry.Core\Domain\FolderPath.cpp" />
+    <ClCompile Include="$(SlipwaySource)Slipway.Core\Domain\FileError.cpp" />
+    <ClCompile Include="$(SlipwaySource)Slipway.Core\Domain\FolderPath.cpp" />
+    <ClCompile Include="$(SlipwaySource)Slipway.Core\Platform\EmbeddedProgram.cpp" />
+    <ClCompile Include="$(SlipwaySource)Slipway.Core\Platform\ProgramFolders.cpp" />
+    <ClCompile Include="$(SlipwaySource)Slipway.Core\Platform\ProgramStart.cpp" />
+    <ClCompile Include="$(SlipwaySource)Slipway.Core\Language\*.cpp"><ObjectFileName>$(IntDir)Slipway.Core\</ObjectFileName></ClCompile>
     <ClCompile Include="$(RepoRoot)src\Skerry.Core\Language\*.cpp" />
-    <ClCompile Include="$(RepoRoot)src\Skerry.Core\Platform\EmbeddedProgram.cpp" />
-    <ClCompile Include="$(RepoRoot)src\Skerry.Core\Platform\KnownFolders.cpp" />
-    <ClCompile Include="$(RepoRoot)src\Skerry.Core\Platform\ProgramStart.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

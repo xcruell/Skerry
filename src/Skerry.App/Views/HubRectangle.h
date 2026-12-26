@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Domain/EntryGrid.h"
 
 namespace skerry
@@ -20,7 +20,7 @@ struct HubRectangleHost
 void EnableHubRectangle(winrt::Microsoft::UI::Xaml::UIElement const& area,
                         winrt::Microsoft::UI::Xaml::UIElement const& scroller,
                         winrt::Microsoft::UI::Xaml::UIElement const& tiles,
-                        winrt::Microsoft::UI::Xaml::FrameworkElement const& frame, ErrorReporter& errors,
-                        HubRectangleHost host);
+                        winrt::Microsoft::UI::Xaml::FrameworkElement const& frame,
+                        slipway::ErrorReporter& errors, HubRectangleHost host);
 
 } // namespace skerry

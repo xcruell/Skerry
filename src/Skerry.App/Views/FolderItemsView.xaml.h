@@ -2,12 +2,12 @@
 
 #include "FolderItemsView.g.h"
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Controls/EntryGridLayout.h"
 #include "Controls/FileDrag.h"
 #include "Controls/ItemsFocus.h"
 #include "Domain/TypeAhead.h"
-#include "Controls/WheelScrolling.h"
+#include "Slipway/Controls/WheelScrolling.h"
 #include "Views/ContextMenu.h"
 #include "ViewModels/FolderTabs.h"
 #include "Views/DetailsColumns.h"
@@ -21,10 +21,10 @@ namespace winrt::Skerry::implementation
 struct FolderItemsView : FolderItemsViewT<FolderItemsView>
 {
     FolderItemsView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
-                    skerry::ContextMenu& contextMenu, skerry::WheelScrolling& scrolling,
+                    skerry::ContextMenu& contextMenu, slipway::WheelScrolling& scrolling,
                     skerry::IconProvider& icons, skerry::UserSettings& settings,
-                    skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
-                    skerry::ErrorReporter& errors);
+                    skerry::FilePreview& previews, slipway::DialogQueue& dialogs,
+                    slipway::ErrorReporter& errors);
     ~FolderItemsView();
 
     void InitializeComponent();
@@ -42,7 +42,7 @@ struct FolderItemsView : FolderItemsViewT<FolderItemsView>
                        Microsoft::UI::Xaml::DragStartingEventArgs const& args);
 
 private:
-    void ConnectColumnHeader(Microsoft::UI::Xaml::Controls::Button const& header, skerry::CommandId sort);
+    void ConnectColumnHeader(Microsoft::UI::Xaml::Controls::Button const& header, slipway::CommandName sort);
     void ConnectItems();
     void ConnectFileOperations();
     void ConnectKeys();
@@ -92,13 +92,13 @@ private:
     com_ptr<skerry::FileOperationsViewModel> m_files;
     skerry::ViewOptions& m_options;
     skerry::ContextMenu& m_contextMenu;
-    skerry::WheelScrolling& m_scrolling;
+    slipway::WheelScrolling& m_scrolling;
     const skerry::CommandRegistry& m_commands;
     skerry::IconProvider& m_icons;
     skerry::UserSettings& m_settings;
     skerry::FilePreview& m_previews;
-    skerry::DialogQueue& m_dialogs;
-    skerry::ErrorReporter& m_errors;
+    slipway::DialogQueue& m_dialogs;
+    slipway::ErrorReporter& m_errors;
     // Null until the first content is shown.
     skerry::FolderViewModel::ItemList m_shownItems{nullptr};
     // Creates the visible entries inside the ItemsView. Null until that is loaded.

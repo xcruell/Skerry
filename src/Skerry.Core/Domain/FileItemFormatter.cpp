@@ -6,18 +6,10 @@
 #include <Shlwapi.h>
 #include <wil/result.h>
 
-#include "Language/Language.h"
+#include "Language/Texts.h"
 
 namespace skerry
 {
-
-std::wstring FormatSize(uint64_t bytes)
-{
-    wchar_t size[64]{};
-    THROW_IF_FAILED(
-        StrFormatByteSizeEx(bytes, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, size, ARRAYSIZE(size)));
-    return size;
-}
 
 std::wstring FormatModified(const FileItem& item)
 {
@@ -74,13 +66,13 @@ std::wstring FormatDuration(std::chrono::seconds duration)
                                      : std::format(L"{}:{:02}", minutes, seconds);
 }
 
-std::wstring DescribeItem(const FileItem& item, std::optional<PixelSize> imageSize)
+std::wstring DescribeItem(const FileItem& item, std::optional<slipway::PixelSize> imageSize)
 {
     if (item.isFolder)
     {
         return CurrentTexts().folder();
     }
-    const std::wstring size = FormatSize(item.size);
+    const std::wstring size = slipway::FormatSize(item.size);
     return imageSize ? std::format(L"{} × {} · {}", imageSize->width, imageSize->height, size) : size;
 }
 
@@ -97,7 +89,7 @@ std::wstring DescribeSelection(size_t files, size_t folders, uint64_t bytes)
         return count;
     }
     // Adding up everything inside of the folders could take minutes.
-    const std::wstring size = FormatSize(bytes);
+    const std::wstring size = slipway::FormatSize(bytes);
     return std::format(L"{} · {}", count, folders == 0 ? size : texts.sizeWithoutFolders(size));
 }
 

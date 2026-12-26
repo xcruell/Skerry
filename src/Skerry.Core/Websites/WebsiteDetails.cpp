@@ -8,8 +8,9 @@
 #include <Windows.h>
 #include <winhttp.h>
 
-#include "Platform/HttpsRequest.h"
-#include "Platform/Utf8.h"
+#include "Platform/ProgramLayout.h"
+#include "Slipway.Core/Platform/HttpsRequest.h"
+#include "Slipway.Core/Platform/Utf8.h"
 #include "Websites/PageHead.h"
 
 namespace skerry
@@ -31,33 +32,35 @@ struct Download
 };
 
 // Stops after the given number of bytes.
-Result<Download> Fetch(const std::wstring& url, size_t mostBytes, std::stop_token stop)
+slipway::Result<Download> Fetch(const std::wstring& url, size_t mostBytes, std::stop_token stop)
 {
     Download download;
     std::stop_source enough;
     const std::stop_callback forward{stop, [&enough] { enough.request_stop(); }};
-    const auto status = HttpsGet(url, enough.get_token(), [&](std::span<const char> bytes) {
-        const size_t count = std::min(bytes.size(), mostBytes - download.bytes.size());
-        download.bytes.insert(download.bytes.end(), bytes.begin(), bytes.begin() + count);
-        if (download.bytes.size() == mostBytes)
-        {
-            enough.request_stop();
-        }
-    });
+    const auto status =
+        slipway::HttpsGet(Identity, url, enough.get_token(), [&](std::span<const char> bytes) {
+            const size_t count = std::min(bytes.size(), mostBytes - download.bytes.size());
+            download.bytes.insert(download.bytes.end(), bytes.begin(), bytes.begin() + count);
+            if (download.bytes.size() == mostBytes)
+            {
+                enough.request_stop();
+            }
+        });
     if (!status.HasValue())
     {
         const bool isCutOff = !stop.stop_requested() && download.bytes.size() == mostBytes;
-        return isCutOff ? Result{std::move(download)} : status.Error();
+        return isCutOff ? slipway::Result{std::move(download)} : status.Error();
     }
     if (status.Value() != Success)
     {
-        return FileError::FromWin32(ERROR_WINHTTP_INVALID_SERVER_RESPONSE, url);
+        return slipway::FileError::FromWin32(ERROR_WINHTTP_INVALID_SERVER_RESPONSE, url);
     }
     download.isComplete = true;
     return download;
 }
 
-Result<std::wstring> FetchIcon(const WebAddress& address, const IconStore& store, std::stop_token stop)
+slipway::Result<std::wstring> FetchIcon(const WebAddress& address, const IconStore& store,
+                                        std::stop_token stop)
 {
     std::vector<WebAddress> candidates;
     const auto page = Fetch(address.url, MostPageBytes, stop);
@@ -66,7 +69,7 @@ Result<std::wstring> FetchIcon(const WebAddress& address, const IconStore& store
         const auto& html = page.Value().bytes;
         for (const std::string& link : FindIconLinks({html.data(), html.size()}))
         {
-            const auto text = FromUtf8(link);
+            const auto text = slipway::FromUtf8(link);
             if (auto icon = text ? address.Follow(*text) : std::nullopt;
                 icon && candidates.size() < MostAttempts)
             {
@@ -79,7 +82,7 @@ Result<std::wstring> FetchIcon(const WebAddress& address, const IconStore& store
     {
         candidates.push_back(std::move(*icon));
     }
-    std::optional<FileError> error;
+    std::optional<slipway::FileError> error;
     for (const WebAddress& candidate : candidates)
     {
         const auto image = Fetch(candidate.url, MostIconBytes, stop);
@@ -101,11 +104,11 @@ Result<std::wstring> FetchIcon(const WebAddress& address, const IconStore& store
             break;
         }
     }
-    return error.value_or(FileError::FromWin32(ERROR_WINHTTP_INVALID_SERVER_RESPONSE, address.url));
+    return error.value_or(slipway::FileError::FromWin32(ERROR_WINHTTP_INVALID_SERVER_RESPONSE, address.url));
 }
 
 // The first page is best known by the name of the website, all others by their title.
-Result<std::wstring> FetchName(const WebAddress& address, std::stop_token stop)
+slipway::Result<std::wstring> FetchName(const WebAddress& address, std::stop_token stop)
 {
     constexpr size_t LongestName = 80;
     const auto page = Fetch(address.url, MostPageBytes, stop);
@@ -117,17 +120,17 @@ Result<std::wstring> FetchName(const WebAddress& address, std::stop_token stop)
     const PageNames names = FindPageNames({html.data(), html.size()});
     const bool prefersSite = address.IsFirstPage() ? !names.site.empty() : names.title.empty();
     // Old pages in another encoding give nothing, which is better than unreadable characters.
-    auto name = FromUtf8(prefersSite ? names.site : names.title);
+    auto name = slipway::FromUtf8(prefersSite ? names.site : names.title);
     if (!name || name->empty() || name->size() > LongestName)
     {
-        return FileError::FromWin32(ERROR_NOT_FOUND, address.url);
+        return slipway::FileError::FromWin32(ERROR_NOT_FOUND, address.url);
     }
     return *std::move(name);
 }
 
 } // namespace
 
-WebsiteDetails::WebsiteDetails(ShellThread& thread, const IconStore& store) noexcept
+WebsiteDetails::WebsiteDetails(slipway::ShellThread& thread, const IconStore& store) noexcept
     : m_thread{thread}, m_store{store}
 {
 }
@@ -144,7 +147,7 @@ void WebsiteDetails::LoadName(WebAddress address, std::stop_token stop, Completi
          std::move(completed));
 }
 
-void WebsiteDetails::Load(std::function<Result<std::wstring>()> fetch, std::stop_token stop,
+void WebsiteDetails::Load(std::function<slipway::Result<std::wstring>()> fetch, std::stop_token stop,
                           Completion completed) const
 {
     m_thread.Post([fetch = std::move(fetch), stop, completed = std::move(completed)] {

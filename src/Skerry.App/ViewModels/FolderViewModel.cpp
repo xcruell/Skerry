@@ -1,10 +1,10 @@
 #include "pch.h"
 #include "ViewModels/FolderViewModel.h"
 
-#include "Composition/UiThread.h"
-#include "Domain/FileName.h"
+#include "Slipway/Composition/UiThread.h"
+#include "Slipway.Core/Domain/FileName.h"
 #include "Domain/PathMap.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 #include "ViewModels/FileItemViewModel.h"
 
 namespace skerry
@@ -44,10 +44,10 @@ const FileItem& FileOf(const IInspectable& item)
 
 } // namespace
 
-FolderViewModel::FolderViewModel(FolderPath start, const DirectoryReader& reader,
+FolderViewModel::FolderViewModel(slipway::FolderPath start, const DirectoryReader& reader,
                                  ThumbnailService& thumbnails, FileLauncher& launcher,
                                  FolderArrangements& arrangements, FolderLooks& looks, IconProvider& icons,
-                                 ErrorReporter& errors)
+                                 slipway::ErrorReporter& errors)
     : m_reader{reader}, m_thumbnails{thumbnails}, m_launcher{launcher}, m_arrangements{arrangements},
       m_looks{looks}, m_icons{icons}, m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()},
       m_history{std::move(start)}, m_arrangement{m_arrangements.Of(m_history.Current())},
@@ -83,7 +83,7 @@ FolderViewModel::~FolderViewModel()
     m_touchedTimer.Stop();
 }
 
-const FolderPath& FolderViewModel::Folder() const noexcept
+const slipway::FolderPath& FolderViewModel::Folder() const noexcept
 {
     return m_history.Current();
 }
@@ -155,7 +155,7 @@ void FolderViewModel::GoUp()
 
 void FolderViewModel::GoTo(std::wstring_view address)
 {
-    auto folder = FolderPath::Parse(address);
+    auto folder = slipway::FolderPath::Parse(address);
     if (!folder.HasValue())
     {
         ShowNotice(folder.Error().Message());
@@ -164,7 +164,7 @@ void FolderViewModel::GoTo(std::wstring_view address)
     Visit(std::move(folder).Value());
 }
 
-void FolderViewModel::GoTo(FolderPath folder)
+void FolderViewModel::GoTo(slipway::FolderPath folder)
 {
     Visit(std::move(folder));
 }
@@ -205,7 +205,7 @@ bool FolderViewModel::IsSearching() const noexcept
     return m_isSearching;
 }
 
-FolderPath FolderViewModel::FolderOf(const FileItem& item) const
+slipway::FolderPath FolderViewModel::FolderOf(const FileItem& item) const
 {
     return item.location.empty() ? Folder() : Folder().Child(item.location);
 }
@@ -223,7 +223,7 @@ std::wstring FolderViewModel::PathOf(winrt::Skerry::FileItemViewModel const& ite
 void FolderViewModel::ShowInItsFolder(const std::wstring& path)
 {
     // Without a parent, it is a drive.
-    const auto parsed = FolderPath::Parse(path);
+    const auto parsed = slipway::FolderPath::Parse(path);
     if (!parsed.HasValue())
     {
         ShowNotice(parsed.Error().Message());
@@ -231,7 +231,7 @@ void FolderViewModel::ShowInItsFolder(const std::wstring& path)
     }
     const auto folder = parsed.Value().Parent();
     Visit(folder.value_or(parsed.Value()));
-    m_selectionRequest = {{NameIn(path)}, false};
+    m_selectionRequest = {{slipway::NameIn(path)}, false};
 }
 
 void FolderViewModel::ShowLinkTarget(const std::wstring& link)
@@ -239,7 +239,7 @@ void FolderViewModel::ShowLinkTarget(const std::wstring& link)
     m_launcher.FindTarget(
         link,
         [weakSelf = get_weak(), dispatcher = m_dispatcher](std::wstring target) {
-            PostToUiThread(dispatcher, [weakSelf, target = std::move(target)] {
+            slipway::PostToUiThread(dispatcher, [weakSelf, target = std::move(target)] {
                 if (const auto self = weakSelf.get())
                 {
                     self->m_errors.Guard(L"Show target", [&] { self->ShowInItsFolder(target); });
@@ -285,13 +285,13 @@ void FolderViewModel::StartSearch()
 
 winrt::fire_and_forget FolderViewModel::SearchInBackground(winrt::weak_ref<FolderViewModel> weakSelf,
                                                            DispatcherQueue dispatcher, FolderSearch search,
-                                                           FolderPath folder, std::wstring query,
+                                                           slipway::FolderPath folder, std::wstring query,
                                                            std::stop_token stop)
 {
     co_await winrt::resume_background();
 
     const auto post = [&](std::function<void(FolderViewModel&)> action) {
-        PostToUiThread(dispatcher, [weakSelf, stop, action = std::move(action)] {
+        slipway::PostToUiThread(dispatcher, [weakSelf, stop, action = std::move(action)] {
             const auto self = weakSelf.get();
             if (self && !stop.stop_requested())
             {
@@ -415,26 +415,27 @@ void FolderViewModel::Open(winrt::Skerry::FileItemViewModel const& item)
 
 void FolderViewModel::OpenFile(const std::wstring& path)
 {
-    m_launcher.Open(path, NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
+    m_launcher.Open(path, NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(path))));
 }
 
-std::function<void(const FileError&)> FolderViewModel::NoticeOnFailure(std::wstring intro)
+std::function<void(const slipway::FileError&)> FolderViewModel::NoticeOnFailure(std::wstring intro)
 {
-    return
-        [weakSelf = get_weak(), dispatcher = m_dispatcher, intro = std::move(intro)](const FileError& error) {
-            PostToUiThread(dispatcher, [weakSelf, notice = std::format(L"{} {}", intro, error.Message())] {
-                if (const auto self = weakSelf.get())
-                {
-                    self->m_errors.Guard(L"Notice", [&] { self->ShowNotice(notice); });
-                }
-            });
-        };
+    return [weakSelf = get_weak(), dispatcher = m_dispatcher,
+            intro = std::move(intro)](const slipway::FileError& error) {
+        slipway::PostToUiThread(dispatcher,
+                                [weakSelf, notice = std::format(L"{} {}", intro, error.Message())] {
+                                    if (const auto self = weakSelf.get())
+                                    {
+                                        self->m_errors.Guard(L"Notice", [&] { self->ShowNotice(notice); });
+                                    }
+                                });
+    };
 }
 
 std::function<void()> FolderViewModel::ReloadAfterwards()
 {
     return [weakSelf = get_weak(), dispatcher = m_dispatcher] {
-        PostToUiThread(dispatcher, [weakSelf] {
+        slipway::PostToUiThread(dispatcher, [weakSelf] {
             if (const auto self = weakSelf.get())
             {
                 self->m_errors.Guard(L"Read folder", [&] { self->Reload({}); });
@@ -476,7 +477,7 @@ void FolderViewModel::FollowArrangement()
     }
 }
 
-void FolderViewModel::Visit(FolderPath folder)
+void FolderViewModel::Visit(slipway::FolderPath folder)
 {
     m_history.Visit(std::move(folder));
     ClearSearch();
@@ -560,7 +561,7 @@ void FolderViewModel::UpdatesPassThrough(UpdateGate gate)
 
 winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderViewModel> weakSelf,
                                                          DispatcherQueue dispatcher, DirectoryReader reader,
-                                                         FolderPath folder, SortOrder order,
+                                                         slipway::FolderPath folder, SortOrder order,
                                                          std::stop_token stop, bool isReload,
                                                          bool needsWatcher)
 {
@@ -570,11 +571,11 @@ winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderV
     try
     {
         // Windows does not report new shares.
-        if (needsWatcher && !IsServer(folder.Text()))
+        if (needsWatcher && !slipway::IsServer(folder.Text()))
         {
             // Before reading, so that no change in between is missed.
             outcome->watcher = DirectoryWatcher::Watch(folder, [weakSelf, dispatcher] {
-                PostToUiThread(dispatcher, [weakSelf] {
+                slipway::PostToUiThread(dispatcher, [weakSelf] {
                     if (const auto self = weakSelf.get(); self && !self->m_touchedTimer.IsRunning())
                     {
                         self->m_touchedTimer.Start();
@@ -588,7 +589,7 @@ winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderV
     {
         outcome->unexpectedError = std::current_exception();
     }
-    PostToUiThread(dispatcher, [weakSelf, outcome, stop, isReload] {
+    slipway::PostToUiThread(dispatcher, [weakSelf, outcome, stop, isReload] {
         const auto self = weakSelf.get();
         if (self && !stop.stop_requested())
         {
@@ -606,10 +607,8 @@ winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderV
     });
 }
 
-std::optional<Result<FolderViewModel::Content>> FolderViewModel::ReadContent(const DirectoryReader& reader,
-                                                                             const FolderPath& folder,
-                                                                             SortOrder order,
-                                                                             std::stop_token stop)
+std::optional<slipway::Result<FolderViewModel::Content>> FolderViewModel::ReadContent(
+    const DirectoryReader& reader, const slipway::FolderPath& folder, SortOrder order, std::stop_token stop)
 {
     auto result = reader.Read(folder, stop);
     if (!result)
@@ -756,11 +755,11 @@ std::vector<IInspectable> FolderViewModel::FindMatches(const Content& content) c
 {
     std::vector<IInspectable> matches;
     std::ranges::copy_if(content.items, std::back_inserter(matches), [&](const IInspectable& item) {
-        return MatchesSearch(FileOf(item).name, m_search);
+        return slipway::MatchesSearch(FileOf(item).name, m_search);
     });
     const auto middle = static_cast<ptrdiff_t>(matches.size());
     std::ranges::copy_if(m_found, std::back_inserter(matches), [&](const IInspectable& item) {
-        return MatchesSearch(FileOf(item).name, m_search);
+        return slipway::MatchesSearch(FileOf(item).name, m_search);
     });
     std::inplace_merge(matches.begin(), matches.begin() + middle, matches.end(),
                        [order = m_arrangement.order](const IInspectable& left, const IInspectable& right) {
@@ -902,32 +901,33 @@ void FolderViewModel::RequestThumbnail(winrt::Skerry::FileItemViewModel const& i
         return;
     }
     const std::stop_token stop = implementation->BeginThumbnail();
-    m_thumbnails.Request(
-        {PathOf(file), file.modified, file.isContentLocal,
-         static_cast<int>(std::lround(m_previewSize * m_scale))},
-        stop,
-        [weakSelf = get_weak(), weakItem = winrt::make_weak(item), dispatcher = m_dispatcher, stop,
-         scale = m_scale](Result<std::shared_ptr<const Thumbnail>> result) {
-            PostToUiThread(dispatcher, [weakSelf, weakItem, stop, scale, result = std::move(result)] {
-                const auto self = weakSelf.get();
-                const auto target = weakItem.get();
-                if (!self || !target || stop.stop_requested())
-                {
-                    return;
-                }
-                self->m_errors.Guard(L"Preview", [&] {
-                    const auto targetImplementation = winrt::get_self<ItemImplementation>(target);
-                    if (result.HasValue())
-                    {
-                        targetImplementation->ShowThumbnail(*result.Value(), scale);
-                    }
-                    else
-                    {
-                        targetImplementation->ShowThumbnailFailure();
-                    }
-                });
-            });
-        });
+    m_thumbnails.Request({PathOf(file), file.modified, file.isContentLocal,
+                          static_cast<int>(std::lround(m_previewSize * m_scale))},
+                         stop,
+                         [weakSelf = get_weak(), weakItem = winrt::make_weak(item), dispatcher = m_dispatcher,
+                          stop, scale = m_scale](slipway::Result<std::shared_ptr<const Thumbnail>> result) {
+                             slipway::PostToUiThread(
+                                 dispatcher, [weakSelf, weakItem, stop, scale, result = std::move(result)] {
+                                     const auto self = weakSelf.get();
+                                     const auto target = weakItem.get();
+                                     if (!self || !target || stop.stop_requested())
+                                     {
+                                         return;
+                                     }
+                                     self->m_errors.Guard(L"Preview", [&] {
+                                         const auto targetImplementation =
+                                             winrt::get_self<ItemImplementation>(target);
+                                         if (result.HasValue())
+                                         {
+                                             targetImplementation->ShowThumbnail(*result.Value(), scale);
+                                         }
+                                         else
+                                         {
+                                             targetImplementation->ShowThumbnailFailure();
+                                         }
+                                     });
+                                 });
+                         });
 }
 
 winrt::event_token FolderViewModel::Changed(ChangedHandler const& handler)

@@ -26,9 +26,9 @@ namespace skerry::tests
 namespace
 {
 
-Result<std::vector<FileItem>> Read(const std::filesystem::path& path)
+slipway::Result<std::vector<FileItem>> Read(const std::filesystem::path& path)
 {
-    return DirectoryReader{}.Read(FolderPath::Parse(path.wstring()).Value(), {}).value();
+    return DirectoryReader{}.Read(slipway::FolderPath::Parse(path.wstring()).Value(), {}).value();
 }
 
 // Takes away the right to list a folder, and gives it back so that the folder can be removed.
@@ -114,15 +114,15 @@ public:
         std::ofstream{folder.Path() / L"file"} << "";
         const UnreadableFolder locked{folder.Path() / L"locked"};
 
-        Assert::IsTrue(Read(folder.Path() / L"missing").Error().kind == FileErrorKind::NotFound);
-        Assert::IsTrue(Read(folder.Path() / L"file").Error().kind == FileErrorKind::NotAFolder);
-        Assert::IsTrue(Read(folder.Path() / L"locked").Error().kind == FileErrorKind::AccessDenied);
+        Assert::IsTrue(Read(folder.Path() / L"missing").Error().kind == slipway::FileErrorKind::NotFound);
+        Assert::IsTrue(Read(folder.Path() / L"file").Error().kind == slipway::FileErrorKind::NotAFolder);
+        Assert::IsTrue(Read(folder.Path() / L"locked").Error().kind == slipway::FileErrorKind::AccessDenied);
     }
 
     TEST_METHOD(ReadsPathsBeyondMaxPath)
     {
         const TestFolder folder;
-        std::wstring path = ToExtendedPath(folder.Path().wstring());
+        std::wstring path = slipway::ToExtendedPath(folder.Path().wstring());
         for (int i = 0; i < 4; ++i)
         {
             path += L"\\" + std::wstring(100, L'x');
@@ -133,7 +133,8 @@ public:
         const auto result = Read(path);
         const std::wstring name = result.Value().at(0).name;
         // Removed here, because std::filesystem cannot delete such paths without the prefix.
-        std::filesystem::remove_all(ToExtendedPath((folder.Path() / std::wstring(100, L'x')).wstring()));
+        std::filesystem::remove_all(
+            slipway::ToExtendedPath((folder.Path() / std::wstring(100, L'x')).wstring()));
         Assert::AreEqual(L"inner", name.c_str());
     }
 
@@ -142,9 +143,10 @@ public:
         const TestFolder folder;
         std::stop_source stop;
         stop.request_stop();
-        Assert::IsFalse(DirectoryReader{}
-                            .Read(FolderPath::Parse(folder.Path().wstring()).Value(), stop.get_token())
-                            .has_value());
+        Assert::IsFalse(
+            DirectoryReader{}
+                .Read(slipway::FolderPath::Parse(folder.Path().wstring()).Value(), stop.get_token())
+                .has_value());
     }
 };
 
@@ -197,8 +199,8 @@ public:
         std::stop_source stop;
         stop.request_stop();
         Assert::IsFalse(FolderSearch{DirectoryReader{}}
-                            .Run(FolderPath::Parse(folder.Path().wstring()).Value(), L"x", stop.get_token(),
-                                 [](auto&&) { Assert::Fail(); })
+                            .Run(slipway::FolderPath::Parse(folder.Path().wstring()).Value(), L"x",
+                                 stop.get_token(), [](auto&&) { Assert::Fail(); })
                             .has_value());
     }
 
@@ -208,7 +210,8 @@ private:
     {
         std::set<std::wstring> paths;
         const auto summary = FolderSearch{DirectoryReader{}}.Run(
-            FolderPath::Parse(path.wstring()).Value(), query, {}, [&](const std::vector<FileItem>& items) {
+            slipway::FolderPath::Parse(path.wstring()).Value(), query, {},
+            [&](const std::vector<FileItem>& items) {
                 std::ranges::transform(items, std::inserter(paths, paths.end()), &FileItem::RelativePath);
             });
         return {paths, summary.value()};
@@ -274,17 +277,17 @@ public:
             THROW_IF_FAILED(
                 link.query<IPersistFile>()->Save((folder.Path() / name / L"target.lnk").c_str(), TRUE));
         };
-        add(L"Daten", L"\\\\skerry.invalid\\share");
-        add(L"Lokal", L"C:\\Windows");
-        std::filesystem::create_directory(folder.Path() / L"Leer");
+        add(L"Data", L"\\\\skerry.invalid\\share");
+        add(L"Local", L"C:\\Windows");
+        std::filesystem::create_directory(folder.Path() / L"Empty");
 
         const auto [locations, error] = ListNetworkLocations(folder.Path());
         Assert::IsFalse(error.has_value());
         Assert::AreEqual(size_t{1}, locations.size());
         Assert::AreEqual(L"\\\\skerry.invalid\\share\\", locations[0].root.c_str());
-        Assert::AreEqual(L"Daten", locations[0].name.c_str());
+        Assert::AreEqual(L"Data", locations[0].name.c_str());
         Assert::IsTrue(locations[0].kind == DriveKind::Network);
-        Assert::IsTrue(ListNetworkLocations(folder.Path() / L"fehlt").drives.empty());
+        Assert::IsTrue(ListNetworkLocations(folder.Path() / L"missing").drives.empty());
     }
 
     TEST_METHOD(ADamagedNetworkLocationDoesNotHideTheOthers)
@@ -363,7 +366,7 @@ public:
         Assert::IsFalse(Read(folder, "").has_value());
         Assert::IsFalse(Read(folder, std::string_view{"MZ\0\1", 4}).has_value());
         Assert::IsTrue(ReadTextStart((folder.Path() / L"missing").wstring()).Error().kind ==
-                       FileErrorKind::NotFound);
+                       slipway::FileErrorKind::NotFound);
     }
 };
 

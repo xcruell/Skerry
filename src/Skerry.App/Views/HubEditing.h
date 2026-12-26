@@ -17,7 +17,7 @@ public:
 
     // outlines shows where the tiles go. It has to cover them.
     HubEditing(winrt::com_ptr<HubViewModel> hub, winrt::com_ptr<HubLayout> layout, IconProvider& icons,
-               winrt::Microsoft::UI::Xaml::Controls::Canvas outlines, ErrorReporter& errors);
+               winrt::Microsoft::UI::Xaml::Controls::Canvas outlines, slipway::ErrorReporter& errors);
 
     // Covers the tile with a frame that can be dragged, and disables what is below.
     [[nodiscard]] FrameworkElement Wrap(const Tile& tile, FrameworkElement const& content);
@@ -28,6 +28,8 @@ public:
     void BeginSelection(bool keepsSelection);
     // Selects the tiles that rectangle touches, in addition to those that BeginSelection has kept.
     void SelectIn(const EntryGrid::Rectangle& rectangle);
+    // Shows where a new tile goes. Nothing if bounds is empty.
+    void ShowArrival(const std::optional<EntryGrid::Rectangle>& bounds) const;
     // What an action on this tile changes: all selected ones if it is one of them.
     [[nodiscard]] std::vector<Tile> GroupOf(const Tile& tile) const;
 
@@ -72,12 +74,13 @@ private:
     // Empty if the layout does not know a new tile yet.
     [[nodiscard]] std::optional<size_t> IndexOf(const Tile& tile) const;
     void ShowOutline(const Tile& tile, HubOffset offset, HubSpan span) const;
+    void AddOutline(const EntryGrid::Rectangle& bounds) const;
 
     winrt::com_ptr<HubViewModel> m_hub;
     winrt::com_ptr<HubLayout> m_layout;
     IconProvider& m_icons;
     winrt::Microsoft::UI::Xaml::Controls::Canvas m_outlines;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     std::vector<Frame> m_frames;
     std::vector<Tile> m_selected;
     // By BeginSelection.

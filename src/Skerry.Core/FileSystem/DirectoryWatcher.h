@@ -5,8 +5,8 @@
 #include <Windows.h>
 #include <wil/filesystem.h>
 
-#include "Domain/FolderPath.h"
-#include "Domain/Result.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Slipway.Core/Domain/Result.h"
 
 namespace skerry
 {
@@ -18,8 +18,8 @@ class DirectoryWatcher
 public:
     // Blocks as long as reading the folder does. Never call it on the UI thread.
     // onChange runs on other threads, and must not throw. The destructor waits for it.
-    [[nodiscard]] static Result<DirectoryWatcher> Watch(const FolderPath& folder,
-                                                        std::function<void()> onChange);
+    [[nodiscard]] static slipway::Result<DirectoryWatcher> Watch(const slipway::FolderPath& folder,
+                                                                 std::function<void()> onChange);
 
 private:
     explicit DirectoryWatcher(wil::unique_folder_watcher_nothrow watcher) noexcept;

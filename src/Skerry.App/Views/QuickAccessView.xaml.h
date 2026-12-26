@@ -2,7 +2,7 @@
 
 #include "QuickAccessView.g.h"
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "ViewModels/SidebarViewModel.h"
 
 namespace winrt::Skerry::implementation
@@ -10,7 +10,7 @@ namespace winrt::Skerry::implementation
 
 struct QuickAccessView : QuickAccessViewT<QuickAccessView>
 {
-    QuickAccessView(com_ptr<skerry::SidebarViewModel> sidebar, skerry::ErrorReporter& errors);
+    QuickAccessView(com_ptr<skerry::SidebarViewModel> sidebar, slipway::ErrorReporter& errors);
 
     void InitializeComponent();
 
@@ -39,7 +39,7 @@ private:
     }
 
     com_ptr<skerry::SidebarViewModel> m_sidebar;
-    skerry::ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     List m_list{List::None};
     skerry::SidebarViewModel::ItemList m_folders{nullptr};
     std::vector<weak_ref<Microsoft::UI::Xaml::Controls::Primitives::ToggleButton>> m_connectedRows;

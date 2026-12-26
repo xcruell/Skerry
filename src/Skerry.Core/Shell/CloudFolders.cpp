@@ -11,7 +11,7 @@
 #include <wil/result.h>
 #include <wil/token_helpers.h>
 
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 #include "FileSystem/DriveReader.h"
 
 namespace skerry
@@ -99,10 +99,10 @@ std::wstring CurrentUser()
 // Leaves out what does not exist, for example after a program was removed, and what is there already.
 void Add(std::vector<PinnedFolder>& folders, std::wstring name, const std::wstring& path)
 {
-    const auto folder = FolderPath::Parse(path);
+    const auto folder = slipway::FolderPath::Parse(path);
     if (!folder.HasValue() || !PathIsDirectoryW(folder.Value().Text().c_str()) ||
         std::ranges::any_of(folders, [&](const PinnedFolder& known) {
-            return IsSamePath(known.path, folder.Value().Text());
+            return slipway::IsSamePath(known.path, folder.Value().Text());
         }))
     {
         return;

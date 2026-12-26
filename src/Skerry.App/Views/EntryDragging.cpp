@@ -2,8 +2,8 @@
 #include "Views/EntryDragging.h"
 
 #include "Controls/FileDrag.h"
-#include "Controls/RepeaterElements.h"
-#include "Language/Language.h"
+#include "Slipway/Controls/RepeaterElements.h"
+#include "Language/Texts.h"
 
 namespace skerry
 {
@@ -59,7 +59,8 @@ DataPackageOperation OperationsFor(OutsideDrop drop)
 // Other programs receive the files as objects of Windows, which takes a moment. WinUI waits for it.
 winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<DraggedEntry> entries,
                                     winrt::com_ptr<FolderViewModel> folder,
-                                    std::shared_ptr<DragPicture> picture, ErrorReporter& errors)
+                                    std::shared_ptr<slipway::DragPicture> picture,
+                                    slipway::ErrorReporter& errors)
 {
     const auto deferral = args.GetDeferral();
     const auto complete = wil::scope_exit([&] { deferral.Complete(); });
@@ -98,7 +99,7 @@ winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<Drag
         errors.Guard(L"Dragging", [&] {
             picture->Remove();
             folder->ShowNotice(std::format(L"{} {}", CurrentTexts().draggingFailed(),
-                                           FileError::FromHresult(error.code(), {}).Message()));
+                                           slipway::FileError::FromHresult(error.code(), {}).Message()));
         });
     }
     catch (...)
@@ -112,7 +113,7 @@ winrt::fire_and_forget ProvideFiles(DragStartingEventArgs args, std::vector<Drag
 } // namespace
 
 EntryDragging::EntryDragging(FolderTabs::Tab tab, ItemsView list, const UserSettings& settings,
-                             ErrorReporter& errors)
+                             slipway::ErrorReporter& errors)
     : m_tab{std::move(tab)}, m_list{std::move(list)}, m_settings{settings}, m_errors{errors}
 {
 }
@@ -125,7 +126,7 @@ void EntryDragging::Prepare(ItemsRepeater const& entries, ViewMode mode,
     {
         return;
     }
-    if (const auto entry = FindElementOf(entries, args.OriginalSource()))
+    if (const auto entry = slipway::FindElementOf(entries, args.OriginalSource()))
     {
         entry.CanDrag(m_list.IsSelected(entries.GetElementIndex(entry)) || IsOnName(entry, mode, args));
     }
@@ -145,7 +146,7 @@ void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& a
         }
         if (!m_list.IsSelected(static_cast<int32_t>(index)))
         {
-            SelectOnly(m_list, static_cast<int32_t>(index));
+            slipway::SelectOnly(m_list, static_cast<int32_t>(index));
         }
         // Not the drag and drop of Windows itself: WinUI receives the mouse in a way that it does not
         // understand, and the window would freeze until the button is released.
@@ -156,11 +157,11 @@ void EntryDragging::Start(UIElement const& entry, DragStartingEventArgs const& a
             entries.push_back({m_tab->folder->PathOf(file), file.IsFolder()});
         }
         // Another program must not move a whole share.
-        const bool hasRoot = std::ranges::any_of(entries, IsRoot, &DraggedEntry::path);
+        const bool hasRoot = std::ranges::any_of(entries, slipway::IsRoot, &DraggedEntry::path);
         // Before waiting for the files: WinUI reads this as soon as this function returns.
         args.AllowedOperations(hasRoot ? DataPackageOperation::Copy
                                        : OperationsFor(m_settings.Current().outsideDrop));
-        m_picture = std::make_shared<DragPicture>(entry, m_mouse, m_errors);
+        m_picture = std::make_shared<slipway::DragPicture>(entry, m_mouse, m_errors);
         ProvideFiles(args, std::move(entries), m_tab->folder, m_picture, m_errors);
     });
 }

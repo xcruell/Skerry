@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Composition/UserSettings.h"
-#include "Controls/Dialog.h"
+#include "Slipway/Controls/Dialog.h"
 #include "ViewModels/FilePreview.h"
 
 namespace skerry
@@ -18,8 +18,8 @@ struct PreviewServices
     FilePreview& previews;
     UserSettings& settings;
     IconProvider& icons;
-    DialogQueue& dialogs;
-    ErrorReporter& errors;
+    slipway::DialogQueue& dialogs;
+    slipway::ErrorReporter& errors;
 };
 
 // Shows a file in large until the user presses the space bar or Escape. step runs for the arrow keys with -1

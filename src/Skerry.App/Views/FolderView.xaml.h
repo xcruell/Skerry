@@ -2,9 +2,9 @@
 
 #include "FolderView.g.h"
 
-#include "Composition/ErrorReporter.h"
-#include "Controls/Dialog.h"
-#include "Controls/WheelScrolling.h"
+#include "Slipway/Composition/ErrorReporter.h"
+#include "Slipway/Controls/Dialog.h"
+#include "Slipway/Controls/WheelScrolling.h"
 #include "Themes/IconProvider.h"
 #include "Views/ContextMenu.h"
 #include "ViewModels/FilePreview.h"
@@ -20,8 +20,9 @@ struct FolderItemsView;
 struct FolderView : FolderViewT<FolderView>
 {
     FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options, skerry::ContextMenu& contextMenu,
-               skerry::WheelScrolling& scrolling, skerry::IconProvider& icons, skerry::UserSettings& settings,
-               skerry::FilePreview& previews, skerry::DialogQueue& dialogs, skerry::ErrorReporter& errors,
+               slipway::WheelScrolling& scrolling, skerry::IconProvider& icons,
+               skerry::UserSettings& settings, slipway::CustomShortcuts& shortcuts,
+               skerry::FilePreview& previews, slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors,
                std::function<void()> activate);
     ~FolderView();
 
@@ -36,9 +37,10 @@ struct FolderView : FolderViewT<FolderView>
     void FocusFirstItem();
 
 private:
+    // Instead of those that were there before.
     void AddShortcuts();
     void AddShortcut(Windows::System::VirtualKey key, Windows::System::VirtualKeyModifiers modifiers,
-                     std::function<void()> action, bool isForFiles = false);
+                     std::function<void()> action, bool isForContent = false);
     // False while the user types, or answers a question.
     [[nodiscard]] bool AreFilesInFocus();
     void ConnectMouseButtons();
@@ -58,13 +60,14 @@ private:
     com_ptr<skerry::FileOperationsViewModel> m_files;
     skerry::ViewOptions& m_options;
     skerry::ContextMenu& m_contextMenu;
-    skerry::WheelScrolling& m_scrolling;
+    slipway::WheelScrolling& m_scrolling;
     const skerry::CommandRegistry& m_commands;
     skerry::IconProvider& m_icons;
     skerry::FilePreview& m_previews;
     skerry::UserSettings& m_settings;
-    skerry::DialogQueue& m_dialogs;
-    skerry::ErrorReporter& m_errors;
+    slipway::CustomShortcuts& m_shortcuts;
+    slipway::DialogQueue& m_dialogs;
+    slipway::ErrorReporter& m_errors;
     std::function<void()> m_activate;
     skerry::PaneState m_state;
     com_ptr<AddressBarView> m_address;
@@ -72,6 +75,7 @@ private:
     Microsoft::UI::Dispatching::DispatcherQueueTimer m_loadingHint{nullptr};
     event_token m_folderChanged;
     event_token m_filesChanged;
+    event_token m_shortcutsChanged;
 };
 
 } // namespace winrt::Skerry::implementation

@@ -4,13 +4,13 @@
 #include "FolderItemsView.g.cpp"
 #endif
 
-#include "Controls/MiddleClick.h"
+#include "Slipway/Controls/MiddleClick.h"
 #include "Controls/RenameBox.h"
-#include "Controls/RepeaterElements.h"
+#include "Slipway/Controls/RepeaterElements.h"
 #include "Controls/SelectionRectangle.h"
 #include "Domain/FileTypes.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 #include "ViewModels/FileItemViewModel.h"
 #include "Views/BatchRenameDialog.h"
 
@@ -20,17 +20,17 @@ namespace winrt::Skerry::implementation
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 using namespace Microsoft::UI::Xaml::Input;
-using skerry::CommandId;
+namespace CommandId = skerry::CommandId;
 using skerry::SizeKind;
-using skerry::ThemeResource;
 using skerry::ViewMode;
+using slipway::ThemeResource;
 using Windows::System::VirtualKeyModifiers;
 
 FolderItemsView::FolderItemsView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
-                                 skerry::ContextMenu& contextMenu, skerry::WheelScrolling& scrolling,
+                                 skerry::ContextMenu& contextMenu, slipway::WheelScrolling& scrolling,
                                  skerry::IconProvider& icons, skerry::UserSettings& settings,
-                                 skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
-                                 skerry::ErrorReporter& errors)
+                                 skerry::FilePreview& previews, slipway::DialogQueue& dialogs,
+                                 slipway::ErrorReporter& errors)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
       m_contextMenu{contextMenu}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
       m_settings{settings}, m_previews{previews}, m_dialogs{dialogs}, m_errors{errors}
@@ -101,9 +101,9 @@ void FolderItemsView::State(skerry::PaneState state) noexcept
     m_state = state;
 }
 
-void FolderItemsView::ConnectColumnHeader(Button const& header, CommandId sort)
+void FolderItemsView::ConnectColumnHeader(Button const& header, slipway::CommandName sort)
 {
-    const skerry::Command& command = m_commands.Find(sort);
+    const slipway::Command& command = m_commands.Find(sort);
     Automation::AutomationProperties::SetName(header, command.name);
     header.Click(Guarded([&command](FolderItemsView& self, auto&&, auto&&) {
         if (command.isChecked())
@@ -145,16 +145,18 @@ void FolderItemsView::ConnectItems()
                 self.m_commands.Execute(delta > 0 ? CommandId::Enlarge : CommandId::Shrink);
             }
         }));
-    skerry::OnMiddleClick(ItemsList(), m_errors, [weakSelf = get_weak()](PointerRoutedEventArgs const& args) {
-        const auto self = weakSelf.get();
-        const auto entry = self ? skerry::FindElementOf(self->m_repeater, args.OriginalSource()) : nullptr;
-        if (entry)
-        {
-            const auto item = entry.as<FrameworkElement>().Tag().as<Skerry::FileItemViewModel>();
-            const std::wstring path = self->m_folder->PathOf(item);
-            self->m_commands.ForTarget(CommandId::OpenInNewTab, {{path}, item.IsFolder()}).Run();
-        }
-    });
+    slipway::OnMiddleClick(
+        ItemsList(), m_errors, [weakSelf = get_weak()](PointerRoutedEventArgs const& args) {
+            const auto self = weakSelf.get();
+            const auto entry =
+                self ? slipway::FindElementOf(self->m_repeater, args.OriginalSource()) : nullptr;
+            if (entry)
+            {
+                const auto item = entry.as<FrameworkElement>().Tag().as<Skerry::FileItemViewModel>();
+                const std::wstring path = self->m_folder->PathOf(item);
+                self->m_commands.ForTarget(CommandId::OpenInNewTab, {{path}, item.IsFolder()}).Run();
+            }
+        });
     ItemsList().GotFocus(Guarded([](FolderItemsView& self, auto&&, auto&&) { self.m_focus->OnEntered(); }));
     ItemsList().LostFocus(Guarded([](FolderItemsView& self, auto&&, auto&&) {
         self.m_focus->OnLeft();
@@ -227,7 +229,7 @@ void FolderItemsView::FindTyped(wchar_t letter)
                                      });
     if (found)
     {
-        skerry::SelectOnly(ItemsList(), *found);
+        slipway::SelectOnly(ItemsList(), *found);
         m_focus->MoveTo(*found);
     }
 }
@@ -245,7 +247,7 @@ void FolderItemsView::StartDragging(UIElement const& sender, DragStartingEventAr
 void FolderItemsView::ShowMenu(ContextRequestedEventArgs const& args)
 {
     args.Handled(true);
-    const auto entry = skerry::FindElementOf(m_repeater, args.OriginalSource());
+    const auto entry = slipway::FindElementOf(m_repeater, args.OriginalSource());
     const int32_t index = entry ? m_repeater.GetElementIndex(entry) : -1;
     if (index < 0)
     {
@@ -253,7 +255,7 @@ void FolderItemsView::ShowMenu(ContextRequestedEventArgs const& args)
     }
     else if (!ItemsList().IsSelected(index))
     {
-        skerry::SelectOnly(ItemsList(), index);
+        slipway::SelectOnly(ItemsList(), index);
     }
     const FrameworkElement owner = index < 0 ? *this : entry.as<FrameworkElement>();
     // No position if a key was used.
@@ -283,7 +285,7 @@ void FolderItemsView::ConnectFileOperations()
             if (const auto self = weakSelf.get())
             {
                 self->m_errors.Guard(L"Rename", [&] {
-                    const skerry::FolderPath folder = batch.folder;
+                    const slipway::FolderPath folder = batch.folder;
                     skerry::AskForNames(*self, std::move(batch), self->m_dialogs, self->m_errors,
                                         [files = self->m_files, folder](auto renamings) {
                                             files->Rename(folder, std::move(renamings));
@@ -368,7 +370,7 @@ void FolderItemsView::ConnectSelectionRectangle()
                     {
                         return skerry::PressedPlace::Other;
                     }
-                    if (const auto entry = skerry::FindElementOf(self->m_repeater, args.OriginalSource()))
+                    if (const auto entry = slipway::FindElementOf(self->m_repeater, args.OriginalSource()))
                     {
                         return entry.CanDrag() ? skerry::PressedPlace::Other
                                                : skerry::PressedPlace::BesideName;
@@ -506,7 +508,7 @@ void FolderItemsView::ShowPreview(Skerry::FileItemViewModel const& item)
                 if (skerry::PreviewKindOf(file->item) != skerry::PreviewKind::None)
                 {
                     *index = next;
-                    skerry::SelectOnly(self->ItemsList(), next);
+                    slipway::SelectOnly(self->ItemsList(), next);
                     return file;
                 }
             }
@@ -624,12 +626,12 @@ void FolderItemsView::ApplySizes()
 {
     m_shownSizes = ChosenSizes();
     const double scale = m_shownSizes.rowScale;
-    const double iconSize = scale * ThemeResource<double>(L"RowIconSize");
+    const double iconSize = scale * slipway::ThemeResource<double>(L"RowIconSize");
     m_rows = {.height = iconSize + m_shownSizes.rowSpacing,
               .iconSize = iconSize,
-              .iconWidth = scale * ThemeResource<GridLength>(L"RowIconWidth").Value,
-              .nameFontSize = scale * ThemeResource<double>(L"BodyFontSize"),
-              .detailsFontSize = scale * ThemeResource<double>(L"CaptionFontSize")};
+              .iconWidth = scale * slipway::ThemeResource<GridLength>(L"RowIconWidth").Value,
+              .nameFontSize = scale * slipway::ThemeResource<double>(L"BodyFontSize"),
+              .detailsFontSize = scale * slipway::ThemeResource<double>(L"CaptionFontSize")};
     if (m_columns.FitInto(ItemsList().ActualWidth(), m_shownSizes.rowScale))
     {
         m_columns.ApplyTo(ColumnHeaders());
@@ -639,17 +641,17 @@ void FolderItemsView::ApplySizes()
 
 void FolderItemsView::ArrangeEntries()
 {
-    const double spacing = ThemeResource<double>(L"TileSpacing");
+    const double spacing = slipway::ThemeResource<double>(L"TileSpacing");
     const auto measures = [&]() -> skerry::GridMeasures {
         switch (*m_shownMode)
         {
         case ViewMode::Tiles:
-            return {.minWidth = m_shownSizes.tile + ThemeResource<double>(L"TileExtraWidth"),
-                    .height = m_shownSizes.tile + ThemeResource<double>(L"TileExtraHeight"),
+            return {.minWidth = m_shownSizes.tile + slipway::ThemeResource<double>(L"TileExtraWidth"),
+                    .height = m_shownSizes.tile + slipway::ThemeResource<double>(L"TileExtraHeight"),
                     .columnSpacing = spacing,
                     .rowSpacing = spacing};
         case ViewMode::List:
-            return {.minWidth = m_shownSizes.rowScale * ThemeResource<double>(L"ListItemWidth"),
+            return {.minWidth = m_shownSizes.rowScale * slipway::ThemeResource<double>(L"ListItemWidth"),
                     .height = m_rows.height,
                     .columnSpacing = spacing,
                     .fillsWidth = true};
@@ -702,7 +704,8 @@ void FolderItemsView::ApplyPreviewSize()
         ArrangeEntries();
         const bool isTile = m_shownMode == ViewMode::Tiles;
         const double previewSize = isTile ? m_shownSizes.tile : m_rows.iconSize;
-        const double iconSize = isTile ? previewSize * ThemeResource<double>(L"TileIconRatio") : previewSize;
+        const double iconSize =
+            isTile ? previewSize * slipway::ThemeResource<double>(L"TileIconRatio") : previewSize;
         m_folder->PreviewScale(previewSize, iconSize, XamlRoot().RasterizationScale());
     }
 }

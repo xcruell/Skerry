@@ -6,7 +6,8 @@
 #include <CppUnitTest.h>
 #include <wil/result.h>
 
-#include "Platform/Logger.h"
+#include "Platform/ProgramLayout.h"
+#include "Slipway.Core/Platform/Logger.h"
 #include "TestFolder.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -37,9 +38,9 @@ public:
     TEST_METHOD(CreatesMissingFoldersAndWritesUtf8)
     {
         const TestFolder folder;
-        skerry::Logger logger{folder.Path() / L"a" / L"b"};
+        slipway::Logger logger{folder.Path() / L"a" / L"b", Identity};
 
-        logger.Write(LogLevel::Error, L"Start", L"Größe 5 €");
+        logger.Write(slipway::LogLevel::Error, L"Start", L"Größe 5 €");
 
         const std::string content = ReadAll(logger.FilePath());
         Assert::IsTrue(content.find(" ERROR [") != std::string::npos);
@@ -51,11 +52,11 @@ public:
     {
         const TestFolder folder;
         {
-            skerry::Logger first{folder.Path()};
-            first.Write(LogLevel::Info, L"Test", L"first");
+            slipway::Logger first{folder.Path(), Identity};
+            first.Write(slipway::LogLevel::Info, L"Test", L"first");
         }
-        skerry::Logger second{folder.Path()};
-        second.Write(LogLevel::Info, L"Test", L"second");
+        slipway::Logger second{folder.Path(), Identity};
+        second.Write(slipway::LogLevel::Info, L"Test", L"second");
 
         const std::string content = ReadAll(second.FilePath());
         const size_t firstEntry = content.find("first");
@@ -68,9 +69,9 @@ public:
     TEST_METHOD(KeepsMultilineMessagesInOneEntry)
     {
         const TestFolder folder;
-        skerry::Logger logger{folder.Path()};
+        slipway::Logger logger{folder.Path(), Identity};
 
-        logger.Write(LogLevel::Warning, L"Test", L"one\r\ntwo");
+        logger.Write(slipway::LogLevel::Warning, L"Test", L"one\r\ntwo");
 
         Assert::IsTrue(EndsWith(ReadAll(logger.FilePath()), "one | two\r\n"));
     }
@@ -81,7 +82,8 @@ public:
         const std::filesystem::path blocker = folder.Path() / L"file";
         std::ofstream{blocker} << "not a folder";
 
-        Assert::ExpectException<wil::ResultException>([&] { skerry::Logger logger{blocker / L"logs"}; });
+        Assert::ExpectException<wil::ResultException>(
+            [&] { slipway::Logger logger{blocker / L"logs", Identity}; });
     }
 };
 

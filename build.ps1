@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot\scripts\VisualStudio.ps1"
+. "$PSScriptRoot\scripts\Slipway.ps1"
 
 Invoke-MSBuild -Project "$PSScriptRoot\Skerry.sln" -Configuration $Configuration
 Write-Host "Build succeeded ($Configuration)." -ForegroundColor Green

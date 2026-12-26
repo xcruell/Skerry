@@ -2,7 +2,7 @@
 #include "ViewModels/MenuOptions.h"
 
 #include "Domain/SectionOrder.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 
 namespace skerry
 {
@@ -110,7 +110,7 @@ void MenuOptions::Remember(const std::vector<ForeignEntry>& entries, const std::
     if (known != m_settings.Current().foreignMenuEntries)
     {
         m_settings.Change([&](Settings& settings) { settings.foreignMenuEntries = std::move(known); },
-                          SaveTime::Later);
+                          slipway::SaveTime::Later);
     }
 }
 
@@ -132,6 +132,13 @@ bool MenuOptions::IsVisible(std::wstring_view id) const
 void MenuOptions::Show(std::wstring_view id, bool isVisible)
 {
     m_hidden.Hide(id, !isVisible);
+}
+
+void MenuOptions::ShowAll(bool areVisible)
+{
+    std::vector<std::wstring> ids;
+    std::ranges::transform(All(), std::back_inserter(ids), &Listed::id);
+    m_hidden.HideAll(ids, !areVisible);
 }
 
 } // namespace skerry

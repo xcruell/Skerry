@@ -2,9 +2,9 @@
 
 #include "HubView.g.h"
 
-#include "Controls/Dialog.h"
+#include "Slipway/Controls/Dialog.h"
 #include "Controls/FileDrag.h"
-#include "Shell/FileChooser.h"
+#include "Slipway.Core/Shell/FileChooser.h"
 #include "Shell/FileLauncher.h"
 #include "ViewModels/FolderTabs.h"
 #include "Views/HubEditing.h"
@@ -19,8 +19,8 @@ struct HubView : HubViewT<HubView>
     {
         skerry::HubTiles::Services tiles;
         skerry::FileLauncher& launcher;
-        const skerry::FileChooser& chooser;
-        skerry::DialogQueue& dialogs;
+        const slipway::FileChooser& chooser;
+        slipway::DialogQueue& dialogs;
         skerry::ViewOptions& options;
     };
 
@@ -30,7 +30,16 @@ struct HubView : HubViewT<HubView>
 
     void InitializeComponent();
 
+    // For entries of the sidebar that the user drags here. Only while editing. Positions are measured from
+    // the window.
+    [[nodiscard]] bool AcceptsEntries() const;
+    // Shows where the entry goes, until position is empty.
+    void ShowArrival(std::optional<Windows::Foundation::Point> position);
+    void Accept(skerry::HubItem item, Windows::Foundation::Point position);
+
 private:
+    // Empty if the user cannot see the tiles there.
+    [[nodiscard]] std::optional<skerry::HubArrival> ArrivalAt(Windows::Foundation::Point position);
     // A tile on the screen, and what it looked like when it was created.
     struct ShownTile
     {
@@ -59,17 +68,19 @@ private:
     void ShowTileMenu(const skerry::HubViewModel::Tile& tile,
                       Microsoft::UI::Xaml::FrameworkElement const& owner,
                       std::optional<Windows::Foundation::Point> position);
-    void Choose(skerry::ChoiceKind kind);
+    void Choose(slipway::ChoiceKind kind);
     void Edit(const skerry::HubViewModel::Tile& tile);
+    static fire_and_forget EditSystem(weak_ref<HubView> weakSelf, skerry::HubViewModel::Tile tile,
+                                      Microsoft::UI::Dispatching::DispatcherQueue dispatcher);
     void AddWithDialog(skerry::HubItemKind kind);
-    [[nodiscard]] skerry::Command Action(std::wstring name, skerry::Icon icon,
-                                         std::function<void(HubView&)> run);
+    [[nodiscard]] slipway::Command Action(std::wstring name, slipway::IconName icon,
+                                          std::function<void(HubView&)> run);
 
     Services m_services;
     com_ptr<skerry::HubViewModel> m_hub;
     com_ptr<skerry::FolderTabs> m_tabs;
     std::function<void()> m_closePage;
-    skerry::ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     skerry::HubTiles m_tiles;
     com_ptr<skerry::HubLayout> m_layout;
     std::shared_ptr<skerry::HubEditing> m_editing;

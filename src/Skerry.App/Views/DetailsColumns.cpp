@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Views/DetailsColumns.h"
 
-#include "Themes/ThemeResource.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -10,9 +10,11 @@ using namespace winrt::Microsoft::UI::Xaml;
 
 bool DetailsColumns::FitInto(double listWidth, double scale)
 {
-    const auto width = [scale](const wchar_t* name) { return scale * ThemeResource<GridLength>(name).Value; };
+    const auto width = [scale](const wchar_t* name) {
+        return scale * slipway::ThemeResource<GridLength>(name).Value;
+    };
     const auto isWideEnough = [&](const wchar_t* minimum) {
-        return listWidth >= scale * ThemeResource<double>(minimum);
+        return listWidth >= scale * slipway::ThemeResource<double>(minimum);
     };
     const Widths widths{.icon = width(L"RowIconWidth"),
                         .modified =

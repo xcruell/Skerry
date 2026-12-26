@@ -4,10 +4,10 @@
 #include "QuickAccessView.g.cpp"
 #endif
 
-#include "Controls/ChoiceButton.h"
-#include "Controls/TileReordering.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway/Controls/ChoiceButton.h"
+#include "Slipway/Controls/TileReordering.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 #include "ViewModels/PinnedFolderViewModel.h"
 
 namespace winrt::Skerry::implementation
@@ -28,7 +28,7 @@ std::wstring PathOf(ToggleButton const& row)
 
 } // namespace
 
-QuickAccessView::QuickAccessView(com_ptr<skerry::SidebarViewModel> sidebar, skerry::ErrorReporter& errors)
+QuickAccessView::QuickAccessView(com_ptr<skerry::SidebarViewModel> sidebar, slipway::ErrorReporter& errors)
     : m_sidebar{std::move(sidebar)}, m_errors{errors}
 {
 }
@@ -59,9 +59,9 @@ void QuickAccessView::AddLayouts()
                                        std::pair{QuickAccessLayout::Icons, texts.iconsOnly()}})
     {
         const auto choice =
-            skerry::CreateChoiceButton(name, box_value(hstring{name}), layout == m_sidebar->Layout(),
-                                       m_errors, [sidebar = m_sidebar, layout] { sidebar->Layout(layout); });
-        choice.Width(skerry::ThemeResource<double>(L"WideChoiceWidth"));
+            slipway::CreateChoiceButton(name, box_value(hstring{name}), layout == m_sidebar->Layout(),
+                                        m_errors, [sidebar = m_sidebar, layout] { sidebar->Layout(layout); });
+        choice.Width(slipway::ThemeResource<double>(L"WideChoiceWidth"));
         LayoutChoices().Children().Append(choice);
     }
 }
@@ -92,7 +92,7 @@ void QuickAccessView::ConnectRows()
             self.m_connectedRows.push_back(row);
         }
     }));
-    skerry::EnableTileReordering(
+    slipway::EnableTileReordering(
         FolderRows(), m_errors,
         [weakSelf = get_weak()](int32_t from, int32_t to) {
             const auto self = weakSelf.get();

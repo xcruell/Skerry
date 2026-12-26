@@ -19,12 +19,12 @@ namespace
 {
 
 // Where a shortcut leads, without looking for the target. Empty if that is not a file path.
-Result<std::wstring> ReadShortcut(const std::filesystem::path& shortcut)
+slipway::Result<std::wstring> ReadShortcut(const std::filesystem::path& shortcut)
 {
     const auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink, CLSCTX_INPROC_SERVER);
     if (const HRESULT result = link.query<IPersistFile>()->Load(shortcut.c_str(), STGM_READ); FAILED(result))
     {
-        return FileError::FromHresult(result, shortcut);
+        return slipway::FileError::FromHresult(result, shortcut);
     }
     // Shortcuts cannot store longer paths.
     wchar_t path[MAX_PATH]{};
@@ -73,6 +73,12 @@ DriveList ListNetworkLocations(const std::filesystem::path& folder)
     return locations;
 }
 
+DriveKind KindOfDrive(const std::wstring& root)
+{
+    return root.starts_with(L"\\\\") || GetDriveTypeW(root.c_str()) == DRIVE_REMOTE ? DriveKind::Network
+                                                                                    : DriveKind::Local;
+}
+
 DriveList ListDrives(bool includesNetwork)
 {
     const DWORD letters = GetLogicalDrives();
@@ -83,8 +89,7 @@ DriveList ListDrives(bool includesNetwork)
         if ((letters & (1u << i)) != 0)
         {
             std::wstring root{static_cast<wchar_t>(L'A' + i), L':', L'\\'};
-            const DriveKind kind =
-                GetDriveTypeW(root.c_str()) == DRIVE_REMOTE ? DriveKind::Network : DriveKind::Local;
+            const DriveKind kind = KindOfDrive(root);
             if (includesNetwork || kind == DriveKind::Local)
             {
                 drives.push_back({std::move(root), kind, {}});
@@ -100,7 +105,7 @@ DriveList ListDrives(bool includesNetwork)
     return {std::move(drives), std::move(locations.error)};
 }
 
-Result<DriveSpace> ReadDriveSpace(const Drive& drive)
+slipway::Result<DriveSpace> ReadDriveSpace(const Drive& drive)
 {
     // Otherwise Windows may ask the user to insert a disk.
     DWORD previousMode = 0;
@@ -116,7 +121,7 @@ Result<DriveSpace> ReadDriveSpace(const Drive& drive)
                                               nullptr, nullptr, 0)) ||
         !GetDiskFreeSpaceExW(drive.root.c_str(), &available, &total, nullptr))
     {
-        return FileError::FromWin32(GetLastError(), drive.root);
+        return slipway::FileError::FromWin32(GetLastError(), drive.root);
     }
     return DriveSpace{label, total.QuadPart, available.QuadPart};
 }

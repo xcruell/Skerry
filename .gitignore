@@ -14,7 +14,6 @@ TestResults/
 docs/*.png
 docs/design/*.png
 docs/design/logo-ideas.html
-docs/architecture.md
 
 # Packaging scripts
 package.ps1

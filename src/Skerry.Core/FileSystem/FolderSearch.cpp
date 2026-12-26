@@ -3,7 +3,7 @@
 #include <chrono>
 #include <deque>
 
-#include "Domain/FileName.h"
+#include "Slipway.Core/Domain/FileName.h"
 
 namespace skerry
 {
@@ -23,8 +23,9 @@ bool CanLookInto(const FileItem& item)
 
 FolderSearch::FolderSearch(const DirectoryReader& reader) : m_reader{reader} {}
 
-std::optional<FolderSearch::Summary> FolderSearch::Run(const FolderPath& folder, const std::wstring& query,
-                                                       std::stop_token stop, const Found& found) const
+std::optional<FolderSearch::Summary> FolderSearch::Run(const slipway::FolderPath& folder,
+                                                       const std::wstring& query, std::stop_token stop,
+                                                       const Found& found) const
 {
     Summary summary;
     size_t count = 0;
@@ -68,7 +69,7 @@ std::optional<FolderSearch::Summary> FolderSearch::Run(const FolderPath& folder,
                     ++summary.skippedFolders;
                 }
             }
-            if (location.empty() || entry.isHidden || !MatchesSearch(entry.name, query))
+            if (location.empty() || entry.isHidden || !slipway::MatchesSearch(entry.name, query))
             {
                 continue;
             }

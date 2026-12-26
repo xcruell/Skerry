@@ -3,53 +3,9 @@
     x:Class="Skerry.TabStripView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <UserControl.Resources>
-        <!-- The buttons lie side by side in the tree, because a button must not contain another one. -->
-        <DataTemplate x:Key="TabTemplate">
-            <Grid Height="{StaticResource TabHeight}" Margin="{StaticResource TabMargin}">
-                <Button
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch"
-                    CornerRadius="{StaticResource ControlRadius}"
-                    Style="{StaticResource SidebarButtonStyle}">
-                    <Grid>
-                        <Border Background="{ThemeResource Selection}" />
-                        <Grid Padding="{StaticResource TabPadding}" ColumnSpacing="{StaticResource ToolbarTextSpacing}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Image Width="{StaticResource TabIconSize}" Height="{StaticResource TabIconSize}" />
-                            <TextBlock
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                FontFamily="{StaticResource AppFont}"
-                                FontSize="{StaticResource BodyFontSize}"
-                                Foreground="{ThemeResource TextPrimary}"
-                                TextTrimming="CharacterEllipsis" />
-                        </Grid>
-                    </Grid>
-                </Button>
-                <Button
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource TabCloseButtonStyle}">
-                    <PathIcon
-                        Width="{StaticResource CaptionGlyphSize}"
-                        Height="{StaticResource CaptionGlyphSize}"
-                        Data="M0.9,0 L5,4.1 L9.1,0 L10,0.9 L5.9,5 L10,9.1 L9.1,10 L5,5.9 L0.9,10 L0,9.1 L4.1,5 L0,0.9 Z" />
-                </Button>
-            </Grid>
-        </DataTemplate>
-    </UserControl.Resources>
-
     <!-- Transparent instead of empty, so that files can be dropped everywhere. -->
     <Grid x:Name="Root" Background="Transparent">
-        <!-- The code puts the tabs in front of the button. -->
-        <Grid x:Name="TabHost">
-            <Button x:Name="NewTabButton" Style="{StaticResource ToolbarButtonStyle}" />
-        </Grid>
+        <Border x:Name="StripHost" />
         <Canvas IsHitTestVisible="False">
             <Border
                 x:Name="DropFrame"

@@ -8,15 +8,15 @@
 #include <Windows.h>
 #include <ShObjIdl_core.h>
 #include <Shlwapi.h>
-#include <wincodec.h>
 #include <wil/com.h>
 #include <wil/resource.h>
 #include <wil/result.h>
-#include <wil/safecast.h>
 #include <wrl/implements.h>
 
+#include "Slipway.Core/Platform/ImageFile.h"
 #include "Domain/FileTypes.h"
-#include "Domain/FolderPath.h"
+#include "Domain/IconContent.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 #include "Shell/SvgImage.h"
 
 namespace skerry
@@ -26,80 +26,34 @@ namespace
 {
 
 constexpr int LargestPixelArt = 64;
-constexpr int BytesPerPixel = 4;
 
-struct DecodedImage
+std::vector<uint8_t> ScaleWithHardEdges(const std::vector<uint8_t>& source, slipway::PixelSize from,
+                                        slipway::PixelSize to)
 {
-    wil::com_ptr<IWICBitmapSource> source;
-    PixelSize size;
-};
-
-size_t ByteCount(PixelSize size)
-{
-    return static_cast<size_t>(size.width) * static_cast<size_t>(size.height) * BytesPerPixel;
-}
-
-// Empty if Windows cannot decode the file, for example because it is damaged or a codec is missing.
-std::optional<DecodedImage> TryDecode(IWICImagingFactory& factory, const std::wstring& path)
-{
-    wil::com_ptr<IWICBitmapDecoder> decoder;
-    wil::com_ptr<IWICBitmapFrameDecode> frame;
-    UINT width = 0;
-    UINT height = 0;
-    if (FAILED(factory.CreateDecoderFromFilename(ToExtendedPath(path).c_str(), nullptr, GENERIC_READ,
-                                                 WICDecodeMetadataCacheOnDemand, &decoder)) ||
-        FAILED(decoder->GetFrame(0, &frame)) || FAILED(frame->GetSize(&width, &height)) || width == 0 ||
-        height == 0)
-    {
-        return std::nullopt;
-    }
-    return DecodedImage{frame, {wil::safe_cast<int>(width), wil::safe_cast<int>(height)}};
-}
-
-HRESULT CopyPixels(IWICImagingFactory& factory, IWICBitmapSource& source, PixelSize size,
-                   std::vector<uint8_t>& pixels)
-{
-    wil::com_ptr<IWICFormatConverter> converter;
-    RETURN_IF_FAILED(factory.CreateFormatConverter(&converter));
-    RETURN_IF_FAILED(converter->Initialize(&source, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
-                                           nullptr, 0.0, WICBitmapPaletteTypeCustom));
-    pixels.resize(ByteCount(size));
-    return converter->CopyPixels(nullptr, static_cast<UINT>(size.width * BytesPerPixel),
-                                 wil::safe_cast<UINT>(pixels.size()), pixels.data());
-}
-
-std::vector<uint8_t> ScaleWithHardEdges(const std::vector<uint8_t>& source, PixelSize from, PixelSize to)
-{
-    std::vector<uint8_t> result(ByteCount(to));
+    std::vector<uint8_t> result(slipway::ByteCount(to));
     for (int y = 0; y < to.height; ++y)
     {
         const int sourceY = y * from.height / to.height;
         for (int x = 0; x < to.width; ++x)
         {
             const int sourceX = x * from.width / to.width;
-            const auto* pixel = source.data() + ByteCount({sourceY * from.width + sourceX, 1});
-            std::copy_n(pixel, BytesPerPixel, result.data() + ByteCount({y * to.width + x, 1}));
+            const auto* pixel = source.data() + slipway::ByteCount({sourceY * from.width + sourceX, 1});
+            std::copy_n(pixel, slipway::BytesPerPixel,
+                        result.data() + slipway::ByteCount({y * to.width + x, 1}));
         }
     }
     return result;
-}
-
-PixelSize FitInto(PixelSize size, int targetSize)
-{
-    const double factor = static_cast<double>(targetSize) / std::max(size.width, size.height);
-    return {std::max(1, static_cast<int>(std::lround(size.width * factor))),
-            std::max(1, static_cast<int>(std::lround(size.height * factor)))};
 }
 
 // The shell delivers colors that are not yet multiplied by their opacity.
 void PremultiplyAlpha(std::vector<uint8_t>& pixels)
 {
     bool hasAlpha = false;
-    for (size_t i = 3; i < pixels.size() && !hasAlpha; i += BytesPerPixel)
+    for (size_t i = 3; i < pixels.size() && !hasAlpha; i += slipway::BytesPerPixel)
     {
         hasAlpha = pixels[i] != 0;
     }
-    for (size_t i = 0; i < pixels.size(); i += BytesPerPixel)
+    for (size_t i = 0; i < pixels.size(); i += slipway::BytesPerPixel)
     {
         // Some thumbnail providers leave the alpha channel empty. Taken literally, the image would be
         // invisible.
@@ -159,124 +113,88 @@ HRESULT GetShellImage(IShellItemImageFactory& item, const ThumbnailRequest& requ
                                                : GetSharedIcon(item, size, bitmap);
 }
 
-// How a photo has to be turned, because the camera was held upright.
-WICBitmapTransformOptions Orientation(IWICBitmapFrameDecode& frame)
+// Smoothly, because icons are drawings with soft edges.
+Thumbnail EnlargeIcon(const slipway::Picture& icon, int pixelSize)
 {
-    wil::com_ptr<IWICMetadataQueryReader> metadata;
-    wil::unique_prop_variant value;
-    // Most formats have no metadata at all.
-    if (FAILED(frame.GetMetadataQueryReader(&metadata)) ||
-        FAILED(metadata->GetMetadataByName(L"System.Photo.Orientation", &value)) || value.vt != VT_UI2)
-    {
-        return WICBitmapTransformRotate0;
-    }
-    // The meaning of the numbers is defined by Exif. Windows flips before rotating.
-    switch (value.uiVal)
-    {
-    case 2:
-        return WICBitmapTransformFlipHorizontal;
-    case 3:
-        return WICBitmapTransformRotate180;
-    case 4:
-        return WICBitmapTransformFlipVertical;
-    case 5:
-        return static_cast<WICBitmapTransformOptions>(WICBitmapTransformRotate270 |
-                                                      WICBitmapTransformFlipHorizontal);
-    case 6:
-        return WICBitmapTransformRotate90;
-    case 7:
-        return static_cast<WICBitmapTransformOptions>(WICBitmapTransformRotate90 |
-                                                      WICBitmapTransformFlipHorizontal);
-    case 8:
-        return WICBitmapTransformRotate270;
-    default:
-        return WICBitmapTransformRotate0;
-    }
+    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    wil::com_ptr<IWICBitmap> source;
+    THROW_IF_FAILED(factory->CreateBitmapFromMemory(
+        static_cast<UINT>(icon.size.width), static_cast<UINT>(icon.size.height),
+        GUID_WICPixelFormat32bppPBGRA, static_cast<UINT>(icon.size.width * slipway::BytesPerPixel),
+        static_cast<UINT>(icon.pixels.size()), const_cast<BYTE*>(icon.pixels.data()), &source));
+    wil::com_ptr<IWICBitmapScaler> scaler;
+    THROW_IF_FAILED(factory->CreateBitmapScaler(&scaler));
+    Thumbnail thumbnail;
+    thumbnail.size = {pixelSize, pixelSize};
+    thumbnail.isTransparent = true;
+    thumbnail.pixels.resize(slipway::ByteCount(thumbnail.size));
+    const auto side = static_cast<UINT>(pixelSize);
+    THROW_IF_FAILED(scaler->Initialize(source.get(), side, side, WICBitmapInterpolationModeHighQualityCubic));
+    THROW_IF_FAILED(scaler->CopyPixels(nullptr, side * slipway::BytesPerPixel,
+                                       static_cast<UINT>(thumbnail.pixels.size()), thumbnail.pixels.data()));
+    return thumbnail;
 }
 
-HRESULT ScaleSmoothly(IWICImagingFactory& factory, const DecodedImage& image, int targetSize,
-                      Thumbnail& thumbnail)
+// Never smaller than the user can see. Icons may lie in an empty frame, and .ico files keep their own size.
+Thumbnail ReadIcon(HBITMAP bitmap, int pixelSize)
 {
-    wil::com_ptr<IWICBitmapSource> source = image.source;
-    WICPixelFormatGUID format{};
-    RETURN_IF_FAILED(source->GetPixelFormat(&format));
-    // Photos are scaled directly, which is a lot faster. With transparency, the invisible colors would blend
-    // into the edges.
-    if (format != GUID_WICPixelFormat24bppBGR)
+    Thumbnail icon = ReadBitmap(bitmap);
+    if (const auto content = CutOutOfFrame(icon))
     {
-        wil::com_ptr<IWICFormatConverter> converter;
-        RETURN_IF_FAILED(factory.CreateFormatConverter(&converter));
-        RETURN_IF_FAILED(converter->Initialize(source.get(), GUID_WICPixelFormat32bppPBGRA,
-                                               WICBitmapDitherTypeNone, nullptr, 0.0,
-                                               WICBitmapPaletteTypeCustom));
-        source = converter;
+        return EnlargeIcon(*content, pixelSize);
     }
-    PixelSize size = FitInto(image.size, targetSize);
-    wil::com_ptr<IWICBitmapScaler> scaler;
-    RETURN_IF_FAILED(factory.CreateBitmapScaler(&scaler));
-    RETURN_IF_FAILED(scaler->Initialize(source.get(), static_cast<UINT>(size.width),
-                                        static_cast<UINT>(size.height),
-                                        WICBitmapInterpolationModeHighQualityCubic));
-    source = scaler;
-
-    const WICBitmapTransformOptions orientation = Orientation(*image.source.query<IWICBitmapFrameDecode>());
-    if (orientation != WICBitmapTransformRotate0)
+    const int longerSide = std::max(icon.size.width, icon.size.height);
+    if (longerSide < pixelSize && longerSide <= LargestPixelArt)
     {
-        // Turning reads the pixels in another order. Without a copy, each one would be decoded many times.
-        wil::com_ptr<IWICBitmap> copy;
-        RETURN_IF_FAILED(factory.CreateBitmapFromSource(source.get(), WICBitmapCacheOnLoad, &copy));
-        wil::com_ptr<IWICBitmapFlipRotator> rotator;
-        RETURN_IF_FAILED(factory.CreateBitmapFlipRotator(&rotator));
-        RETURN_IF_FAILED(rotator->Initialize(copy.get(), orientation));
-        UINT width = 0;
-        UINT height = 0;
-        RETURN_IF_FAILED(rotator->GetSize(&width, &height));
-        size = {static_cast<int>(width), static_cast<int>(height)};
-        source = rotator;
+        const slipway::PixelSize size = PixelArtSize(icon.size, pixelSize);
+        icon.pixels = ScaleWithHardEdges(icon.pixels, icon.size, size);
+        icon.size = size;
     }
-    RETURN_IF_FAILED(CopyPixels(factory, *source, size, thumbnail.pixels));
-    thumbnail.size = size;
-    thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
-    return S_OK;
+    return icon;
 }
 
 // Empty if Windows cannot decode the pixels. Does not use the shell, because there an image waits until the
 // slow previews of other programs are finished.
 std::optional<Thumbnail> LoadImageFile(const ThumbnailRequest& request)
 {
-    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
-    const std::optional<DecodedImage> image = TryDecode(*factory, request.path);
+    const std::optional<slipway::ImageFile> image =
+        slipway::ImageFile::Open(slipway::ToExtendedPath(request.path));
     if (!image)
     {
         return std::nullopt;
     }
     Thumbnail thumbnail;
-    if (std::max(image->size.width, image->size.height) <= LargestPixelArt)
+    if (std::max(image->Size().width, image->Size().height) <= LargestPixelArt)
     {
-        std::vector<uint8_t> pixels;
-        if (FAILED(CopyPixels(*factory, *image->source, image->size, pixels)))
+        const std::optional<slipway::Picture> original = image->Read();
+        if (!original)
         {
             return std::nullopt;
         }
-        thumbnail.size = PixelArtSize(image->size, request.pixelSize);
-        thumbnail.pixels = ScaleWithHardEdges(pixels, image->size, thumbnail.size);
-        thumbnail.isTransparent = HasTransparency(pixels);
+        thumbnail.size = PixelArtSize(image->Size(), request.pixelSize);
+        thumbnail.pixels = ScaleWithHardEdges(original->pixels, image->Size(), thumbnail.size);
+        thumbnail.isTransparent = HasTransparency(original->pixels);
     }
     else if (const auto stored = FindStoredThumbnail(request))
     {
         thumbnail = *stored;
     }
-    else if (FAILED(ScaleSmoothly(*factory, *image, request.pixelSize, thumbnail)))
+    else if (std::optional<slipway::Picture> scaled = image->Scale(request.pixelSize))
+    {
+        static_cast<slipway::Picture&>(thumbnail) = std::move(*scaled);
+        thumbnail.isTransparent = HasTransparency(thumbnail.pixels);
+    }
+    else
     {
         return std::nullopt;
     }
-    thumbnail.originalSize = image->size;
+    thumbnail.originalSize = image->Size();
     return thumbnail;
 }
 
 } // namespace
 
-PixelSize PixelArtSize(PixelSize original, int targetSize)
+slipway::PixelSize PixelArtSize(slipway::PixelSize original, int targetSize)
 {
     constexpr double SmallestAcceptedFill = 0.8;
     const int longerSide = std::max(original.width, original.height);
@@ -285,25 +203,23 @@ PixelSize PixelArtSize(PixelSize original, int targetSize)
     {
         return {original.width * factor, original.height * factor};
     }
-    return FitInto(original, targetSize);
+    return slipway::FitInto(original, targetSize);
 }
 
 Thumbnail ReadBitmap(HBITMAP bitmap)
 {
     BITMAP info{};
     THROW_LAST_ERROR_IF(GetObjectW(bitmap, sizeof(info), &info) == 0);
-    Thumbnail thumbnail{.size = {info.bmWidth, std::abs(info.bmHeight)},
-                        .pixels = {},
-                        .originalSize = {},
-                        .isTransparent = false};
-    thumbnail.pixels.resize(ByteCount(thumbnail.size));
+    Thumbnail thumbnail;
+    thumbnail.size = {info.bmWidth, std::abs(info.bmHeight)};
+    thumbnail.pixels.resize(slipway::ByteCount(thumbnail.size));
 
     BITMAPINFO format{};
     format.bmiHeader.biSize = sizeof(format.bmiHeader);
     format.bmiHeader.biWidth = thumbnail.size.width;
     format.bmiHeader.biHeight = -thumbnail.size.height; // negative: top row first
     format.bmiHeader.biPlanes = 1;
-    format.bmiHeader.biBitCount = BytesPerPixel * 8;
+    format.bmiHeader.biBitCount = slipway::BytesPerPixel * 8;
     format.bmiHeader.biCompression = BI_RGB;
     const wil::unique_hdc deviceContext{CreateCompatibleDC(nullptr)};
     THROW_LAST_ERROR_IF_NULL(deviceContext);
@@ -317,7 +233,7 @@ Thumbnail ReadBitmap(HBITMAP bitmap)
 
 bool HasTransparency(const std::vector<uint8_t>& pixels)
 {
-    for (size_t i = 3; i < pixels.size(); i += BytesPerPixel)
+    for (size_t i = 3; i < pixels.size(); i += slipway::BytesPerPixel)
     {
         if (pixels[i] != 0xFF)
         {
@@ -327,7 +243,7 @@ bool HasTransparency(const std::vector<uint8_t>& pixels)
     return false;
 }
 
-Result<std::shared_ptr<const Thumbnail>> LoadTypeIcon(const std::wstring& extension, int pixelSize)
+slipway::Result<std::shared_ptr<const Thumbnail>> LoadTypeIcon(const std::wstring& extension, int pixelSize)
 {
     wil::com_ptr<IBindCtx> context;
     THROW_IF_FAILED(CreateBindCtx(0, &context));
@@ -341,13 +257,13 @@ Result<std::shared_ptr<const Thumbnail>> LoadTypeIcon(const std::wstring& extens
     if (const HRESULT result = SHCreateItemFromParsingName(path.c_str(), context.get(), IID_PPV_ARGS(&item));
         FAILED(result))
     {
-        return FileError::FromHresult(result, extension);
+        return slipway::FileError::FromHresult(result, extension);
     }
     if (const HRESULT result = GetSharedIcon(*item, {pixelSize, pixelSize}, bitmap); FAILED(result))
     {
-        return FileError::FromHresult(result, extension);
+        return slipway::FileError::FromHresult(result, extension);
     }
-    return std::make_shared<const Thumbnail>(ReadBitmap(bitmap.get()));
+    return std::make_shared<const Thumbnail>(ReadIcon(bitmap.get(), pixelSize));
 }
 
 std::shared_ptr<const Thumbnail> FindStoredThumbnail(const ThumbnailRequest& request)
@@ -370,7 +286,7 @@ std::shared_ptr<const Thumbnail> FindStoredThumbnail(const ThumbnailRequest& req
     return std::make_shared<const Thumbnail>(std::move(thumbnail));
 }
 
-Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& request)
+slipway::Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& request)
 {
     const bool isSvg = IsSvgFile(request.path);
     if (request.mayReadContent.value_or(false) && (isSvg || IsImageFile(request.path)))
@@ -387,14 +303,14 @@ Result<std::shared_ptr<const Thumbnail>> LoadThumbnail(const ThumbnailRequest& r
             SHCreateItemFromParsingName(request.path.c_str(), nullptr, IID_PPV_ARGS(&item));
         FAILED(result))
     {
-        return FileError::FromHresult(result, request.path);
+        return slipway::FileError::FromHresult(result, request.path);
     }
     wil::unique_hbitmap bitmap;
     if (const HRESULT result = GetShellImage(*item, request, bitmap); FAILED(result))
     {
-        return FileError::FromHresult(result, request.path);
+        return slipway::FileError::FromHresult(result, request.path);
     }
-    return std::make_shared<const Thumbnail>(ReadBitmap(bitmap.get()));
+    return std::make_shared<const Thumbnail>(ReadIcon(bitmap.get(), request.pixelSize));
 }
 
 } // namespace skerry

@@ -11,7 +11,8 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-#include "Platform/EmbeddedProgram.h"
+#include "Platform/ProgramLayout.h"
+#include "Slipway.Core/Platform/EmbeddedProgram.h"
 #include "TestFolder.h"
 
 using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
@@ -77,14 +78,14 @@ public:
         AppendFile(content, L"app\\Skerry.exe", "program");
         AppendFile(content, L"app\\icons\\empty.txt", "");
         const auto data = Pack(content);
-        Assert::IsFalse(Unpack({L"id", data}, folder).has_value());
+        Assert::IsFalse(slipway::Unpack(Identity, {L"id", data}, folder).has_value());
         Assert::AreEqual(std::string{"launcher"}, Read(folder / L"Skerry.exe"));
         Assert::AreEqual(std::string{"program"}, Read(folder / L"app" / L"Skerry.exe"));
         Assert::AreEqual(std::string{}, Read(folder / L"app" / L"icons" / L"empty.txt"));
 
         // An update may have replaced the program. It stays.
         Write(folder / L"app" / L"Skerry.exe", "newer");
-        Assert::IsFalse(Unpack({L"id", data}, folder).has_value());
+        Assert::IsFalse(slipway::Unpack(Identity, {L"id", data}, folder).has_value());
         Assert::AreEqual(std::string{"newer"}, Read(folder / L"app" / L"Skerry.exe"));
     }
 
@@ -97,7 +98,7 @@ public:
         std::string content;
         AppendFile(content, L"app\\Skerry.exe", "program");
         const auto data = Pack(content);
-        Assert::IsFalse(Unpack({L"id", data}, test.Path()).has_value());
+        Assert::IsFalse(slipway::Unpack(Identity, {L"id", data}, test.Path()).has_value());
         Assert::AreEqual(std::string{"program"}, Read(test.Path() / L"app" / L"Skerry.exe"));
     }
 
@@ -105,19 +106,19 @@ public:
     {
         const TestFolder test;
         const std::vector<uint8_t> noise(100, uint8_t{7});
-        Assert::IsTrue(Unpack({L"id", noise}, test.Path()).has_value());
+        Assert::IsTrue(slipway::Unpack(Identity, {L"id", noise}, test.Path()).has_value());
 
         std::string content;
         AppendFile(content, L"app\\Skerry.exe", "program");
         content.pop_back();
         const auto cut = Pack(content);
-        Assert::IsTrue(Unpack({L"id", cut}, test.Path()).has_value());
+        Assert::IsTrue(slipway::Unpack(Identity, {L"id", cut}, test.Path()).has_value());
         Assert::IsFalse(fs::exists(test.Path() / L"unpacked.txt"));
     }
 
     TEST_METHOD(AProgramWithoutContentHasNone)
     {
-        Assert::IsFalse(FindEmbeddedProgram().has_value());
+        Assert::IsFalse(slipway::FindEmbeddedProgram().has_value());
     }
 };
 

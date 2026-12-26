@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-#include "Domain/FileError.h"
-#include "Platform/ShellThread.h"
+#include "Slipway.Core/Domain/FileError.h"
+#include "Slipway.Core/Platform/ShellThread.h"
 #include "Shell/ProgramChoices.h"
 
 namespace skerry
@@ -16,9 +16,9 @@ namespace skerry
 class FileLauncher
 {
 public:
-    using FailureHandler = std::function<void(const FileError&)>;
+    using FailureHandler = std::function<void(const slipway::FileError&)>;
 
-    explicit FileLauncher(ShellThread& thread) noexcept;
+    explicit FileLauncher(slipway::ShellThread& thread) noexcept;
 
     // Uses the program that is registered for the file, like a double-click in the Windows Explorer.
     void Open(std::wstring path, FailureHandler onFailure);
@@ -38,7 +38,7 @@ public:
     void ShowProperties(std::vector<std::wstring> paths, FailureHandler onFailure);
 
 private:
-    ShellThread& m_thread;
+    slipway::ShellThread& m_thread;
 };
 
 } // namespace skerry

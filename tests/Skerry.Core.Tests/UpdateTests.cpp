@@ -13,14 +13,15 @@
 #include <wil/stl.h>
 #include <wil/win32_helpers.h>
 
-#include "Domain/VersionNumber.h"
-#include "Platform/ProgramStart.h"
+#include "Platform/ProgramLayout.h"
+#include "Slipway.Core/Domain/VersionNumber.h"
+#include "Slipway.Core/Platform/ProgramStart.h"
 #include "TestFolder.h"
-#include "Updates/CheckedFile.h"
-#include "Updates/Release.h"
-#include "Updates/StartOptions.h"
-#include "Updates/UpdateInstaller.h"
-#include "Updates/UpdateService.h"
+#include "Slipway.Core/Updates/CheckedFile.h"
+#include "Slipway.Core/Updates/Release.h"
+#include "Slipway.Core/Updates/StartOptions.h"
+#include "Slipway.Core/Updates/UpdateInstaller.h"
+#include "Slipway.Core/Updates/UpdateService.h"
 
 using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
 
@@ -76,7 +77,7 @@ public:
     explicit RecycledTestFiles(fs::path folder) : m_folder{std::move(folder)} {}
 
     // Every entry has a file $I… with the original path, and the content as $R….
-    void Remove(FileOperationService& files) const
+    void Remove(slipway::FileOperationService& files) const
     {
         std::vector<std::wstring> paths;
         const fs::path bin = m_folder.root_path() / L"$Recycle.Bin";
@@ -102,7 +103,7 @@ public:
         if (!paths.empty())
         {
             wil::unique_event done{wil::EventOptions::ManualReset};
-            files.DeletePermanently(paths, [&](const FileOperationOutcome&) { done.SetEvent(); });
+            files.DeletePermanently(paths, [&](const slipway::FileOperationOutcome&) { done.SetEvent(); });
             Assert::IsTrue(done.wait(30'000));
         }
     }
@@ -127,20 +128,20 @@ TEST_CLASS(UpdateTests)
 public:
     TEST_METHOD(VersionsAreComparedByNumber)
     {
-        Assert::IsTrue(VersionNumber::Parse(L"v0.10.0") > VersionNumber::Parse(L"0.9.12"));
-        Assert::IsTrue(VersionNumber::Parse(L"1.0.0") == VersionNumber::Parse(L"v1.0.0"));
-        Assert::AreEqual(L"0.10.2", VersionNumber::Parse(L"v0.10.2")->Text().c_str());
+        Assert::IsTrue(slipway::VersionNumber::Parse(L"v0.10.0") > slipway::VersionNumber::Parse(L"0.9.12"));
+        Assert::IsTrue(slipway::VersionNumber::Parse(L"1.0.0") == slipway::VersionNumber::Parse(L"v1.0.0"));
+        Assert::AreEqual(L"0.10.2", slipway::VersionNumber::Parse(L"v0.10.2")->Text().c_str());
         for (const wchar_t* invalid : {L"", L"1.0", L"1.0.0-beta", L"1.0.0.0", L"x1.0.0", L"9999999.0.0"})
         {
-            Assert::IsFalse(VersionNumber::Parse(invalid).has_value(), invalid);
+            Assert::IsFalse(slipway::VersionNumber::Parse(invalid).has_value(), invalid);
         }
     }
 
     TEST_METHOD(ReleasesAreRead)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
-        const auto release = ParseRelease(
-            Reply("v0.2.0", "Skerry-0.2.0-x64.zip", GoodUrl, std::format("sha256:{}", AbcChecksum)));
+        const auto release = slipway::ParseRelease(Identity, Reply("v0.2.0", "Skerry-0.2.0-x64.zip", GoodUrl,
+                                                                   std::format("sha256:{}", AbcChecksum)));
         Assert::IsTrue(release.HasValue());
         Assert::AreEqual(L"0.2.0", release.Value().version.Text().c_str());
         Assert::AreEqual(uint64_t{3}, release.Value().size);
@@ -164,9 +165,9 @@ public:
                  Reply("v0.2.0", name, GoodUrl, "sha256:12"),
              })
         {
-            const auto release = ParseRelease(reply);
+            const auto release = slipway::ParseRelease(Identity, reply);
             Assert::IsFalse(release.HasValue());
-            Assert::IsTrue(release.Error().kind == FileErrorKind::UnexpectedReply);
+            Assert::IsTrue(release.Error().kind == slipway::FileErrorKind::UnexpectedReply);
         }
     }
 
@@ -174,47 +175,49 @@ public:
     {
         const TestFolder folder;
         const std::wstring checksum{AbcChecksum, AbcChecksum + 64};
-        CheckedFile good{folder.Path() / L"good"};
+        slipway::CheckedFile good{folder.Path() / L"good"};
         Assert::IsFalse(good.Create().has_value());
         Assert::IsFalse(good.Write(std::string_view{"a"}).has_value());
         Assert::IsFalse(good.Write(std::string_view{"bc"}).has_value());
         Assert::IsFalse(good.Finish(checksum).has_value());
         Assert::AreEqual("abc", ReadFile(folder.Path() / L"good").c_str());
 
-        CheckedFile bad{folder.Path() / L"bad"};
+        slipway::CheckedFile bad{folder.Path() / L"bad"};
         Assert::IsFalse(bad.Create().has_value());
         Assert::IsFalse(bad.Write(std::string_view{"abd"}).has_value());
-        Assert::IsTrue(bad.Finish(checksum)->kind == FileErrorKind::Damaged);
+        Assert::IsTrue(bad.Finish(checksum)->kind == slipway::FileErrorKind::Damaged);
 
-        CheckedFile existing{folder.Path() / L"good"};
-        Assert::IsTrue(existing.Create()->kind == FileErrorKind::AlreadyExists);
+        slipway::CheckedFile existing{folder.Path() / L"good"};
+        Assert::IsTrue(existing.Create()->kind == slipway::FileErrorKind::AlreadyExists);
     }
 
     TEST_METHOD(StartOptionsSurviveTheCommandLine)
     {
-        const StartOptions install{.installation =
-                                       StartOptions::Installation{L"D:\\Mein Ordner\\Skerry.exe", 42}};
-        const auto parsed = StartOptions::Parse((L"\"C:\\a b\\Skerry.exe\" " + install.Arguments()).c_str());
-        Assert::AreEqual(L"D:\\Mein Ordner\\Skerry.exe", parsed.installation->program.c_str());
+        const slipway::StartOptions install{
+            .installation = slipway::StartOptions::Installation{L"D:\\My Folder\\Skerry.exe", 42}};
+        const auto parsed =
+            slipway::StartOptions::Parse((L"\"C:\\a b\\Skerry.exe\" " + install.Arguments()).c_str());
+        Assert::AreEqual(L"D:\\My Folder\\Skerry.exe", parsed.installation->program.c_str());
         Assert::AreEqual(42ul, parsed.installation->processId);
 
-        const StartOptions installed{.finishedInstaller = 7ul};
-        Assert::AreEqual(
-            7ul, *StartOptions::Parse((L"Skerry.exe " + installed.Arguments()).c_str()).finishedInstaller);
+        const slipway::StartOptions installed{.finishedInstaller = 7ul};
+        Assert::AreEqual(7ul, *slipway::StartOptions::Parse((L"Skerry.exe " + installed.Arguments()).c_str())
+                                   .finishedInstaller);
 
-        for (StartOptions options : {install, installed})
+        for (slipway::StartOptions options : {install, installed})
         {
             for (const bool opensWindow : {true, false})
             {
                 options.opensWindow = opensWindow;
-                const auto again = StartOptions::Parse((L"Skerry.exe " + options.Arguments()).c_str());
+                const auto again =
+                    slipway::StartOptions::Parse((L"Skerry.exe " + options.Arguments()).c_str());
                 Assert::AreEqual(opensWindow, again.opensWindow);
                 Assert::AreEqual(options.installation.has_value(), again.installation.has_value());
                 Assert::AreEqual(options.finishedInstaller.has_value(), again.finishedInstaller.has_value());
             }
         }
 
-        const auto normal = StartOptions::Parse(L"Skerry.exe C:\\Ordner");
+        const auto normal = slipway::StartOptions::Parse(L"Skerry.exe C:\\Folder");
         Assert::IsFalse(normal.installation || normal.finishedInstaller);
         Assert::IsTrue(normal.opensWindow);
     }
@@ -224,24 +227,24 @@ public:
         const auto own = wil::GetModuleFileNameW<std::wstring>();
         const TestFolder folder;
         // Same name, other folder.
-        Assert::IsFalse(IsRunningElsewhere(folder.Path() / fs::path{own}.filename()));
+        Assert::IsFalse(slipway::IsRunningElsewhere(folder.Path() / fs::path{own}.filename()));
 
         wchar_t system[MAX_PATH]{};
         Assert::AreNotEqual(0u, GetSystemDirectoryW(system, ARRAYSIZE(system)));
         const fs::path copy = folder.Path() / L"SkerryWait.exe";
         fs::copy_file(fs::path{system} / L"PING.EXE", copy);
-        Assert::IsFalse(IsRunningElsewhere(copy));
+        Assert::IsFalse(slipway::IsRunningElsewhere(copy));
         std::wstring command = std::format(L"\"{}\" -n 30 127.0.0.1", copy.wstring());
         STARTUPINFOW startup{.cb = sizeof(startup)};
         wil::unique_process_information process;
         Assert::IsTrue(CreateProcessW(copy.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
                                       nullptr, nullptr, &startup, &process));
-        const bool isFound = IsRunningElsewhere(copy);
+        const bool isFound = slipway::IsRunningElsewhere(copy);
         // Gives up, because the program is still running.
-        WaitForProgram(copy, std::chrono::milliseconds{50});
-        const bool isStillFound = IsRunningElsewhere(copy);
+        slipway::WaitForProgram(copy, std::chrono::milliseconds{50});
+        const bool isStillFound = slipway::IsRunningElsewhere(copy);
         Assert::IsTrue(TerminateProcess(process.hProcess, 0));
-        WaitForProgram(copy, std::chrono::seconds{30});
+        slipway::WaitForProgram(copy, std::chrono::seconds{30});
         Assert::AreEqual(WAIT_OBJECT_0, WaitForSingleObject(process.hProcess, 0));
         Assert::IsTrue(isFound && isStillFound);
     }
@@ -250,22 +253,23 @@ public:
     {
         const TestFolder folder;
         CreateProgram(folder.Path() / L"build" / L"Skerry", "new", "new.dll");
-        const fs::path download = folder.Path() / L"mit Leerzeichen";
+        const fs::path download = folder.Path() / L"with spaces";
         fs::create_directory(download);
         const fs::path zip = download / L"Skerry.zip";
         wchar_t system[MAX_PATH]{};
         Assert::AreNotEqual(0u, GetSystemDirectoryW(system, ARRAYSIZE(system)));
-        Assert::IsFalse(RunTool(fs::path{system} / L"tar.exe",
-                                std::format(L"-a -cf \"{}\" -C \"{}\" Skerry", zip.wstring(),
-                                            (folder.Path() / L"build").wstring()))
+        Assert::IsFalse(slipway::RunTool(fs::path{system} / L"tar.exe",
+                                         std::format(L"-a -cf \"{}\" -C \"{}\" Skerry", zip.wstring(),
+                                                     (folder.Path() / L"build").wstring()))
                             .has_value());
-        const auto program = UnpackProgram(zip);
+        const auto program = slipway::UnpackProgram(Identity, zip);
         Assert::IsTrue(program.HasValue());
         Assert::AreEqual("new", ReadFile(program.Value() / L"app" / L"icons" / L"a.svg").c_str());
 
         const fs::path damaged = folder.Path() / L"damaged.zip";
         WriteFile(damaged, "this is not a zip file");
-        Assert::IsTrue(UnpackProgram(damaged).Error().kind == FileErrorKind::Damaged);
+        Assert::IsTrue(slipway::UnpackProgram(Identity, damaged).Error().kind ==
+                       slipway::FileErrorKind::Damaged);
     }
 
     TEST_METHOD(InstallingReplacesOnlyFilesOfSkerry)
@@ -297,8 +301,8 @@ public:
         WriteFile(target / L"new.dll", "mine");
 
         const auto failure = Install(source, target);
-        Assert::IsTrue(failure->error.kind == FileErrorKind::AlreadyExists);
-        Assert::IsTrue(failure->remaining == InstallationFailure::Remaining::OldVersion);
+        Assert::IsTrue(failure->error.kind == slipway::FileErrorKind::AlreadyExists);
+        Assert::IsTrue(failure->remaining == slipway::InstallationFailure::Remaining::OldVersion);
         AssertOldVersion(target);
         Assert::AreEqual("mine", ReadFile(target / L"new.dll").c_str());
     }
@@ -317,7 +321,7 @@ public:
             Assert::IsTrue(lock.is_valid());
             const auto failure = Install(source, target);
             Assert::IsTrue(failure.has_value());
-            Assert::IsTrue(failure->remaining == InstallationFailure::Remaining::OldVersion);
+            Assert::IsTrue(failure->remaining == slipway::InstallationFailure::Remaining::OldVersion);
         }
         AssertOldVersion(target);
         Assert::IsFalse(fs::exists(target / L"new.dll"));
@@ -329,7 +333,7 @@ public:
             Assert::IsTrue(lock.is_valid());
             const auto failure = Install(source, target);
             Assert::IsTrue(failure.has_value());
-            Assert::IsTrue(failure->remaining == InstallationFailure::Remaining::OldVersion);
+            Assert::IsTrue(failure->remaining == slipway::InstallationFailure::Remaining::OldVersion);
         }
         AssertOldVersion(target);
         Clean(folder);
@@ -339,18 +343,18 @@ public:
     {
         const TestFolder folder;
         CreateProgram(folder.Path() / L"good", "x", "x.dll");
-        Assert::IsTrue(UpdateInstaller::IsProgramFolder(folder.Path() / L"good"));
-        Assert::IsFalse(UpdateInstaller::IsProgramFolder(folder.Path()));
+        Assert::IsTrue(slipway::UpdateInstaller::IsProgramFolder(Identity, folder.Path() / L"good"));
+        Assert::IsFalse(slipway::UpdateInstaller::IsProgramFolder(Identity, folder.Path()));
         // A list that leads out of the folder.
         WriteFile(folder.Path() / L"good" / L"app" / L"package-contents.txt",
                   "Skerry.exe\napp\n..\\mine.txt\n");
-        Assert::IsFalse(UpdateInstaller::IsProgramFolder(folder.Path() / L"good"));
+        Assert::IsFalse(slipway::UpdateInstaller::IsProgramFolder(Identity, folder.Path() / L"good"));
     }
 
 private:
-    std::optional<InstallationFailure> Install(const fs::path& source, const fs::path& target)
+    std::optional<slipway::InstallationFailure> Install(const fs::path& source, const fs::path& target)
     {
-        return UpdateInstaller{m_files}.Install(source, target);
+        return slipway::UpdateInstaller{Identity, m_files}.Install(source, target);
     }
 
     static void AssertOldVersion(const fs::path& target)
@@ -367,8 +371,8 @@ private:
         RecycledTestFiles{folder.Path()}.Remove(m_files);
     }
 
-    ShellThread m_thread{[] { std::abort(); }};
-    FileOperationService m_files{m_thread, WindowsDialogs::Suppress};
+    slipway::ShellThread m_thread{[] { std::abort(); }};
+    slipway::FileOperationService m_files{m_thread, slipway::WindowsDialogs::Suppress};
 };
 
 } // namespace skerry::tests

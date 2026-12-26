@@ -30,7 +30,7 @@ public:
     // Blocks, for large folders even for minutes. Never call it on the UI thread. Reports several times in
     // between, nearer folders first, but not the entries of folder itself.
     // Returns nothing if the caller requested to stop.
-    [[nodiscard]] std::optional<Summary> Run(const FolderPath& folder, const std::wstring& query,
+    [[nodiscard]] std::optional<Summary> Run(const slipway::FolderPath& folder, const std::wstring& query,
                                              std::stop_token stop, const Found& found) const;
 
 private:

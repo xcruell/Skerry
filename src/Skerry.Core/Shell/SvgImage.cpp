@@ -12,7 +12,7 @@
 #include <wil/result.h>
 #include <wil/safecast.h>
 
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 
 #pragma comment(lib, "d2d1.lib")
 
@@ -129,7 +129,7 @@ HRESULT Draw(IStream& file, int pixelSize, Thumbnail& thumbnail)
         constexpr float Largest = 1'000'000;
         return std::max(1, static_cast<int>(std::lround(std::min(length, Largest))));
     };
-    thumbnail.originalSize = PixelSize{toOriginal(size.width), toOriginal(size.height)};
+    thumbnail.originalSize = slipway::PixelSize{toOriginal(size.width), toOriginal(size.height)};
     return S_OK;
 }
 
@@ -141,7 +141,7 @@ std::optional<Thumbnail> DrawSvgFile(const std::wstring& path, int pixelSize)
     ULARGE_INTEGER size{};
     Thumbnail thumbnail;
     if (pixelSize <= 0 ||
-        FAILED(SHCreateStreamOnFileEx(ToExtendedPath(path).c_str(), STGM_READ | STGM_SHARE_DENY_NONE,
+        FAILED(SHCreateStreamOnFileEx(slipway::ToExtendedPath(path).c_str(), STGM_READ | STGM_SHARE_DENY_NONE,
                                       FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &file)) ||
         FAILED(IStream_Size(file.get(), &size)) || size.QuadPart > MostBytes ||
         FAILED(Draw(*file, pixelSize, thumbnail)))

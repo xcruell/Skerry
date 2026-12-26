@@ -1,11 +1,12 @@
 #include "pch.h"
 #include "Views/ContextMenu.h"
 
-#include "Composition/UiThread.h"
-#include "Controls/CommandMenu.h"
-#include "Domain/FolderPath.h"
-#include "Language/Language.h"
-#include "ViewModels/ThumbnailBitmap.h"
+#include "Shell/NewFileTypes.h"
+#include "Slipway/Composition/UiThread.h"
+#include "Slipway/Controls/CommandMenu.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/PictureBitmap.h"
 
 namespace skerry
 {
@@ -45,9 +46,9 @@ std::wstring KindOf(const ActionTarget& target)
     }
     if (target.isFolder)
     {
-        return IsRoot(target.paths.front()) ? L"drive" : L"folder";
+        return slipway::IsRoot(target.paths.front()) ? L"drive" : L"folder";
     }
-    const std::wstring name = NameIn(target.paths.front());
+    const std::wstring name = slipway::NameIn(target.paths.front());
     const size_t dot = name.rfind(L'.');
     std::wstring extension = dot == std::wstring::npos ? std::wstring{L"file"} : name.substr(dot);
     CharLowerW(extension.data());
@@ -57,7 +58,7 @@ std::wstring KindOf(const ActionTarget& target)
 std::vector<ContextMenu::NewFile> FindNewFiles(int iconSize)
 {
     std::vector<ContextMenu::NewFile> files;
-    for (NewFileType& type : ReadNewFileTypes())
+    for (slipway::NewFileType& type : ReadNewFileTypes())
     {
         auto icon = LoadTypeIcon(type.extension, iconSize);
         files.push_back({std::move(type), icon.HasValue() ? std::move(icon).Value() : nullptr});
@@ -93,12 +94,12 @@ public:
         {
             m_menu.AddQuickActions({Find(CommandId::Cut), Find(CommandId::Copy), Find(CommandId::Rename),
                                     Find(CommandId::Delete)});
-            m_menu.Append(CommandMenu::CreateSeparator());
+            m_menu.Append(slipway::CommandMenu::CreateSeparator());
         }
         m_first = m_menu.Size();
         AddOwnEntries();
         m_classicMenu = m_menu.CreateEntry(ForTarget(CommandId::ClassicMenu));
-        m_classicSeparator = CommandMenu::CreateSeparator();
+        m_classicSeparator = slipway::CommandMenu::CreateSeparator();
         ReadForeignEntries();
         if (m_missing == 0)
         {
@@ -118,12 +119,12 @@ public:
     }
 
 private:
-    [[nodiscard]] const Command& Find(CommandId id) const
+    [[nodiscard]] const slipway::Command& Find(slipway::CommandName id) const
     {
         return m_commands.Find(id);
     }
 
-    [[nodiscard]] Command ForTarget(CommandId id) const
+    [[nodiscard]] slipway::Command ForTarget(slipway::CommandName id) const
     {
         return m_commands.ForTarget(id, m_target);
     }
@@ -140,7 +141,7 @@ private:
         ++m_missing;
         return [weakSelf = get_weak(), &errors = m_services.errors, dispatcher = m_owner.DispatcherQueue(),
                 use = std::move(use)](Value value) {
-            PostToUiThread(dispatcher, [weakSelf, &errors, use, value = std::move(value)] {
+            slipway::PostToUiThread(dispatcher, [weakSelf, &errors, use, value = std::move(value)] {
                 if (const auto self = weakSelf.get())
                 {
                     errors.Guard(ErrorContext, [&] {
@@ -155,7 +156,7 @@ private:
         };
     }
 
-    void AddOwn(MenuEntry entry, CommandMenu::Element const& element)
+    void AddOwn(MenuEntry entry, slipway::CommandMenu::Element const& element)
     {
         m_own[MenuOptions::Describe(entry).id].push_back(element);
     }
@@ -165,7 +166,7 @@ private:
         return m_services.options.IsVisible(MenuOptions::Describe(entry).id);
     }
 
-    void AddCommand(MenuEntry entry, const Command& command)
+    void AddCommand(MenuEntry entry, const slipway::Command& command)
     {
         if (IsWanted(entry) && command.canExecute())
         {
@@ -239,7 +240,7 @@ private:
         const MenuFlyoutSubItem group =
             m_menu.CreateGroup(CurrentTexts().newEntry(), m_services.icons.Get(Icon::Add));
         group.Items().Append(m_menu.CreateEntry(Find(CommandId::NewFolder)));
-        group.Items().Append(CommandMenu::CreateSeparator());
+        group.Items().Append(slipway::CommandMenu::CreateSeparator());
         AddOwn(MenuEntry::New, group);
         if (m_services.newFiles)
         {
@@ -259,11 +260,11 @@ private:
     {
         for (const auto& [type, icon] : *m_services.newFiles)
         {
-            Command command = m_commands.ForNewFile(type);
+            slipway::Command command = m_commands.ForNewFile(type);
             command.image = m_services.icons.ForFile({.name = L"a" + type.extension});
             if (!command.image && icon)
             {
-                command.image = CreateBitmap(*icon);
+                command.image = slipway::CreateBitmap(*icon);
             }
             group.Items().Append(m_menu.CreateEntry(command));
         }
@@ -271,7 +272,7 @@ private:
 
     void AddPrograms()
     {
-        Command choose = ForTarget(CommandId::OpenWith);
+        slipway::Command choose = ForTarget(CommandId::OpenWith);
         if (!IsWanted(MenuEntry::OpenWith) || !choose.canExecute())
         {
             return;
@@ -292,7 +293,7 @@ private:
                     }
                     if (!programs.empty())
                     {
-                        group.Items().InsertAt(position, CommandMenu::CreateSeparator());
+                        group.Items().InsertAt(position, slipway::CommandMenu::CreateSeparator());
                     }
                 }));
     }
@@ -330,13 +331,13 @@ private:
             }));
     }
 
-    [[nodiscard]] CommandMenu::Element CreateForeign(const ForeignEntry& entry) const
+    [[nodiscard]] slipway::CommandMenu::Element CreateForeign(const ForeignEntry& entry) const
     {
         if (entry.isSeparator)
         {
-            return CommandMenu::CreateSeparator();
+            return slipway::CommandMenu::CreateSeparator();
         }
-        const Command command = m_commands.ForForeignEntry(entry);
+        const slipway::Command command = m_commands.ForForeignEntry(entry);
         if (entry.children.empty())
         {
             return m_menu.CreateEntry(command);
@@ -351,7 +352,7 @@ private:
     }
 
     // An entry that will probably come. It has the same height, so that nothing moves below the mouse.
-    [[nodiscard]] CommandMenu::Element CreatePlaceholder(const MenuOptions::Listed& entry) const
+    [[nodiscard]] slipway::CommandMenu::Element CreatePlaceholder(const MenuOptions::Listed& entry) const
     {
         return m_menu.CreateEntry({.name = entry.name,
                                    .canExecute = [] { return false; },
@@ -361,7 +362,7 @@ private:
 
     struct Part
     {
-        CommandMenu::Element element;
+        slipway::CommandMenu::Element element;
         // Empty for other programs.
         std::optional<int> group;
     };
@@ -375,7 +376,7 @@ private:
             const auto& known = entry.own ? m_own : m_foreign;
             if (const auto found = known.find(entry.id); found != known.end())
             {
-                for (const CommandMenu::Element& element : found->second)
+                for (const slipway::CommandMenu::Element& element : found->second)
                 {
                     parts.push_back({element, entry.own ? std::optional{entry.own->group} : std::nullopt});
                 }
@@ -405,12 +406,12 @@ private:
                 part.group = following;
             }
         }
-        std::vector<CommandMenu::Element> elements;
+        std::vector<slipway::CommandMenu::Element> elements;
         for (size_t index = 0; index < parts.size(); ++index)
         {
             if (index > 0 && parts[index].group != parts[index - 1].group)
             {
-                elements.push_back(CommandMenu::CreateSeparator());
+                elements.push_back(slipway::CommandMenu::CreateSeparator());
             }
             elements.push_back(parts[index].element);
         }
@@ -443,14 +444,14 @@ private:
     ActionTarget m_target;
     FrameworkElement m_owner;
     std::optional<Point> m_position;
-    CommandMenu m_menu;
+    slipway::CommandMenu m_menu;
     // Where the entries begin that the user can arrange.
     uint32_t m_first{};
     // By id. One id may stand for several entries.
-    std::map<std::wstring, std::vector<CommandMenu::Element>> m_own;
-    std::map<std::wstring, std::vector<CommandMenu::Element>> m_foreign;
-    CommandMenu::Element m_classicMenu{nullptr};
-    CommandMenu::Element m_classicSeparator{nullptr};
+    std::map<std::wstring, std::vector<slipway::CommandMenu::Element>> m_own;
+    std::map<std::wstring, std::vector<slipway::CommandMenu::Element>> m_foreign;
+    slipway::CommandMenu::Element m_classicMenu{nullptr};
+    slipway::CommandMenu::Element m_classicSeparator{nullptr};
     // How many answers from other threads are still to come.
     int m_missing{};
     bool m_waitsForForeign{};
@@ -458,8 +459,8 @@ private:
     DispatcherQueueTimer m_timer{nullptr};
 };
 
-ContextMenu::ContextMenu(MenuOptions& options, ShellThread& thread, IconProvider& icons,
-                         ErrorReporter& errors)
+ContextMenu::ContextMenu(MenuOptions& options, slipway::ShellThread& thread, IconProvider& icons,
+                         slipway::ErrorReporter& errors)
     : m_services{options, thread, icons, errors, nullptr}
 {
 }

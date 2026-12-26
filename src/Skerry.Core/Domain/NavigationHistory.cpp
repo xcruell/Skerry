@@ -7,9 +7,9 @@
 namespace skerry
 {
 
-NavigationHistory::NavigationHistory(FolderPath start) : m_folders{std::move(start)} {}
+NavigationHistory::NavigationHistory(slipway::FolderPath start) : m_folders{std::move(start)} {}
 
-const FolderPath& NavigationHistory::Current() const noexcept
+const slipway::FolderPath& NavigationHistory::Current() const noexcept
 {
     return m_folders[m_current];
 }
@@ -24,7 +24,7 @@ bool NavigationHistory::CanGoForward() const noexcept
     return m_current + 1 < m_folders.size();
 }
 
-void NavigationHistory::Visit(FolderPath folder)
+void NavigationHistory::Visit(slipway::FolderPath folder)
 {
     if (folder == Current())
     {

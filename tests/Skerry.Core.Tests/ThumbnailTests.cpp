@@ -5,6 +5,7 @@
 
 #include <Windows.h>
 #include <CppUnitTest.h>
+#include <ShlObj.h>
 #include <wincodec.h>
 #include <wil/com.h>
 #include <wil/result.h>
@@ -28,7 +29,7 @@ constexpr Color Blue{255, 0, 0, 255};
 constexpr Color Clear{0, 0, 0, 0};
 
 // Colors alternate from pixel to pixel, so that every blurred edge would be noticed.
-void WritePng(const std::filesystem::path& path, PixelSize size, Color first, Color second)
+void WritePng(const std::filesystem::path& path, slipway::PixelSize size, Color first, Color second)
 {
     std::vector<uint8_t> pixels;
     for (int y = 0; y < size.height; ++y)
@@ -61,7 +62,7 @@ void WritePng(const std::filesystem::path& path, PixelSize size, Color first, Co
 // A photo of 160 x 80 pixels with a gray value of its own in each quarter: 0 and 80 above, 160 and 240 below.
 void WritePhoto(const std::filesystem::path& path, uint16_t orientation)
 {
-    constexpr PixelSize Size{160, 80};
+    constexpr slipway::PixelSize Size{160, 80};
     std::vector<uint8_t> pixels;
     for (int y = 0; y < Size.height; ++y)
     {
@@ -110,7 +111,39 @@ std::shared_ptr<const Thumbnail> Load(const std::filesystem::path& path, int pix
     return std::move(result).Value();
 }
 
-UnexpectedErrorHandler FailOnUnexpectedError()
+// A single size, as programs from earlier days have it.
+void WriteIcon(const std::filesystem::path& path, const std::filesystem::path& png, uint8_t side)
+{
+    const auto length = static_cast<uint32_t>(std::filesystem::file_size(png));
+    const std::array<uint8_t, 22> header{0,
+                                         0,
+                                         1,
+                                         0,
+                                         1,
+                                         0,
+                                         side,
+                                         side,
+                                         0,
+                                         0,
+                                         1,
+                                         0,
+                                         32,
+                                         0,
+                                         static_cast<uint8_t>(length),
+                                         static_cast<uint8_t>(length >> 8),
+                                         static_cast<uint8_t>(length >> 16),
+                                         0,
+                                         22,
+                                         0,
+                                         0,
+                                         0};
+    std::ofstream file{path, std::ios::binary};
+    file.write(reinterpret_cast<const char*>(header.data()), header.size());
+    file << std::ifstream{png, std::ios::binary}.rdbuf();
+    Assert::IsTrue(file.good());
+}
+
+slipway::UnexpectedErrorHandler FailOnUnexpectedError()
 {
     return [] { FAIL_FAST_CAUGHT_EXCEPTION(); };
 }
@@ -122,18 +155,19 @@ TEST_CLASS(ThumbnailLoaderTests)
 public:
     TEST_METHOD(PixelArtUsesWholeFactorsUnlessTooSmall)
     {
-        Assert::IsTrue(PixelArtSize({16, 16}, 120) == PixelSize{112, 112});
-        Assert::IsTrue(PixelArtSize({16, 32}, 120) == PixelSize{48, 96});
-        Assert::IsTrue(PixelArtSize({1, 1}, 120) == PixelSize{120, 120});
-        Assert::IsTrue(PixelArtSize({64, 64}, 120) == PixelSize{120, 120});
-        Assert::IsTrue(PixelArtSize({64, 1}, 32) == PixelSize{32, 1});
+        Assert::IsTrue(PixelArtSize({16, 16}, 120) == slipway::PixelSize{112, 112});
+        Assert::IsTrue(PixelArtSize({16, 32}, 120) == slipway::PixelSize{48, 96});
+        Assert::IsTrue(PixelArtSize({1, 1}, 120) == slipway::PixelSize{120, 120});
+        Assert::IsTrue(PixelArtSize({64, 64}, 120) == slipway::PixelSize{120, 120});
+        Assert::IsTrue(PixelArtSize({64, 1}, 32) == slipway::PixelSize{32, 1});
     }
 
     TEST_METHOD(EnlargesSmallImagesWithHardEdges)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
-        for (const PixelSize size : {PixelSize{16, 16}, PixelSize{16, 32}, PixelSize{1, 1}})
+        for (const slipway::PixelSize size :
+             {slipway::PixelSize{16, 16}, slipway::PixelSize{16, 32}, slipway::PixelSize{1, 1}})
         {
             const auto path = folder.Path() / L"small.png";
             WritePng(path, size, Red, Blue);
@@ -148,6 +182,34 @@ public:
                     const Color expected = (x / factor + y / factor) % 2 == 0 ? Red : Blue;
                     Assert::IsTrue(PixelAt(*thumbnail, x, y) == expected);
                 }
+            }
+        }
+    }
+
+    TEST_METHOD(SmallIconsFillTheTile)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto png = folder.Path() / L"icon.png";
+        const auto icon = folder.Path() / L"icon.ico";
+        const auto link = folder.Path() / L"link.lnk";
+        WritePng(png, {32, 32}, Red, Red);
+        WriteIcon(icon, png, 32);
+        const auto shortcut = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink);
+        THROW_IF_FAILED(shortcut->SetPath(png.c_str()));
+        THROW_IF_FAILED(shortcut->SetIconLocation(icon.c_str(), 0));
+        THROW_IF_FAILED(shortcut.query<IPersistFile>()->Save(link.c_str(), TRUE));
+        for (const auto& path : {icon, link})
+        {
+            const auto thumbnail = Load(path, 96);
+            Assert::IsTrue(thumbnail->size == slipway::PixelSize{96, 96}, path.c_str());
+            // Close to the edges, but not in the corner, where Windows draws the arrow of a shortcut.
+            for (const auto& [x, y] : {std::pair{90, 48}, std::pair{48, 5}})
+            {
+                // Scaling smoothly rounds the colors.
+                const Color color = PixelAt(*thumbnail, x, y);
+                Assert::IsTrue(color[0] == 0 && color[1] == 0 && color[2] > 250 && color[3] > 250,
+                               path.c_str());
             }
         }
     }
@@ -186,12 +248,12 @@ public:
                                        "width=\"100%\" height=\"100%\" viewBox=\"0 0 40 10\""})
         {
             const auto thumbnail = draw(attributes);
-            Assert::IsTrue(thumbnail->size == PixelSize{200, 50} && thumbnail->isTransparent);
-            Assert::IsTrue(*thumbnail->originalSize == PixelSize{40, 10});
+            Assert::IsTrue(thumbnail->size == slipway::PixelSize{200, 50} && thumbnail->isTransparent);
+            Assert::IsTrue(*thumbnail->originalSize == slipway::PixelSize{40, 10});
             Assert::IsTrue(PixelAt(*thumbnail, 90, 45) == Red && PixelAt(*thumbnail, 110, 45) == Clear);
         }
         const auto enlarged = draw("width=\"10\" height=\"5\" viewBox=\"0 0 20 10\"");
-        Assert::IsTrue(*enlarged->originalSize == PixelSize{10, 5} && !enlarged->isTransparent);
+        Assert::IsTrue(*enlarged->originalSize == slipway::PixelSize{10, 5} && !enlarged->isTransparent);
         Assert::IsTrue(PixelAt(*enlarged, 199, 99) == Red);
     }
 
@@ -214,14 +276,14 @@ public:
         const auto path = folder.Path() / L"image.png";
         WritePng(path, {400, 200}, Red, Red);
         const auto shrunk = Load(path, 100);
-        Assert::IsTrue(shrunk->size == PixelSize{100, 50});
-        Assert::IsTrue(*shrunk->originalSize == PixelSize{400, 200});
+        Assert::IsTrue(shrunk->size == slipway::PixelSize{100, 50});
+        Assert::IsTrue(*shrunk->originalSize == slipway::PixelSize{400, 200});
         Assert::IsFalse(shrunk->isTransparent);
         Assert::IsTrue(PixelAt(*shrunk, 50, 25) == Red);
 
         const auto medium = folder.Path() / L"medium.png";
         WritePng(medium, {80, 40}, Red, Red);
-        Assert::IsTrue(Load(medium, 160)->size == PixelSize{160, 80});
+        Assert::IsTrue(Load(medium, 160)->size == slipway::PixelSize{160, 80});
     }
 
     TEST_METHOD(TurnsPhotosTheWayTheyWereTaken)
@@ -238,7 +300,8 @@ public:
             const auto path = folder.Path() / (name + L".jpg");
             WritePhoto(path, orientation);
             const auto photo = Load(path, 80);
-            Assert::IsTrue(photo->size == (orientation <= 4 ? PixelSize{80, 40} : PixelSize{40, 80}),
+            Assert::IsTrue(photo->size ==
+                               (orientation <= 4 ? slipway::PixelSize{80, 40} : slipway::PixelSize{40, 80}),
                            name.c_str());
             const auto [left, right] = Expected[orientation - 1];
             const int y = photo->size.height / 4;
@@ -281,7 +344,7 @@ public:
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
         const auto result = LoadThumbnail({(folder.Path() / L"missing.png").wstring(), 0, true, 96});
-        Assert::IsTrue(result.Error().kind == FileErrorKind::NotFound);
+        Assert::IsTrue(result.Error().kind == slipway::FileErrorKind::NotFound);
     }
 };
 
@@ -387,7 +450,7 @@ public:
         std::atomic_int errors = 0;
         std::vector<int> order;
         std::promise<void> done;
-        ShellThread thread{[&] { ++errors; }};
+        slipway::ShellThread thread{[&] { ++errors; }};
         thread.Post([&] { order.push_back(1); });
         thread.Post([] { THROW_HR(E_FAIL); });
         thread.Post([&] {
@@ -402,7 +465,7 @@ public:
     TEST_METHOD(IsASingleThreadedApartment)
     {
         std::promise<APTTYPE> type;
-        ShellThread thread{FailOnUnexpectedError()};
+        slipway::ShellThread thread{FailOnUnexpectedError()};
         thread.Post([&] {
             APTTYPE apartment{};
             APTTYPEQUALIFIER qualifier{};
@@ -419,8 +482,8 @@ TEST_CLASS(QuickAccessServiceTests)
 public:
     TEST_METHOD(ReadsPinnedFoldersWithNameAndPath)
     {
-        std::promise<Result<std::vector<PinnedFolder>>> promise;
-        ShellThread thread{FailOnUnexpectedError()};
+        std::promise<slipway::Result<std::vector<PinnedFolder>>> promise;
+        slipway::ShellThread thread{FailOnUnexpectedError()};
         QuickAccessService{thread}.ReadPinnedFolders(
             [&](auto result) { promise.set_value(std::move(result)); });
         const auto result = promise.get_future().get();

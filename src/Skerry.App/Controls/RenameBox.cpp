@@ -1,10 +1,10 @@
 #include "pch.h"
 #include "Controls/RenameBox.h"
 
-#include "Domain/FileError.h"
-#include "Domain/FileName.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway.Core/Domain/FileError.h"
+#include "Slipway.Core/Domain/FileName.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -14,20 +14,20 @@ using namespace winrt::Microsoft::UI::Xaml::Controls;
 using winrt::Windows::System::VirtualKey;
 
 void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool isFolder,
-                   ErrorReporter& errors, std::function<void(std::wstring)> accept,
+                   slipway::ErrorReporter& errors, std::function<void(std::wstring)> accept,
                    std::function<void()> closed)
 {
     constexpr const wchar_t* ErrorContext = L"Rename";
 
     TextBox box;
-    box.Style(ThemeResource<Style>(L"RenameBoxStyle"));
+    box.Style(slipway::ThemeResource<Style>(L"RenameBoxStyle"));
     box.Text(name);
-    box.Select(0, static_cast<int32_t>(LengthWithoutExtension(name, isFolder)));
+    box.Select(0, static_cast<int32_t>(slipway::LengthWithoutExtension(name, isFolder)));
     Automation::AutomationProperties::SetName(box, CurrentTexts().newName());
 
     TextBlock hint;
-    hint.Style(ThemeResource<Style>(L"RenameHintStyle"));
-    hint.Text(FileError{FileErrorKind::InvalidName}.Message());
+    hint.Style(slipway::ThemeResource<Style>(L"RenameHintStyle"));
+    hint.Text(slipway::FileError{slipway::FileErrorKind::InvalidName}.Message());
     hint.Visibility(Visibility::Collapsed);
 
     StackPanel content;
@@ -36,7 +36,7 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
 
     Flyout flyout;
     flyout.Content(content);
-    flyout.FlyoutPresenterStyle(ThemeResource<Style>(L"RenameFlyoutStyle"));
+    flyout.FlyoutPresenterStyle(slipway::ThemeResource<Style>(L"RenameFlyoutStyle"));
     flyout.Placement(Primitives::FlyoutPlacementMode::Bottom);
     flyout.ShouldConstrainToRootBounds(true);
 
@@ -45,7 +45,7 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
         errors.Guard(ErrorContext, [&] {
             if (const auto target = hint.get())
             {
-                const bool isValid = IsValidFileName(sender.template as<TextBox>().Text());
+                const bool isValid = slipway::IsValidFileName(sender.template as<TextBox>().Text());
                 target.Visibility(isValid ? Visibility::Collapsed : Visibility::Visible);
             }
         });
@@ -61,7 +61,7 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
             }
             args.Handled(true);
             // An invalid name stays open, so that the user can correct it.
-            if (isEscape || IsValidFileName(sender.template as<TextBox>().Text()))
+            if (isEscape || slipway::IsValidFileName(sender.template as<TextBox>().Text()))
             {
                 *isCancelled = isEscape;
                 if (const auto target = flyout.get())
@@ -76,7 +76,7 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
             errors.Guard(ErrorContext, [&] {
                 closed();
                 const std::wstring newName{box.Text()};
-                if (!*isCancelled && IsValidFileName(newName))
+                if (!*isCancelled && slipway::IsValidFileName(newName))
                 {
                     accept(newName);
                 }

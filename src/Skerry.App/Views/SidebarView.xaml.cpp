@@ -4,30 +4,31 @@
 #include "SidebarView.g.cpp"
 #endif
 
-#include "Controls/InstantToolTip.h"
-#include "Controls/MiddleClick.h"
-#include "Controls/RepeaterElements.h"
-#include "Controls/TileReordering.h"
+#include "Slipway/Controls/InstantToolTip.h"
+#include "Slipway/Controls/MiddleClick.h"
+#include "Slipway/Controls/RepeaterElements.h"
+#include "Slipway/Controls/TileReordering.h"
+#include "Controls/TileCarrying.h"
 #include "Controls/WheelSizing.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace winrt::Skerry::implementation
 {
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
-using skerry::ThemeResource;
+using slipway::ThemeResource;
 
 SidebarView::SidebarView(com_ptr<skerry::SidebarViewModel> sidebar,
                          com_ptr<skerry::CloudFoldersViewModel> cloud, com_ptr<skerry::FolderTabs> tabs,
-                         skerry::ContextMenu& contextMenu, skerry::WheelScrolling& scrolling,
-                         skerry::CollapsibleSections& sections, skerry::ViewOptions& options,
+                         skerry::ContextMenu& contextMenu, slipway::WheelScrolling& scrolling,
+                         slipway::CollapsibleSections& sections, skerry::ViewOptions& options,
                          skerry::WindowParts& parts, skerry::UserSettings& settings,
-                         skerry::IconProvider& icons, skerry::ErrorReporter& errors)
+                         skerry::IconProvider& icons, slipway::ErrorReporter& errors, Hub hub)
     : m_sidebar{std::move(sidebar)}, m_cloud{std::move(cloud)}, m_tabs{std::move(tabs)},
       m_contextMenu{contextMenu}, m_scrolling{scrolling}, m_sections{sections}, m_options{options},
-      m_parts{parts}, m_settings{settings}, m_icons{icons}, m_errors{errors}
+      m_parts{parts}, m_settings{settings}, m_icons{icons}, m_errors{errors}, m_hub{std::move(hub)}
 {
 }
 
@@ -35,7 +36,7 @@ void SidebarView::InitializeComponent()
 {
     SidebarViewT::InitializeComponent();
     const skerry::Texts& texts = skerry::CurrentTexts();
-    m_sections.Connect(FolderHeading(), texts.quickAccess(), L"quickAccess", FolderTiles());
+    m_sections.Connect(FolderHeading(), texts.quickAccess(), L"quickAccess", FolderScroller());
     m_sections.Connect(ComputerHeading(), texts.thisPc(), L"thisPc", ComputerScroller());
     m_sections.Connect(DriveHeading(), texts.drives(), L"drives", DriveScroller());
     m_sections.Connect(CloudHeading(), texts.cloudFolders(), L"cloudFolders", CloudScroller());
@@ -73,12 +74,40 @@ void SidebarView::InitializeComponent()
             const auto self = weakSelf.get();
             return self ? self->OfferDrop(args, files) : std::nullopt;
         });
-    skerry::EnableTileReordering(
+    slipway::EnableTileReordering(
         FolderTiles(), m_errors,
         [sidebar = m_sidebar](int32_t from, int32_t to) {
             sidebar->MovePinnedFolder(static_cast<uint32_t>(from), static_cast<uint32_t>(to));
         },
-        [sidebar = m_sidebar] { sidebar->SavePinnedFolders(); });
+        [sidebar = m_sidebar] { sidebar->SavePinnedFolders(); },
+        // Then the same movement leads to the hub.
+        [acceptsEntries = m_hub.acceptsEntries](auto&&) { return acceptsEntries(); });
+    ConnectHub();
+}
+
+void SidebarView::ConnectHub()
+{
+    for (const ItemsRepeater& tiles : AllTiles())
+    {
+        skerry::EnableTileCarrying(
+            tiles, m_errors,
+            {.isWanted = m_hub.acceptsEntries,
+             .moved = m_hub.showArrival,
+             .dropped = [weakSelf = get_weak()](FrameworkElement const& tile,
+                                                Windows::Foundation::Point position) {
+                 const auto self = weakSelf.get();
+                 if (!self)
+                 {
+                     return;
+                 }
+                 const skerry::ActionTarget target = self->TargetOf(tile);
+                 self->m_hub.accept(
+                     {.kind = target.isFolder ? skerry::HubItemKind::Folder : skerry::HubItemKind::File,
+                      .name = std::wstring{Automation::AutomationProperties::GetName(tile)},
+                      .target = target.paths.front()},
+                     position);
+             }});
+    }
 }
 
 SidebarView::~SidebarView()
@@ -116,7 +145,7 @@ void SidebarView::ConnectParts()
     m_resizing = std::make_shared<skerry::SectionResizing>(
         get_self<SectionStack>(Sections())->get_strong(),
         std::vector<skerry::SectionResizing::Section>{
-            {FolderSection(), FolderHeading(), FolderTiles(), nullptr},
+            {FolderSection(), FolderHeading(), FolderScroller(), nullptr},
             {ComputerSection(), ComputerHeading(), ComputerScroller(), &Settings::computerSectionHeight},
             {DriveSection(), DriveHeading(), DriveScroller(), &Settings::driveSectionHeight},
             {CloudSection(), CloudHeading(), CloudScroller(), &Settings::cloudSectionHeight}},
@@ -277,11 +306,13 @@ double SidebarView::EntryHeight(skerry::QuickAccessLayout layout) const
     using skerry::QuickAccessLayout;
     using skerry::SizeKind;
     const Arrangement& arrangement = ArrangementOf(layout);
-    const double icon = m_options.Size(SizeKind::Sidebar) * ThemeResource<double>(arrangement.iconSize);
-    const double text = m_options.Size(SizeKind::SidebarText) * ThemeResource<double>(arrangement.fontSize) *
-                        ThemeResource<double>(L"TextLineRatio");
+    const double icon =
+        m_options.Size(SizeKind::Sidebar) * slipway::ThemeResource<double>(arrangement.iconSize);
+    const double text = m_options.Size(SizeKind::SidebarText) *
+                        slipway::ThemeResource<double>(arrangement.fontSize) *
+                        slipway::ThemeResource<double>(L"TextLineRatio");
     const double padding =
-        m_options.Size(SizeKind::SidebarPadding) * ThemeResource<double>(arrangement.padding);
+        m_options.Size(SizeKind::SidebarPadding) * slipway::ThemeResource<double>(arrangement.padding);
     switch (layout)
     {
     case QuickAccessLayout::List:
@@ -291,7 +322,7 @@ double SidebarView::EntryHeight(skerry::QuickAccessLayout layout) const
     case QuickAccessLayout::SmallTiles:
     case QuickAccessLayout::Tiles:
     case QuickAccessLayout::LargeTiles:
-        return icon + ThemeResource<double>(L"SidebarLineSpacing") + text + padding;
+        return icon + slipway::ThemeResource<double>(L"SidebarLineSpacing") + text + padding;
     }
     FAIL_FAST();
 }
@@ -300,7 +331,7 @@ skerry::GridMeasures SidebarView::MeasuresOf(skerry::QuickAccessLayout layout) c
 {
     const double spacing = m_options.Size(skerry::SizeKind::SidebarSpacing);
     return {.minWidth = m_options.Size(skerry::SizeKind::Sidebar) *
-                        ThemeResource<double>(ArrangementOf(layout).minWidth),
+                        slipway::ThemeResource<double>(ArrangementOf(layout).minWidth),
             .height = EntryHeight(layout),
             .columnSpacing = spacing,
             .rowSpacing = spacing,
@@ -316,15 +347,15 @@ void SidebarView::ApplySize()
     m_folderLayout->Arrange(measures, m_screenScale);
     m_computerLayout->Arrange(measures, m_screenScale);
     m_cloudLayout->Arrange(MeasuresOf(skerry::QuickAccessLayout::List), m_screenScale);
-    const double driveContent =
-        std::max(scale * ThemeResource<double>(L"SidebarIconSize"),
-                 ThemeResource<double>(L"DriveBarHeight") + m_options.Size(skerry::SizeKind::SidebarText) *
-                                                                ThemeResource<double>(L"DriveTextHeight"));
-    const skerry::GridMeasures driveMeasures{.height = driveContent +
-                                                       m_options.Size(skerry::SizeKind::SidebarPadding) *
-                                                           ThemeResource<double>(L"DrivePaddingHeight"),
-                                             .rowSpacing = spacing,
-                                             .isSingleColumn = true};
+    const double driveContent = std::max(scale * slipway::ThemeResource<double>(L"SidebarIconSize"),
+                                         slipway::ThemeResource<double>(L"DriveBarHeight") +
+                                             m_options.Size(skerry::SizeKind::SidebarText) *
+                                                 slipway::ThemeResource<double>(L"DriveTextHeight"));
+    const skerry::GridMeasures driveMeasures{
+        .height = driveContent + m_options.Size(skerry::SizeKind::SidebarPadding) *
+                                     slipway::ThemeResource<double>(L"DrivePaddingHeight"),
+        .rowSpacing = spacing,
+        .isSingleColumn = true};
     m_driveLayout->Arrange(driveMeasures, m_screenScale);
     ComputerDriveTiles().Margin({0, spacing, 0, 0});
     m_computerDriveLayout->Arrange(driveMeasures, m_screenScale);
@@ -346,14 +377,14 @@ void SidebarView::ScaleTile(FrameworkElement const& tile, skerry::QuickAccessLay
     const auto scaleIcon = [&](const wchar_t* name, const wchar_t* size) {
         if (const auto icon = tile.FindName(name).try_as<Image>())
         {
-            icon.Width(scale * ThemeResource<double>(size));
-            icon.Height(scale * ThemeResource<double>(size));
+            icon.Width(scale * slipway::ThemeResource<double>(size));
+            icon.Height(scale * slipway::ThemeResource<double>(size));
         }
     };
     const auto scaleText = [&](const wchar_t* name, const wchar_t* size) {
         if (const auto text = tile.FindName(name).try_as<TextBlock>())
         {
-            text.FontSize(textScale * ThemeResource<double>(size));
+            text.FontSize(textScale * slipway::ThemeResource<double>(size));
         }
     };
     // Every template contains only some of them.
@@ -366,7 +397,7 @@ void SidebarView::ScaleTile(FrameworkElement const& tile, skerry::QuickAccessLay
     if (const auto content = tile.FindName(L"DriveContent").try_as<Grid>())
     {
         // The layout knows the height, and the content lies in the middle of it.
-        const auto padding = ThemeResource<Thickness>(L"DrivePadding");
+        const auto padding = slipway::ThemeResource<Thickness>(L"DrivePadding");
         content.Padding({padding.Left, 0, padding.Right, 0});
     }
 }
@@ -393,7 +424,7 @@ std::optional<skerry::DropOffer> SidebarView::OfferDrop(DragEventArgs const& arg
             return std::nullopt;
         }
         return skerry::DropOffer{
-            *operation, skerry::CurrentTexts().pinHere(), FolderScroller(),
+            *operation, skerry::CurrentTexts().pinHere(), FolderSection(),
             [sidebar = m_sidebar, path = files.paths.front()] { sidebar->PinFolder(path); }};
     }
     // Parts of the tiles may be scrolled out of view, and those of a closed or hidden section are not there.
@@ -403,9 +434,9 @@ std::optional<skerry::DropOffer> SidebarView::OfferDrop(DragEventArgs const& arg
         : isOver(ComputerSection()) && isOver(ComputerScroller()) && isOver(ComputerDriveTiles())
             ? ComputerDriveTiles()
         : isOver(ComputerSection()) && isOver(ComputerScroller()) ? ComputerTiles()
-        : isOver(FolderSection()) && isOver(FolderTiles())        ? FolderTiles()
+        : isOver(FolderSection()) && isOver(FolderScroller())     ? FolderTiles()
                                                                   : ItemsRepeater{nullptr};
-    const int32_t index = tiles ? skerry::FindIndexAt(tiles, args.GetPosition(tiles)) : -1;
+    const int32_t index = tiles ? slipway::FindIndexAt(tiles, args.GetPosition(tiles)) : -1;
     if (index < 0)
     {
         return std::nullopt;
@@ -455,9 +486,9 @@ void SidebarView::ConnectTiles(ItemsRepeater const& tiles)
             // usual.
             if (const auto toolTip = ToolTipService::GetToolTip(button).try_as<ToolTip>())
             {
-                skerry::ShowInstantly(toolTip, button, errors);
+                slipway::ShowInstantly(toolTip, button, errors);
             }
-            skerry::OnMiddleClick(button, errors, [weakSelf, weakButton = make_weak(button)](auto&&) {
+            slipway::OnMiddleClick(button, errors, [weakSelf, weakButton = make_weak(button)](auto&&) {
                 const auto self = weakSelf.get();
                 const auto tile = weakButton.get();
                 if (!self || !tile)

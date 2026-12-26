@@ -1,8 +1,0 @@
-namespace Skerry
-{
-    // Choice of color style and light or dark.
-    [default_interface]
-    runtimeclass AppearanceView : Microsoft.UI.Xaml.Controls.UserControl
-    {
-    }
-}

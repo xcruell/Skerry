@@ -44,7 +44,7 @@ public:
         WindowPart part;
         // In the settings file, for sections and for parts that are visible until the user hides them.
         const wchar_t* id;
-        Phrase<> Texts::* text;
+        slipway::Phrase<> Texts::* text;
         Place place;
         // For the parts that are hidden until the user wants to see them, without using the id.
         bool Settings::* isWanted{};

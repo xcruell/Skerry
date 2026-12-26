@@ -1,18 +1,21 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Commands/CustomShortcuts.h"
+#include "Slipway/Composition/ErrorReporter.h"
+#include "Slipway/Composition/LanguageChange.h"
 #include "Composition/UserSettings.h"
-#include "Controls/CollapsibleSections.h"
-#include "Controls/Dialog.h"
-#include "Controls/WheelScrolling.h"
+#include "Slipway/Controls/CollapsibleSections.h"
+#include "Slipway/Controls/Dialog.h"
+#include "Slipway/Controls/Notices.h"
+#include "Slipway/Controls/WheelScrolling.h"
 #include "FileSystem/DirectoryReader.h"
-#include "Operations/FileOperationService.h"
-#include "Platform/Logger.h"
-#include "Platform/PlatformCapabilities.h"
-#include "Platform/ShellThread.h"
-#include "Shell/DesktopWallpaper.h"
+#include "Slipway.Core/Operations/FileOperationService.h"
+#include "Slipway.Core/Platform/Logger.h"
+#include "Slipway.Core/Platform/PlatformCapabilities.h"
+#include "Slipway.Core/Platform/ShellThread.h"
+#include "Slipway.Core/Themes/DesktopWallpaper.h"
 #include "Shell/ExplorerShortcut.h"
-#include "Shell/FileChooser.h"
+#include "Slipway.Core/Shell/FileChooser.h"
 #include "Shell/FileClipboard.h"
 #include "Shell/FileLauncher.h"
 #include "Shell/ForeignMenu.h"
@@ -21,18 +24,19 @@
 #include "Shell/ShellContextMenu.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
-#include "Themes/BackgroundImage.h"
-#include "Themes/ThemeService.h"
-#include "Updates/UpdateService.h"
+#include "Slipway/Themes/BackgroundImage.h"
+#include "Slipway/Themes/ThemeService.h"
+#include "Slipway.Core/Updates/UpdateService.h"
 #include "ViewModels/FileOperationsViewModel.h"
 #include "ViewModels/FolderArrangements.h"
 #include "ViewModels/FilePreview.h"
 #include "ViewModels/FolderLooks.h"
 #include "ViewModels/MenuOptions.h"
 #include "ViewModels/WindowParts.h"
-#include "ViewModels/UpdateViewModel.h"
+#include "Slipway/Updates/UpdateViewModel.h"
 #include "ViewModels/ViewOptions.h"
 #include "Views/ContextMenu.h"
+#include "Views/RunningOperations.h"
 #include "Websites/WebsiteDetails.h"
 
 namespace skerry
@@ -43,49 +47,53 @@ struct AppServices
 {
     AppServices();
 
-    PlatformCapabilities platform;
-    Logger logger;
-    ErrorReporter errors;
+    slipway::PlatformCapabilities platform;
+    slipway::Logger logger;
+    slipway::ErrorReporter errors;
     DirectoryReader directoryReader;
     ThumbnailService thumbnails;
-    ShellThread shellThread;
+    slipway::ShellThread shellThread;
     FileLauncher fileLauncher;
     QuickAccessService quickAccess;
-    DesktopWallpaper wallpaper;
+    slipway::DesktopWallpaper wallpaper;
     FileClipboard clipboard;
     // A separate thread, because copying may take long. Closing Skerry waits for it.
-    ShellThread operationThread;
-    FileOperationService fileOperations;
+    slipway::ShellThread operationThread;
+    slipway::FileOperationService fileOperations;
     // Blocked as long as a menu or the choice of a file is open.
-    ShellThread menuThread;
+    slipway::ShellThread menuThread;
     ShellContextMenu classicMenu;
     // Shared by all tabs.
     std::shared_ptr<UndoHistory> undo{std::make_shared<UndoHistory>()};
     // Waits for the menu host.
-    ShellThread foreignMenuThread;
+    slipway::ShellThread foreignMenuThread;
     ForeignMenu foreignMenu;
     IconStore iconStore;
     IconProvider icons;
-    FileChooser fileChooser;
+    slipway::FileChooser fileChooser;
     ExplorerShortcut explorerShortcut;
-    DialogQueue dialogs;
+    slipway::DialogQueue dialogs;
+    slipway::Notices notices;
+    RunningOperations operations;
     // Blocked during a download.
-    ShellThread internetThread;
+    slipway::ShellThread internetThread;
     WebsiteDetails websites;
     UserSettings settings;
-    ThemeService themes;
-    winrt::com_ptr<BackgroundImage> background;
+    slipway::CustomShortcuts shortcuts;
+    slipway::LanguageChange languageChange;
+    slipway::ThemeService themes;
+    winrt::com_ptr<slipway::BackgroundImage> background;
     ViewOptions viewOptions;
     FolderArrangements arrangements;
     FolderLooks looks;
     FilePreview previews;
-    WheelScrolling scrolling;
-    CollapsibleSections sections;
+    slipway::WheelScrolling scrolling;
+    slipway::CollapsibleSections sections;
     MenuOptions menuOptions;
     ContextMenu contextMenu;
     WindowParts parts;
-    UpdateService updateService;
-    UpdateViewModel updates;
+    slipway::UpdateService updateService;
+    slipway::UpdateViewModel updates;
 };
 
 } // namespace skerry

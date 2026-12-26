@@ -5,13 +5,13 @@
 #endif
 
 #include "Domain/SectionHeights.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace winrt::Skerry::implementation
 {
 
 using Microsoft::UI::Xaml::Visibility;
-using skerry::ThemeResource;
+using slipway::ThemeResource;
 using Windows::Foundation::Size;
 
 void SectionStack::HeightsFrom(ChosenHeight chosen, Microsoft::UI::Xaml::UIElement filler)
@@ -26,10 +26,11 @@ Size SectionStack::MeasureOverride(Size const& availableSize)
     const auto isShown = [](auto const& section) { return section.Visibility() == Visibility::Visible; };
     const bool hasFiller = m_filler && isShown(m_filler);
     const double available = availableSize.Height;
-    const double smallest = ThemeResource<double>(L"SidebarSectionMinHeight");
-    const double usualLimit = hasFiller ? std::min(ThemeResource<double>(L"SidebarPartMaxHeight"),
-                                                   available * ThemeResource<double>(L"SidebarPartShare"))
-                                        : available;
+    const double smallest = slipway::ThemeResource<double>(L"SidebarSectionMinHeight");
+    const double usualLimit = hasFiller
+                                  ? std::min(slipway::ThemeResource<double>(L"SidebarPartMaxHeight"),
+                                             available * slipway::ThemeResource<double>(L"SidebarPartShare"))
+                                  : available;
 
     std::vector<skerry::SectionWish> wishes;
     for (const auto& section : Children())

@@ -10,7 +10,7 @@
 #include <sherrors.h>
 #include <wil/result.h>
 
-#include "Shell/ShellItems.h"
+#include "Slipway.Core/Shell/ShellItems.h"
 
 namespace skerry
 {
@@ -98,13 +98,13 @@ wil::unique_hwnd CreateOwner()
     return owner;
 }
 
-Result<wil::com_ptr<IContextMenu>> FindMenu(const ShellMenuRequest& request, HWND owner)
+slipway::Result<wil::com_ptr<IContextMenu>> FindMenu(const ShellMenuRequest& request, HWND owner)
 {
     wil::com_ptr<IContextMenu> menu;
     HRESULT result = S_OK;
     if (request.isBackground)
     {
-        const auto item = FindShellItem(request.paths.front());
+        const auto item = slipway::FindShellItem(request.paths.front());
         if (!item.HasValue())
         {
             return item.Error();
@@ -118,7 +118,7 @@ Result<wil::com_ptr<IContextMenu>> FindMenu(const ShellMenuRequest& request, HWN
     }
     else
     {
-        const auto items = CreateShellItemArray(request.paths);
+        const auto items = slipway::CreateShellItemArray(request.paths);
         if (!items.HasValue())
         {
             return items.Error();
@@ -127,7 +127,7 @@ Result<wil::com_ptr<IContextMenu>> FindMenu(const ShellMenuRequest& request, HWN
     }
     if (FAILED(result))
     {
-        return FileError::FromHresult(result, request.paths.front());
+        return slipway::FileError::FromHresult(result, request.paths.front());
     }
     return menu;
 }
@@ -182,8 +182,9 @@ std::vector<std::wstring> FindLateSubmenus(const ShellMenuRequest& request)
     wil::unique_cotaskmem_ptr<ITEMIDLIST_ABSOLUTE> folder;
     THROW_IF_FAILED(
         SHParseDisplayName(request.paths.front().c_str(), nullptr, wil::out_param(folder), 0, nullptr));
-    const auto data = request.isBackground ? Result<wil::com_ptr<IDataObject>>{wil::com_ptr<IDataObject>{}}
-                                           : CreateFileDataObject(request.paths);
+    const auto data = request.isBackground
+                          ? slipway::Result<wil::com_ptr<IDataObject>>{wil::com_ptr<IDataObject>{}}
+                          : slipway::CreateFileDataObject(request.paths);
     for (const wchar_t* const handler : Handlers)
     {
         CLSID id{};
@@ -232,7 +233,7 @@ void RemoveNeedlessSeparators(std::vector<ForeignEntry>& entries)
 
 } // namespace
 
-Result<ShellMenu> ShellMenu::Create(ShellMenuRequest request)
+slipway::Result<ShellMenu> ShellMenu::Create(ShellMenuRequest request)
 {
     wil::unique_hwnd owner = CreateOwner();
     auto menu = FindMenu(request, owner.get());
@@ -272,7 +273,7 @@ UINT ShellMenu::Track() const
                                               nullptr));
 }
 
-Result<bool> ShellMenu::Run(UINT command) const
+slipway::Result<bool> ShellMenu::Run(UINT command) const
 {
     CMINVOKECOMMANDINFOEX info{.cbSize = sizeof(info),
                                .fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE,
@@ -290,7 +291,7 @@ Result<bool> ShellMenu::Run(UINT command) const
     const HRESULT result = m_menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
     if (FAILED(result) && !WasCancelled(result))
     {
-        return FileError::FromHresult(result, m_request.paths.front());
+        return slipway::FileError::FromHresult(result, m_request.paths.front());
     }
     KeepClipboard();
     return SUCCEEDED(result);

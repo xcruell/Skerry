@@ -11,8 +11,8 @@
 #include <wil/com.h>
 #include <wil/result.h>
 
-#include "Domain/FileName.h"
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Domain/FileName.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 #include "FileSystem/DirectoryReader.h"
 #include "Platform/KnownFolders.h"
 
@@ -24,18 +24,18 @@ namespace
 
 HubItem ItemFor(const std::wstring& path, bool isFolder)
 {
-    std::wstring name = NameIn(path);
+    std::wstring name = slipway::NameIn(path);
     if (!isFolder)
     {
-        name.resize(LengthWithoutExtension(name, false));
+        name.resize(slipway::LengthWithoutExtension(name, false));
     }
     return {
         .kind = isFolder ? HubItemKind::Folder : HubItemKind::File, .name = std::move(name), .target = path};
 }
 
-Result<std::vector<FileItem>> ReadVisible(const std::filesystem::path& folder)
+slipway::Result<std::vector<FileItem>> ReadVisible(const std::filesystem::path& folder)
 {
-    const auto path = FolderPath::Parse(folder.wstring());
+    const auto path = slipway::FolderPath::Parse(folder.wstring());
     if (!path.HasValue())
     {
         return path.Error();
@@ -63,13 +63,13 @@ std::optional<HubItem> ReadShortcut(IShellLinkW& link, const std::wstring& path)
     {
         return std::nullopt;
     }
-    const std::wstring_view root = RootOf(target.data());
+    const std::wstring_view root = slipway::RootOf(target.data());
     if (GetDriveTypeW(std::wstring{root}.c_str()) == DRIVE_FIXED && !PathFileExistsW(target.data()))
     {
         return std::nullopt;
     }
     HubItem item = ItemFor(target.data(), WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_DIRECTORY));
-    item.name = NameIn(target.data());
+    item.name = slipway::NameIn(target.data());
     return item;
 }
 
@@ -78,12 +78,12 @@ std::optional<HubItem> ReadShortcut(IShellLinkW& link, const std::wstring& path)
 HubItem DescribeTarget(const std::wstring& path)
 {
     // If the target is missing, it becomes a file. Opening it then shows the reason.
-    const DWORD attributes = GetFileAttributesW(ToExtendedPath(path).c_str());
-    return ItemFor(path, IsServer(path) || (attributes != INVALID_FILE_ATTRIBUTES &&
-                                            WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY)));
+    const DWORD attributes = GetFileAttributesW(slipway::ToExtendedPath(path).c_str());
+    return ItemFor(path, slipway::IsServer(path) || (attributes != INVALID_FILE_ATTRIBUTES &&
+                                                     WI_IsFlagSet(attributes, FILE_ATTRIBUTE_DIRECTORY)));
 }
 
-Result<std::vector<HubItem>> ReadDesktop()
+slipway::Result<std::vector<HubItem>> ReadDesktop()
 {
     std::vector<HubItem> items;
     for (const std::filesystem::path& folder : DesktopDirectories())
@@ -104,7 +104,7 @@ Result<std::vector<HubItem>> ReadDesktop()
     return items;
 }
 
-Result<std::vector<HubItem>> ReadRecent(const std::filesystem::path& shortcuts, size_t most)
+slipway::Result<std::vector<HubItem>> ReadRecent(const std::filesystem::path& shortcuts, size_t most)
 {
     const auto files = ReadVisible(shortcuts);
     if (!files.HasValue())
@@ -122,8 +122,9 @@ Result<std::vector<HubItem>> ReadRecent(const std::filesystem::path& shortcuts, 
             break;
         }
         auto item = file.isFolder ? std::nullopt : ReadShortcut(*link, (shortcuts / file.name).wstring());
-        if (item && std::ranges::none_of(
-                        items, [&](const HubItem& known) { return IsSamePath(known.target, item->target); }))
+        if (item && std::ranges::none_of(items, [&](const HubItem& known) {
+                return slipway::IsSamePath(known.target, item->target);
+            }))
         {
             items.push_back(std::move(*item));
         }

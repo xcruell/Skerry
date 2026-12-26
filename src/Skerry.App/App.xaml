@@ -7,20 +7,16 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-                <ResourceDictionary Source="ms-appx:///Themes/Colors.xaml" />
+                <ResourceDictionary Source="ms-appx:///Slipway/Themes/All.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/Metrics.xaml" />
-                <ResourceDictionary Source="ms-appx:///Themes/IconButton.xaml" />
-                <ResourceDictionary Source="ms-appx:///Themes/Pane.xaml" />
-                <ResourceDictionary Source="ms-appx:///Themes/Section.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/Address.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/SectionResizing.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/Rename.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/Sidebar.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/Tile.xaml" />
-                <ResourceDictionary Source="ms-appx:///Themes/Choice.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/ColumnHeader.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/SelectionFrame.xaml" />
-                <ResourceDictionary Source="ms-appx:///Themes/Dialog.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/Hub.xaml" />
-                <ResourceDictionary Source="ms-appx:///Themes/Menu.xaml" />
-                <ResourceDictionary Source="ms-appx:///Themes/Settings.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

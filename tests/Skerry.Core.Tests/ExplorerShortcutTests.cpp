@@ -101,7 +101,7 @@ public:
         const std::wstring command = L"\"C:\\Other\\Commander.exe\"";
         wil::reg::set_value_string(HKEY_CURRENT_USER, classes.Command().c_str(), nullptr, command.c_str());
         const ExplorerShortcut shortcut{L"C:\\Skerry\\Skerry.exe", classes.Path()};
-        Assert::IsTrue(shortcut.TurnOn().value().kind == FileErrorKind::AlreadyExists);
+        Assert::IsTrue(shortcut.TurnOn().value().kind == slipway::FileErrorKind::AlreadyExists);
         Assert::IsFalse(shortcut.TurnOff().has_value());
         Assert::AreEqual(command,
                          wil::reg::get_value_string(HKEY_CURRENT_USER, classes.Command().c_str(), nullptr));

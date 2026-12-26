@@ -132,7 +132,7 @@ std::vector<ForeignEntry> TakeEntries(Reader& reader)
         entry.isEnabled = reader.Take<bool>();
         entry.isChecked = reader.Take<bool>();
         entry.isSeparator = reader.Take<bool>();
-        PixelSize size;
+        slipway::PixelSize size;
         size.width = reader.Take<int>();
         size.height = reader.Take<int>();
         constexpr int Largest = 4096;
@@ -268,8 +268,8 @@ std::optional<MenuHostReply> ReceiveReply(HANDLE pipe)
     MenuHostReply reply{.entries = TakeEntries(*reader)};
     if (reader->Take<bool>())
     {
-        FileError error{};
-        error.kind = static_cast<FileErrorKind>(reader->Take<int>());
+        slipway::FileError error{};
+        error.kind = static_cast<slipway::FileErrorKind>(reader->Take<int>());
         error.code = reader->Take<unsigned long>();
         error.path = reader->TakeText();
         reply.error = std::move(error);

@@ -4,15 +4,15 @@
 #include <fstream>
 
 #include "Domain/BatchNames.h"
-#include "Domain/FileAddress.h"
+#include "Slipway.Core/Domain/FileAddress.h"
 #include "Domain/FileItemFormatter.h"
 #include "Domain/FileTypes.h"
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 #include "Domain/NavigationHistory.h"
 #include "Domain/SectionHeights.h"
 #include "Domain/SectionOrder.h"
 #include "Domain/SortOrder.h"
-#include "Platform/ShippedBackgrounds.h"
+#include "Slipway.Core/Themes/ShippedBackgrounds.h"
 #include "TestFolder.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -23,9 +23,9 @@ namespace skerry::tests
 namespace
 {
 
-FolderPath Folder(std::wstring_view text)
+slipway::FolderPath Folder(std::wstring_view text)
 {
-    return FolderPath::Parse(text).Value();
+    return slipway::FolderPath::Parse(text).Value();
 }
 
 void AssertParses(std::wstring_view input, const wchar_t* expected)
@@ -68,25 +68,25 @@ public:
         for (const wchar_t* input : {L"", L"   ", L"Users", L"\\Users", L"C:Users", L"\\\\", L"\\\\.",
                                      L"C:\\a*", L"C:\\a|b", L"\\\\.\\C:", L"https://example.com"})
         {
-            const auto result = FolderPath::Parse(input);
+            const auto result = slipway::FolderPath::Parse(input);
             Assert::IsFalse(result.HasValue(), input);
-            Assert::IsTrue(result.Error().kind == FileErrorKind::InvalidPath, input);
+            Assert::IsTrue(result.Error().kind == slipway::FileErrorKind::InvalidPath, input);
         }
     }
 
     TEST_METHOD(KnowsParentAndName)
     {
-        const FolderPath folder = Folder(L"C:\\Users\\Me");
+        const slipway::FolderPath folder = Folder(L"C:\\Users\\Me");
         Assert::AreEqual(L"Me", folder.Name().c_str());
         Assert::AreEqual(L"C:\\Users", folder.Parent()->Text().c_str());
         Assert::AreEqual(L"C:\\", folder.Parent()->Parent()->Text().c_str());
         Assert::IsFalse(Folder(L"C:\\").Parent().has_value());
         Assert::AreEqual(L"C:\\", Folder(L"C:\\").Name().c_str());
 
-        const FolderPath shareFolder = Folder(L"\\\\server\\share\\x");
+        const slipway::FolderPath shareFolder = Folder(L"\\\\server\\share\\x");
         Assert::AreEqual(L"\\\\server\\share", shareFolder.Parent()->Text().c_str());
         Assert::AreEqual(L"share", shareFolder.Parent()->Name().c_str());
-        const FolderPath server = shareFolder.Parent()->Parent().value();
+        const slipway::FolderPath server = shareFolder.Parent()->Parent().value();
         Assert::AreEqual(L"\\\\server", server.Text().c_str());
         Assert::AreEqual(L"\\\\server", server.Name().c_str());
         Assert::AreEqual(L"\\\\server\\share", server.PathOf(L"share").c_str());
@@ -97,18 +97,19 @@ public:
     {
         for (const wchar_t* root : {L"C:\\", L"\\\\server\\share", L"\\\\server"})
         {
-            Assert::IsTrue(IsRoot(root) && RootOf(root) == root, root);
+            Assert::IsTrue(slipway::IsRoot(root) && slipway::RootOf(root) == root, root);
         }
-        Assert::IsFalse(IsRoot(L"C:\\a") || IsRoot(L"\\\\server\\share\\a") || IsRoot(L""));
-        Assert::IsTrue(IsServer(L"\\\\server"));
-        Assert::IsFalse(IsServer(L"\\\\server\\share") || IsServer(L"C:\\"));
+        Assert::IsFalse(slipway::IsRoot(L"C:\\a") || slipway::IsRoot(L"\\\\server\\share\\a") ||
+                        slipway::IsRoot(L""));
+        Assert::IsTrue(slipway::IsServer(L"\\\\server"));
+        Assert::IsFalse(slipway::IsServer(L"\\\\server\\share") || slipway::IsServer(L"C:\\"));
     }
 
     TEST_METHOD(KnowsEveryFolderOnTheWay)
     {
         const auto trail = [](std::wstring_view path) {
             std::wstring all;
-            for (const FolderPath& folder : Folder(path).Trail())
+            for (const slipway::FolderPath& folder : Folder(path).Trail())
             {
                 all += folder.Text() + L"|";
             }
@@ -199,7 +200,7 @@ public:
         const std::wstring size = DescribeItem({.size = 1536}, {});
         Assert::IsTrue(size.ends_with(L"KB"), size.c_str());
         Assert::AreEqual((L"16 × 32 · " + size).c_str(),
-                         DescribeItem({.size = 1536}, PixelSize{16, 32}).c_str());
+                         DescribeItem({.size = 1536}, slipway::PixelSize{16, 32}).c_str());
     }
 
     TEST_METHOD(ModifiedUsesTheLocalTimeZone)
@@ -220,15 +221,15 @@ public:
         Assert::AreEqual(L"Folder", DescribeType({.name = L"a.txt", .isFolder = true}).c_str());
         Assert::IsTrue(DescribeSelection(0, 0, 0).empty());
         Assert::AreEqual(L"2 selected", DescribeSelection(0, 2, 0).c_str());
-        const std::wstring size = FormatSize(1536);
+        const std::wstring size = slipway::FormatSize(1536);
         Assert::AreEqual(L"3 selected · " + size, DescribeSelection(3, 0, 1536));
         Assert::AreEqual(L"3 selected · " + size + L" without folders", DescribeSelection(2, 1, 1536));
         Assert::IsFalse(DescribeType({.name = L"a.txt"}).empty());
         // The rest of the text comes from Windows, in its language.
-        Assert::IsTrue(DescribeType({.name = L"a.skerryunbekannt"}).find(L"SKERRYUNBEKANNT") !=
+        Assert::IsTrue(DescribeType({.name = L"a.skerryunknown"}).find(L"SKERRYUNKNOWN") !=
                        std::wstring::npos);
-        Assert::AreEqual(L"File", DescribeType({.name = L"ohne"}).c_str());
-        Assert::AreEqual(L"File", DescribeType({.name = L"punkt."}).c_str());
+        Assert::AreEqual(L"File", DescribeType({.name = L"without"}).c_str());
+        Assert::AreEqual(L"File", DescribeType({.name = L"dot."}).c_str());
     }
 };
 
@@ -276,12 +277,14 @@ TEST_CLASS(FileErrorTests)
 public:
     TEST_METHOD(TranslatesWindowsErrorCodes)
     {
-        Assert::IsTrue(FileError::FromWin32(ERROR_ACCESS_DENIED, L"").kind == FileErrorKind::AccessDenied);
-        Assert::IsTrue(FileError::FromWin32(ERROR_BAD_NETPATH, L"").kind == FileErrorKind::Unavailable);
-        Assert::IsTrue(FileError::FromHresult(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), L"").kind ==
-                       FileErrorKind::NotFound);
-        const FileError other = FileError::FromHresult(E_NOTIMPL, L"");
-        Assert::IsTrue(other.kind == FileErrorKind::Other);
+        Assert::IsTrue(slipway::FileError::FromWin32(ERROR_ACCESS_DENIED, L"").kind ==
+                       slipway::FileErrorKind::AccessDenied);
+        Assert::IsTrue(slipway::FileError::FromWin32(ERROR_BAD_NETPATH, L"").kind ==
+                       slipway::FileErrorKind::Unavailable);
+        Assert::IsTrue(slipway::FileError::FromHresult(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), L"").kind ==
+                       slipway::FileErrorKind::NotFound);
+        const slipway::FileError other = slipway::FileError::FromHresult(E_NOTIMPL, L"");
+        Assert::IsTrue(other.kind == slipway::FileErrorKind::Other);
         Assert::IsTrue(other.Message().find(L"0x80004001") != std::wstring::npos);
     }
 };
@@ -291,16 +294,17 @@ TEST_CLASS(FileAddressTests)
 public:
     TEST_METHOD(KeepsSpecialCharactersOfNames)
     {
-        Assert::AreEqual(L"file:///C:/a%20b/%231%20100%25.mp4", FileAddress(L"C:\\a b\\#1 100%.mp4").c_str());
+        Assert::AreEqual(L"file:///C:/a%20b/%231%20100%25.mp4",
+                         slipway::FileAddress(L"C:\\a b\\#1 100%.mp4").c_str());
         Assert::AreEqual(L"file:///D:/\u00E4\u97F3%5B1%5D.png",
-                         FileAddress(L"D:\\\u00E4\u97F3[1].png").c_str());
-        Assert::AreEqual(L"file://nas/share/a.mp3", FileAddress(L"\\\\nas\\share\\a.mp3").c_str());
+                         slipway::FileAddress(L"D:\\\u00E4\u97F3[1].png").c_str());
+        Assert::AreEqual(L"file://nas/share/a.mp3", slipway::FileAddress(L"\\\\nas\\share\\a.mp3").c_str());
     }
 
     TEST_METHOD(HasNoLimitForTheLength)
     {
         const std::wstring name(5000, L'a');
-        Assert::AreEqual(L"file:///C:/" + name, FileAddress(L"C:\\" + name));
+        Assert::AreEqual(L"file:///C:/" + name, slipway::FileAddress(L"C:\\" + name));
     }
 };
 
@@ -354,21 +358,22 @@ public:
         {
             std::ofstream{folder.Path() / name} << "x";
         }
-        const auto images = FindShippedBackgrounds(folder.Path());
+        const auto images = slipway::FindShippedBackgrounds(folder.Path());
         Assert::AreEqual(size_t{2}, images.size());
         Assert::AreEqual(L"Lake 2", images.at(0).name.c_str());
-        for (const ShippedBackground& image : images)
+        for (const slipway::ShippedBackground& image : images)
         {
-            Assert::IsTrue(ResolveBackground(image.setting, folder.Path()) == image.path);
+            Assert::IsTrue(slipway::ResolveBackground(image.setting, folder.Path()) == image.path);
         }
-        Assert::IsTrue(FindShippedBackgrounds(folder.Path() / L"fehlt").empty());
+        Assert::IsTrue(slipway::FindShippedBackgrounds(folder.Path() / L"missing").empty());
     }
 
     TEST_METHOD(OwnImagesKeepTheirPath)
     {
-        Assert::AreEqual(L"D:\\a.png", ResolveBackground(L"D:\\a.png", L"C:\\b").c_str());
-        Assert::AreEqual(L"C:\\b\\c.png", ResolveBackground(L"shipped:..\\..\\c.png", L"C:\\b").c_str());
-        Assert::IsTrue(ResolveBackground(L"", L"C:\\b").empty());
+        Assert::AreEqual(L"D:\\a.png", slipway::ResolveBackground(L"D:\\a.png", L"C:\\b").c_str());
+        Assert::AreEqual(L"C:\\b\\c.png",
+                         slipway::ResolveBackground(L"shipped:..\\..\\c.png", L"C:\\b").c_str());
+        Assert::IsTrue(slipway::ResolveBackground(L"", L"C:\\b").empty());
     }
 };
 
@@ -437,15 +442,15 @@ public:
     TEST_METHOD(TakenNamesAreRefused)
     {
         const auto isRefused = [](const Names& names, const Names& newNames, const Names& others,
-                                  FileErrorKind kind) {
+                                  slipway::FileErrorKind kind) {
             const auto order = OrderRenamings(Files(names), newNames, others);
             return !order.HasValue() && order.Error().kind == kind;
         };
-        Assert::IsTrue(isRefused({L"a"}, {L"B"}, {L"b"}, FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a", L"b"}, {L"c", L"C"}, {}, FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"b"}, {}, FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"a"}, {}, FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a"}, {L"a:"}, {}, FileErrorKind::InvalidName));
+        Assert::IsTrue(isRefused({L"a"}, {L"B"}, {L"b"}, slipway::FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a", L"b"}, {L"c", L"C"}, {}, slipway::FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"b"}, {}, slipway::FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"a"}, {}, slipway::FileErrorKind::AlreadyExists));
+        Assert::IsTrue(isRefused({L"a"}, {L"a:"}, {}, slipway::FileErrorKind::InvalidName));
     }
 };
 

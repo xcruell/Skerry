@@ -11,8 +11,8 @@
 #include <Windows.h>
 #include <wil/resource.h>
 
-#include "Platform/Logger.h"
-#include "Platform/ShellThread.h"
+#include "Slipway.Core/Platform/Logger.h"
+#include "Slipway.Core/Platform/ShellThread.h"
 #include "Shell/ForeignEntry.h"
 #include "Shell/ShellMenu.h"
 
@@ -24,10 +24,10 @@ namespace skerry
 class ForeignMenu
 {
 public:
-    using FailureHandler = std::function<void(const FileError&)>;
+    using FailureHandler = std::function<void(const slipway::FileError&)>;
 
     // thread waits for the host, so nothing else should depend on it.
-    ForeignMenu(ShellThread& thread, std::filesystem::path host, Logger& logger) noexcept;
+    ForeignMenu(slipway::ShellThread& thread, std::filesystem::path host, slipway::Logger& logger) noexcept;
     ~ForeignMenu();
     ForeignMenu(const ForeignMenu&) = delete;
     ForeignMenu& operator=(const ForeignMenu&) = delete;
@@ -61,9 +61,9 @@ private:
     void EndHangingHost();
     static void CALLBACK OnFinished(PTP_CALLBACK_INSTANCE, void* running, PTP_WAIT, TP_WAIT_RESULT) noexcept;
 
-    ShellThread& m_thread;
+    slipway::ShellThread& m_thread;
     std::filesystem::path m_host;
-    Logger& m_logger;
+    slipway::Logger& m_logger;
     // Only used on the thread.
     Host m_current;
     std::wstring m_path;

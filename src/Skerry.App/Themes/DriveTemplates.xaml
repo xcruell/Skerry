@@ -13,7 +13,7 @@
             HorizontalContentAlignment="Stretch"
             AutomationProperties.HelpText="{x:Bind Status, Mode=OneWay}"
             AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
-            Style="{StaticResource SidebarButtonStyle}"
+            Style="{StaticResource PlateButtonStyle}"
             Tag="{x:Bind Path}">
             <Grid
                 x:Name="DriveContent"

@@ -4,7 +4,7 @@
 #include <span>
 #include <string>
 
-#include "Domain/Result.h"
+#include "Slipway.Core/Domain/Result.h"
 
 namespace skerry
 {
@@ -17,8 +17,8 @@ public:
     explicit IconStore(std::filesystem::path folder);
 
     // Returns the name under which the image can be found again. Needs COM on the calling thread.
-    [[nodiscard]] Result<std::wstring> Keep(std::span<const char> image) const;
-    [[nodiscard]] Result<std::wstring> KeepFile(const std::wstring& path) const;
+    [[nodiscard]] slipway::Result<std::wstring> Keep(std::span<const char> image) const;
+    [[nodiscard]] slipway::Result<std::wstring> KeepFile(const std::wstring& path) const;
 
     // The file may be missing, for example after the settings were copied to another computer.
     [[nodiscard]] std::wstring PathOf(const std::wstring& name) const;

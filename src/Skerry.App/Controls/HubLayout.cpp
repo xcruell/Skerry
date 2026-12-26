@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Controls/HubLayout.h"
 
-#include "Themes/ThemeResource.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -22,17 +22,25 @@ double HubLayout::Step() const
     return measures.cell + measures.spacing;
 }
 
+HubArrival HubLayout::ArrivalAt(winrt::Windows::Foundation::Point position) const
+{
+    const Content content = m_content();
+    return ArriveAt(content.items, position.X, position.Y, m_width, Measures(content.scale),
+                    content.placement);
+}
+
 HubMeasures HubLayout::Measures(double scale)
 {
-    return {.cell = std::round(scale * ThemeResource<double>(L"HubTileSize")),
-            .spacing = ThemeResource<double>(L"HubSpacing"),
-            .headingHeight = ThemeResource<double>(L"HubHeadingHeight")};
+    return {.cell = std::round(scale * slipway::ThemeResource<double>(L"HubTileSize")),
+            .spacing = slipway::ThemeResource<double>(L"HubSpacing"),
+            .headingHeight = slipway::ThemeResource<double>(L"HubHeadingHeight")};
 }
 
 Size HubLayout::MeasureOverride(NonVirtualizingLayoutContext const& context, Size const& availableSize)
 {
     const Content content = m_content();
-    m_grid = HubGrid::Arrange(content.items, availableSize.Width, Measures(content.scale), content.placement);
+    m_width = availableSize.Width;
+    m_grid = HubGrid::Arrange(content.items, m_width, Measures(content.scale), content.placement);
     double width = 0;
     uint32_t index = 0;
     for (const auto& child : context.Children())

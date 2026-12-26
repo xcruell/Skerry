@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
 #include "Domain/HubGrid.h"
 #include "Websites/WebsiteDetails.h"
@@ -15,10 +15,10 @@ public:
     // Stays the same object while the tile exists, whatever the user changes.
     using Tile = std::shared_ptr<HubItem>;
     using ChangedHandler = winrt::delegate<>;
-    using ItemsHandler = std::function<void(const Result<std::vector<HubItem>>&)>;
+    using ItemsHandler = std::function<void(const slipway::Result<std::vector<HubItem>>&)>;
 
-    HubViewModel(UserSettings& settings, const WebsiteDetails& websites, ShellThread& shellThread,
-                 ErrorReporter& errors);
+    HubViewModel(UserSettings& settings, const WebsiteDetails& websites, slipway::ShellThread& shellThread,
+                 slipway::ErrorReporter& errors);
     ~HubViewModel();
 
     // Those of the current page. Creates the first tiles if the hub is used for the first time.
@@ -36,6 +36,8 @@ public:
     void MoveToPage(std::span<const Tile> group, size_t page, const HubGrid& grid);
 
     void Add(HubItem item);
+    // At the place that the user has chosen. grid is what the user sees.
+    void AddAt(HubItem item, const HubArrival& arrival, const HubGrid& grid);
     // Programs, files and folders.
     void AddPaths(std::vector<std::wstring> paths);
     // Everything from the desktop that is not there yet.
@@ -84,12 +86,12 @@ private:
     void SaveAndReport();
     static winrt::fire_and_forget ReadInBackground(
         winrt::weak_ref<HubViewModel> weakSelf, winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
-        std::function<Result<std::vector<HubItem>>()> read);
+        std::function<slipway::Result<std::vector<HubItem>>()> read);
 
     UserSettings& m_settings;
     const WebsiteDetails& m_websites;
-    ShellThread& m_shellThread;
-    ErrorReporter& m_errors;
+    slipway::ShellThread& m_shellThread;
+    slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
     // At least one.
     std::vector<std::vector<Tile>> m_pages;

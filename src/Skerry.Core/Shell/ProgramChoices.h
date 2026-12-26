@@ -24,6 +24,7 @@ struct ProgramChoice
 [[nodiscard]] std::vector<ProgramChoice> FindPrograms(const std::wstring& path, int iconSize);
 
 // Opens the file with one of them. Fails if it is not installed any more.
-[[nodiscard]] std::optional<FileError> OpenWithProgram(const std::wstring& path, const std::wstring& id);
+[[nodiscard]] std::optional<slipway::FileError> OpenWithProgram(const std::wstring& path,
+                                                                const std::wstring& id);
 
 } // namespace skerry

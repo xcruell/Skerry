@@ -10,13 +10,13 @@
 #include <shellapi.h>
 #include <wil/resource.h>
 
-#include "Domain/FileName.h"
-#include "Domain/FolderPath.h"
-#include "Operations/FileOperationService.h"
+#include "Slipway.Core/Domain/FileName.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Slipway.Core/Operations/FileOperationService.h"
 #include "Shell/FileClipboard.h"
 #include "Shell/LinkTarget.h"
 #include "Shell/ShellContextMenu.h"
-#include "Shell/ShellItems.h"
+#include "Slipway.Core/Shell/ShellItems.h"
 #include "TestFolder.h"
 
 using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
@@ -49,15 +49,26 @@ class Operations
 {
 public:
     template <typename... Parameters, typename... Arguments>
-    FileOperationOutcome Run(void (FileOperationService::*operation)(Parameters...), Arguments... arguments)
+    slipway::FileOperationOutcome Run(void (slipway::FileOperationService::*operation)(Parameters...),
+                                      Arguments... arguments)
     {
-        auto done = std::make_shared<std::promise<FileOperationOutcome>>();
+        auto done = std::make_shared<std::promise<slipway::FileOperationOutcome>>();
         auto future = done->get_future();
-        (m_service.*operation)(std::move(arguments)...,
-                               [done](FileOperationOutcome outcome) { done->set_value(std::move(outcome)); });
+        const auto completed = [done](slipway::FileOperationOutcome outcome) {
+            done->set_value(std::move(outcome));
+        };
+        if constexpr (sizeof...(Parameters) == sizeof...(Arguments) + 1)
+        {
+            (m_service.*operation)(std::move(arguments)..., completed);
+        }
+        else
+        {
+            // Nobody follows the operation.
+            (m_service.*operation)(std::move(arguments)..., completed, nullptr);
+        }
         Assert::IsTrue(future.wait_for(std::chrono::seconds{30}) == std::future_status::ready,
                        L"The operation did not finish. Is a dialog open?");
-        FileOperationOutcome outcome = future.get();
+        slipway::FileOperationOutcome outcome = future.get();
         if (outcome.error)
         {
             Logger::WriteMessage(std::format(L"error 0x{:X}\n", outcome.error->code).c_str());
@@ -65,19 +76,19 @@ public:
         return outcome;
     }
 
-    void Undo(const FileOperationOutcome& outcome)
+    void Undo(const slipway::FileOperationOutcome& outcome)
     {
         Assert::IsFalse(outcome.undo.empty());
-        const auto undone = Run(&FileOperationService::Undo, outcome.undo);
+        const auto undone = Run(&slipway::FileOperationService::Undo, outcome.undo);
         Assert::IsFalse(undone.error.has_value());
         Assert::IsFalse(undone.wasCancelled);
         EmptyRecycleBin(undone);
     }
 
     // Removes what the test put into the recycle bin of the user, and nothing else.
-    void EmptyRecycleBin(const FileOperationOutcome& outcome)
+    void EmptyRecycleBin(const slipway::FileOperationOutcome& outcome)
     {
-        for (const UndoStep& step : outcome.undo)
+        for (const slipway::UndoStep& step : outcome.undo)
         {
             if (step.path.find(L"\\$R") == std::wstring::npos)
             {
@@ -92,18 +103,18 @@ public:
                 {
                     continue;
                 }
-                Assert::IsFalse(
-                    Run(&FileOperationService::DeletePermanently, std::vector{path}).error.has_value());
+                Assert::IsFalse(Run(&slipway::FileOperationService::DeletePermanently, std::vector{path})
+                                    .error.has_value());
             }
         }
     }
 
 private:
-    ShellThread m_thread{[] { std::abort(); }};
-    FileOperationService m_service{m_thread, WindowsDialogs::Suppress};
+    slipway::ShellThread m_thread{[] { std::abort(); }};
+    slipway::FileOperationService m_service{m_thread, slipway::WindowsDialogs::Suppress};
 };
 
-void AssertSucceeded(const FileOperationOutcome& outcome)
+void AssertSucceeded(const slipway::FileOperationOutcome& outcome)
 {
     Assert::IsFalse(outcome.error.has_value());
     Assert::IsFalse(outcome.wasCancelled);
@@ -120,28 +131,28 @@ public:
     TEST_METHOD(CopyKeepsTheSourceAndCanBeUndone)
     {
         const TestFolder folder;
-        const fs::path source = folder.Path() / L"Quelle";
-        const fs::path target = folder.Path() / L"Ziel";
-        fs::create_directories(source / L"tief" / L"tiefer");
+        const fs::path source = folder.Path() / L"Source";
+        const fs::path target = folder.Path() / L"Target";
+        fs::create_directories(source / L"deep" / L"deeper");
         fs::create_directory(target);
-        WriteFile(source / L"tief" / L"tiefer" / L"a.txt", "a");
+        WriteFile(source / L"deep" / L"deeper" / L"a.txt", "a");
         WriteFile(folder.Path() / L"b.txt", "b");
 
         Operations operations;
         const auto outcome =
-            operations.Run(&FileOperationService::Copy, Paths{source, folder.Path() / L"b.txt"},
-                           target.wstring(), NameConflict::Ask);
+            operations.Run(&slipway::FileOperationService::Copy, Paths{source, folder.Path() / L"b.txt"},
+                           target.wstring(), slipway::NameConflict::Ask);
         AssertSucceeded(outcome);
-        Assert::AreEqual("a", ReadFile(target / L"Quelle" / L"tief" / L"tiefer" / L"a.txt").c_str());
+        Assert::AreEqual("a", ReadFile(target / L"Source" / L"deep" / L"deeper" / L"a.txt").c_str());
         Assert::AreEqual("b", ReadFile(target / L"b.txt").c_str());
         Assert::IsTrue(fs::exists(source));
-        Assert::IsTrue(outcome.created == Paths{target / L"Quelle", target / L"b.txt"});
+        Assert::IsTrue(outcome.created == Paths{target / L"Source", target / L"b.txt"});
         // The content of the folder is taken back together with it.
         Assert::AreEqual(size_t{2}, outcome.undo.size());
 
         operations.Undo(outcome);
         Assert::IsTrue(fs::is_empty(target));
-        Assert::AreEqual("a", ReadFile(source / L"tief" / L"tiefer" / L"a.txt").c_str());
+        Assert::AreEqual("a", ReadFile(source / L"deep" / L"deeper" / L"a.txt").c_str());
     }
 
     TEST_METHOD(KeepBothNeverReplaces)
@@ -151,8 +162,8 @@ public:
         WriteFile(file, "original");
 
         Operations operations;
-        const auto outcome = operations.Run(&FileOperationService::Copy, Paths{file}, folder.Path().wstring(),
-                                            NameConflict::KeepBoth);
+        const auto outcome = operations.Run(&slipway::FileOperationService::Copy, Paths{file},
+                                            folder.Path().wstring(), slipway::NameConflict::KeepBoth);
         AssertSucceeded(outcome);
         Assert::AreEqual(size_t{1}, outcome.created.size());
         Assert::AreNotEqual(file.wstring(), outcome.created.front());
@@ -166,7 +177,7 @@ public:
     TEST_METHOD(ConflictsNeverReplaceWithoutAQuestion)
     {
         const TestFolder folder;
-        const fs::path target = folder.Path() / L"Ziel";
+        const fs::path target = folder.Path() / L"Target";
         fs::create_directory(target);
         WriteFile(folder.Path() / L"a.txt", "new");
         WriteFile(target / L"a.txt", "old");
@@ -175,12 +186,12 @@ public:
         for (const bool isMove : {false, true})
         {
             const Paths source{folder.Path() / L"a.txt"};
-            const auto outcome = isMove
-                                     ? operations.Run(&FileOperationService::Move, source, target.wstring())
-                                     : operations.Run(&FileOperationService::Copy, source, target.wstring(),
-                                                      NameConflict::Ask);
+            const auto outcome =
+                isMove ? operations.Run(&slipway::FileOperationService::Move, source, target.wstring())
+                       : operations.Run(&slipway::FileOperationService::Copy, source, target.wstring(),
+                                        slipway::NameConflict::Ask);
             Assert::IsTrue(outcome.undo.empty());
-            Assert::IsTrue(outcome.error.value().kind == FileErrorKind::AlreadyExists);
+            Assert::IsTrue(outcome.error.value().kind == slipway::FileErrorKind::AlreadyExists);
             Assert::AreEqual("old", ReadFile(target / L"a.txt").c_str());
             Assert::AreEqual("new", ReadFile(folder.Path() / L"a.txt").c_str());
         }
@@ -189,55 +200,56 @@ public:
     TEST_METHOD(UndoOfAMergeKeepsWhatWasThereBefore)
     {
         const TestFolder folder;
-        const fs::path source = folder.Path() / L"Quelle" / L"Gleich";
-        const fs::path target = folder.Path() / L"Ziel";
+        const fs::path source = folder.Path() / L"Source" / L"Same";
+        const fs::path target = folder.Path() / L"Target";
         fs::create_directories(source);
-        fs::create_directories(target / L"Gleich");
-        WriteFile(source / L"neu.txt", "new");
-        WriteFile(target / L"Gleich" / L"alt.txt", "old");
+        fs::create_directories(target / L"Same");
+        WriteFile(source / L"new.txt", "new");
+        WriteFile(target / L"Same" / L"old.txt", "old");
 
         Operations operations;
-        const auto outcome =
-            operations.Run(&FileOperationService::Copy, Paths{source}, target.wstring(), NameConflict::Ask);
+        const auto outcome = operations.Run(&slipway::FileOperationService::Copy, Paths{source},
+                                            target.wstring(), slipway::NameConflict::Ask);
         AssertSucceeded(outcome);
-        Assert::AreEqual("new", ReadFile(target / L"Gleich" / L"neu.txt").c_str());
-        Assert::AreEqual("old", ReadFile(target / L"Gleich" / L"alt.txt").c_str());
+        Assert::AreEqual("new", ReadFile(target / L"Same" / L"new.txt").c_str());
+        Assert::AreEqual("old", ReadFile(target / L"Same" / L"old.txt").c_str());
         operations.Undo(outcome);
-        Assert::AreEqual("old", ReadFile(target / L"Gleich" / L"alt.txt").c_str());
-        Assert::IsFalse(fs::exists(target / L"Gleich" / L"neu.txt"));
-        Assert::AreEqual("new", ReadFile(source / L"neu.txt").c_str());
+        Assert::AreEqual("old", ReadFile(target / L"Same" / L"old.txt").c_str());
+        Assert::IsFalse(fs::exists(target / L"Same" / L"new.txt"));
+        Assert::AreEqual("new", ReadFile(source / L"new.txt").c_str());
     }
 
     TEST_METHOD(MoveCanBeUndone)
     {
         const TestFolder folder;
-        const fs::path source = folder.Path() / L"Ordner";
-        const fs::path target = folder.Path() / L"Ziel";
-        fs::create_directories(source / L"tief");
+        const fs::path source = folder.Path() / L"Folder";
+        const fs::path target = folder.Path() / L"Target";
+        fs::create_directories(source / L"deep");
         fs::create_directory(target);
-        WriteFile(source / L"tief" / L"a.txt", "a");
+        WriteFile(source / L"deep" / L"a.txt", "a");
 
         Operations operations;
-        const auto outcome = operations.Run(&FileOperationService::Move, Paths{source}, target.wstring());
+        const auto outcome =
+            operations.Run(&slipway::FileOperationService::Move, Paths{source}, target.wstring());
         AssertSucceeded(outcome);
         Assert::IsFalse(fs::exists(source));
-        Assert::AreEqual("a", ReadFile(target / L"Ordner" / L"tief" / L"a.txt").c_str());
+        Assert::AreEqual("a", ReadFile(target / L"Folder" / L"deep" / L"a.txt").c_str());
 
         operations.Undo(outcome);
-        Assert::AreEqual("a", ReadFile(source / L"tief" / L"a.txt").c_str());
+        Assert::AreEqual("a", ReadFile(source / L"deep" / L"a.txt").c_str());
         Assert::IsTrue(fs::is_empty(target));
     }
 
     TEST_METHOD(AFolderDoesNotFitIntoItself)
     {
         const TestFolder folder;
-        const fs::path source = folder.Path() / L"Ordner";
-        fs::create_directories(source / L"tief");
+        const fs::path source = folder.Path() / L"Folder";
+        fs::create_directories(source / L"deep");
         WriteFile(source / L"a.txt", "a");
         Operations operations;
         const auto outcome =
-            operations.Run(&FileOperationService::Move, Paths{source}, (source / L"tief").wstring());
-        Assert::IsTrue(outcome.error.value().kind == FileErrorKind::IntoItself);
+            operations.Run(&slipway::FileOperationService::Move, Paths{source}, (source / L"deep").wstring());
+        Assert::IsTrue(outcome.error.value().kind == slipway::FileErrorKind::IntoItself);
         Assert::AreEqual("a", ReadFile(source / L"a.txt").c_str());
     }
 
@@ -246,28 +258,28 @@ public:
         // Like the root of a drive.
         const TestFolder folder;
         Operations operations;
-        const auto outcome = operations.Run(&FileOperationService::CreateFolder,
-                                            folder.Path().wstring() + L"\\", std::wstring{L"Neu"});
+        const auto outcome = operations.Run(&slipway::FileOperationService::CreateFolder,
+                                            folder.Path().wstring() + L"\\", std::wstring{L"New"});
         AssertSucceeded(outcome);
-        Assert::IsTrue(outcome.created == Paths{folder.Path() / L"Neu"});
+        Assert::IsTrue(outcome.created == Paths{folder.Path() / L"New"});
     }
 
     TEST_METHOD(RenameCanBeUndone)
     {
         const TestFolder folder;
-        WriteFile(folder.Path() / L"alt.txt", "a");
+        WriteFile(folder.Path() / L"old.txt", "a");
 
         Operations operations;
-        const auto outcome =
-            operations.Run(&FileOperationService::Rename,
-                           std::vector<Renaming>{{(folder.Path() / L"alt.txt").wstring(), L"neu.md"}});
+        const auto outcome = operations.Run(
+            &slipway::FileOperationService::Rename,
+            std::vector<slipway::Renaming>{{(folder.Path() / L"old.txt").wstring(), L"new.md"}});
         AssertSucceeded(outcome);
-        Assert::IsTrue(outcome.created == Paths{folder.Path() / L"neu.md"});
-        Assert::AreEqual("a", ReadFile(folder.Path() / L"neu.md").c_str());
+        Assert::IsTrue(outcome.created == Paths{folder.Path() / L"new.md"});
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"new.md").c_str());
 
         operations.Undo(outcome);
-        Assert::AreEqual("a", ReadFile(folder.Path() / L"alt.txt").c_str());
-        Assert::IsFalse(fs::exists(folder.Path() / L"neu.md"));
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"old.txt").c_str());
+        Assert::IsFalse(fs::exists(folder.Path() / L"new.md"));
     }
 
     TEST_METHOD(RenameCanChangeOnlyTheCase)
@@ -275,9 +287,9 @@ public:
         const TestFolder folder;
         WriteFile(folder.Path() / L"name.txt", "a");
         Operations operations;
-        const auto outcome =
-            operations.Run(&FileOperationService::Rename,
-                           std::vector<Renaming>{{(folder.Path() / L"name.txt").wstring(), L"Name.txt"}});
+        const auto outcome = operations.Run(
+            &slipway::FileOperationService::Rename,
+            std::vector<slipway::Renaming>{{(folder.Path() / L"name.txt").wstring(), L"Name.txt"}});
         AssertSucceeded(outcome);
         Assert::AreEqual(L"Name.txt", fs::directory_iterator{folder.Path()}->path().filename().c_str());
         Assert::AreEqual(size_t{1}, outcome.undo.size());
@@ -290,9 +302,9 @@ public:
         WriteFile(folder.Path() / L"2.txt", "b");
         Operations operations;
         const auto outcome =
-            operations.Run(&FileOperationService::Rename,
-                           std::vector<Renaming>{{(folder.Path() / L"2.txt").wstring(), L"3.txt"},
-                                                 {(folder.Path() / L"1.txt").wstring(), L"2.txt"}});
+            operations.Run(&slipway::FileOperationService::Rename,
+                           std::vector<slipway::Renaming>{{(folder.Path() / L"2.txt").wstring(), L"3.txt"},
+                                                          {(folder.Path() / L"1.txt").wstring(), L"2.txt"}});
         AssertSucceeded(outcome);
         Assert::AreEqual("b", ReadFile(folder.Path() / L"3.txt").c_str());
         Assert::AreEqual("a", ReadFile(folder.Path() / L"2.txt").c_str());
@@ -310,9 +322,9 @@ public:
         WriteFile(folder.Path() / L"2.txt", "b");
         Operations operations;
         const auto outcome =
-            operations.Run(&FileOperationService::Rename,
-                           std::vector<Renaming>{{(folder.Path() / L"1.txt").wstring(), L"3.txt"},
-                                                 {(folder.Path() / L"2.txt").wstring(), L"a?.txt"}});
+            operations.Run(&slipway::FileOperationService::Rename,
+                           std::vector<slipway::Renaming>{{(folder.Path() / L"1.txt").wstring(), L"3.txt"},
+                                                          {(folder.Path() / L"2.txt").wstring(), L"a?.txt"}});
         Assert::IsTrue(outcome.error.has_value());
         Assert::IsTrue(fs::exists(folder.Path() / L"1.txt"));
         Assert::IsTrue(fs::exists(folder.Path() / L"2.txt"));
@@ -321,15 +333,15 @@ public:
     TEST_METHOD(RenameRefusesInvalidAndTakenNames)
     {
         const TestFolder folder;
-        fs::create_directory(folder.Path() / L"Ordner");
+        fs::create_directory(folder.Path() / L"Folder");
         WriteFile(folder.Path() / L"a.txt", "a");
         WriteFile(folder.Path() / L"b.txt", "b");
         Operations operations;
-        for (const wchar_t* name : {L"Ordner\\a.txt", L"..\\a.txt", L"", L"b.txt"})
+        for (const wchar_t* name : {L"Folder\\a.txt", L"..\\a.txt", L"", L"b.txt"})
         {
             const auto outcome =
-                operations.Run(&FileOperationService::Rename,
-                               std::vector<Renaming>{{(folder.Path() / L"a.txt").wstring(), name}});
+                operations.Run(&slipway::FileOperationService::Rename,
+                               std::vector<slipway::Renaming>{{(folder.Path() / L"a.txt").wstring(), name}});
             Assert::IsTrue(outcome.error.has_value(), name);
             Assert::IsTrue(outcome.undo.empty(), name);
             Assert::AreEqual("a", ReadFile(folder.Path() / L"a.txt").c_str());
@@ -341,10 +353,10 @@ public:
     {
         const TestFolder folder;
         Operations operations;
-        const auto first = operations.Run(&FileOperationService::CreateFolder, folder.Path().wstring(),
-                                          std::wstring{L"Neuer Ordner"});
-        const auto second = operations.Run(&FileOperationService::CreateFolder, folder.Path().wstring(),
-                                           std::wstring{L"Neuer Ordner"});
+        const auto first = operations.Run(&slipway::FileOperationService::CreateFolder,
+                                          folder.Path().wstring(), std::wstring{L"New Folder"});
+        const auto second = operations.Run(&slipway::FileOperationService::CreateFolder,
+                                           folder.Path().wstring(), std::wstring{L"New Folder"});
         AssertSucceeded(first);
         AssertSucceeded(second);
         Assert::IsTrue(fs::is_directory(first.created.at(0)));
@@ -361,64 +373,64 @@ public:
         const wil::unique_couninitialize_call apartment = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
         const std::wstring file = (folder.Path() / L"ä #1 Text.txt").wstring();
-        const std::wstring directory = (folder.Path() / L"Ordner").wstring();
+        const std::wstring directory = (folder.Path() / L"Folder").wstring();
         WriteFile(file, "a");
         fs::create_directory(directory);
-        WriteFile(folder.Path() / L"Neu.lnk", "existing");
+        WriteFile(folder.Path() / L"New.lnk", "existing");
 
         Operations operations;
         const auto outcome =
-            operations.Run(&FileOperationService::CreateLinks, folder.Path().wstring(),
-                           std::vector<NewLink>{{file, L"Neu.lnk"}, {directory, L"Ordner.lnk"}});
+            operations.Run(&slipway::FileOperationService::CreateLinks, folder.Path().wstring(),
+                           std::vector<slipway::NewLink>{{file, L"New.lnk"}, {directory, L"Folder.lnk"}});
         AssertSucceeded(outcome);
         Assert::AreEqual(size_t{2}, outcome.created.size());
-        Assert::AreEqual("existing", ReadFile(folder.Path() / L"Neu.lnk").c_str());
-        Assert::IsTrue(IsSamePath(file, FindLinkTarget(outcome.created.at(0)).Value()));
-        Assert::IsTrue(IsSamePath(directory, FindLinkTarget(outcome.created.at(1)).Value()));
+        Assert::AreEqual("existing", ReadFile(folder.Path() / L"New.lnk").c_str());
+        Assert::IsTrue(slipway::IsSamePath(file, FindLinkTarget(outcome.created.at(0)).Value()));
+        Assert::IsTrue(slipway::IsSamePath(directory, FindLinkTarget(outcome.created.at(1)).Value()));
 
-        fs::rename(directory, folder.Path() / L"weg");
+        fs::rename(directory, folder.Path() / L"gone");
         const auto missing = FindLinkTarget(outcome.created.at(1));
         Assert::IsFalse(missing.HasValue());
-        Assert::IsTrue(missing.Error().kind == FileErrorKind::NotFound);
+        Assert::IsTrue(missing.Error().kind == slipway::FileErrorKind::NotFound);
 
         operations.Undo(outcome);
         Assert::IsFalse(fs::exists(outcome.created.at(0)));
-        Assert::IsTrue(fs::exists(folder.Path() / L"Neu.lnk"));
+        Assert::IsTrue(fs::exists(folder.Path() / L"New.lnk"));
     }
 
     TEST_METHOD(CreatesFilesOfAnyType)
     {
         const TestFolder folder;
-        const fs::path source = folder.Path() / L"Vorlage.dat";
+        const fs::path source = folder.Path() / L"Template.dat";
         WriteFile(source, "template");
-        const fs::path target = folder.Path() / L"Ziel";
+        const fs::path target = folder.Path() / L"Target";
         fs::create_directory(target);
-        WriteFile(target / L"Neu.txt", "existing");
+        WriteFile(target / L"New.txt", "existing");
 
         Operations operations;
-        const auto create = [&](const wchar_t* name, NewFileType type) {
-            return operations.Run(&FileOperationService::CreateFile, target.wstring(), std::wstring{name},
-                                  std::move(type));
+        const auto create = [&](const wchar_t* name, slipway::NewFileType type) {
+            return operations.Run(&slipway::FileOperationService::CreateFile, target.wstring(),
+                                  std::wstring{name}, std::move(type));
         };
-        const auto empty = create(L"Neu.txt", {.extension = L".txt"});
+        const auto empty = create(L"New.txt", {.extension = L".txt"});
         AssertSucceeded(empty);
         Assert::AreEqual("", ReadFile(empty.created.at(0)).c_str());
-        Assert::AreEqual("existing", ReadFile(target / L"Neu.txt").c_str());
+        Assert::AreEqual("existing", ReadFile(target / L"New.txt").c_str());
 
-        const auto filled = create(L"Neu.rtf", {.extension = L".rtf", .content = {'{', '}'}});
+        const auto filled = create(L"New.rtf", {.extension = L".rtf", .content = {'{', '}'}});
         AssertSucceeded(filled);
-        Assert::AreEqual("{}", ReadFile(target / L"Neu.rtf").c_str());
+        Assert::AreEqual("{}", ReadFile(target / L"New.rtf").c_str());
 
-        const auto copied = create(L"Neu.dat", {.extension = L".dat", .templateFile = source.wstring()});
+        const auto copied = create(L"New.dat", {.extension = L".dat", .templateFile = source.wstring()});
         AssertSucceeded(copied);
-        const auto second = create(L"Neu.dat", {.extension = L".dat", .templateFile = source.wstring()});
+        const auto second = create(L"New.dat", {.extension = L".dat", .templateFile = source.wstring()});
         AssertSucceeded(second);
-        Assert::AreEqual("template", ReadFile(target / L"Neu.dat").c_str());
+        Assert::AreEqual("template", ReadFile(target / L"New.dat").c_str());
         Assert::AreEqual("template", ReadFile(second.created.at(0)).c_str());
-        Assert::IsFalse(IsSamePath(copied.created.at(0), second.created.at(0)));
+        Assert::IsFalse(slipway::IsSamePath(copied.created.at(0), second.created.at(0)));
 
         operations.Undo(copied);
-        Assert::IsFalse(fs::exists(target / L"Neu.dat"));
+        Assert::IsFalse(fs::exists(target / L"New.dat"));
         Assert::AreEqual("template", ReadFile(source).c_str());
     }
 
@@ -427,12 +439,14 @@ public:
         const TestFolder folder;
         Operations operations;
         const auto outcome = operations.Run(
-            &FileOperationService::CreateFile, folder.Path().wstring(), std::wstring{L"Neu.dat"},
-            NewFileType{.extension = L".dat", .templateFile = (folder.Path() / L"fehlt.dat").wstring()});
-        Assert::IsTrue(outcome.error && outcome.error->kind == FileErrorKind::NotFound);
-        const auto invalid = operations.Run(&FileOperationService::CreateFile, folder.Path().wstring(),
-                                            std::wstring{L"a?.txt"}, NewFileType{.extension = L".txt"});
-        Assert::IsTrue(invalid.error && invalid.error->kind == FileErrorKind::InvalidName);
+            &slipway::FileOperationService::CreateFile, folder.Path().wstring(), std::wstring{L"New.dat"},
+            slipway::NewFileType{.extension = L".dat",
+                                 .templateFile = (folder.Path() / L"missing.dat").wstring()});
+        Assert::IsTrue(outcome.error && outcome.error->kind == slipway::FileErrorKind::NotFound);
+        const auto invalid =
+            operations.Run(&slipway::FileOperationService::CreateFile, folder.Path().wstring(),
+                           std::wstring{L"a?.txt"}, slipway::NewFileType{.extension = L".txt"});
+        Assert::IsTrue(invalid.error && invalid.error->kind == slipway::FileErrorKind::InvalidName);
         Assert::IsTrue(fs::is_empty(folder.Path()));
     }
 
@@ -440,28 +454,28 @@ public:
     {
         const TestFolder folder;
         Operations operations;
-        const auto outcome =
-            operations.Run(&FileOperationService::CreateLinks, folder.Path().wstring(),
-                           std::vector<NewLink>{{(folder.Path() / L"fehlt.txt").wstring(), L"fehlt.lnk"}});
-        Assert::IsTrue(outcome.error && outcome.error->kind == FileErrorKind::NotFound);
+        const auto outcome = operations.Run(
+            &slipway::FileOperationService::CreateLinks, folder.Path().wstring(),
+            std::vector<slipway::NewLink>{{(folder.Path() / L"missing.txt").wstring(), L"missing.lnk"}});
+        Assert::IsTrue(outcome.error && outcome.error->kind == slipway::FileErrorKind::NotFound);
         Assert::IsTrue(fs::is_empty(folder.Path()));
     }
 
     TEST_METHOD(RecycledFilesComeBack)
     {
         const TestFolder folder;
-        const fs::path directory = folder.Path() / L"Ordner";
+        const fs::path directory = folder.Path() / L"Folder";
         fs::create_directory(directory);
         WriteFile(directory / L"a.txt", "a");
         WriteFile(folder.Path() / L"b.txt", "b");
 
         Operations operations;
-        const auto outcome =
-            operations.Run(&FileOperationService::Recycle, Paths{directory, folder.Path() / L"b.txt"});
+        const auto outcome = operations.Run(&slipway::FileOperationService::Recycle,
+                                            Paths{directory, folder.Path() / L"b.txt"});
         AssertSucceeded(outcome);
         Assert::IsTrue(fs::is_empty(folder.Path()));
         Assert::AreEqual(size_t{2}, outcome.undo.size());
-        for (const UndoStep& step : outcome.undo)
+        for (const slipway::UndoStep& step : outcome.undo)
         {
             Assert::IsTrue(step.path.find(L"$Recycle.Bin") != std::wstring::npos ||
                                step.path.find(L"$RECYCLE.BIN") != std::wstring::npos,
@@ -477,8 +491,8 @@ public:
     TEST_METHOD(DeletingAJunctionKeepsItsTarget)
     {
         const TestFolder folder;
-        const fs::path target = folder.Path() / L"Ziel";
-        const fs::path junction = folder.Path() / L"Verweis";
+        const fs::path target = folder.Path() / L"Target";
+        const fs::path junction = folder.Path() / L"Link";
         fs::create_directory(target);
         WriteFile(target / L"a.txt", "a");
         const std::wstring command =
@@ -494,7 +508,7 @@ public:
         Assert::IsTrue(fs::exists(junction / L"a.txt"));
 
         Operations operations;
-        const auto outcome = operations.Run(&FileOperationService::Recycle, Paths{junction});
+        const auto outcome = operations.Run(&slipway::FileOperationService::Recycle, Paths{junction});
         AssertSucceeded(outcome);
         Assert::IsFalse(fs::exists(junction));
         Assert::AreEqual("a", ReadFile(target / L"a.txt").c_str());
@@ -507,8 +521,8 @@ public:
         const TestFolder folder;
         WriteFile(folder.Path() / L"a.txt", "a");
         Operations operations;
-        const auto outcome =
-            operations.Run(&FileOperationService::DeletePermanently, Paths{folder.Path() / L"a.txt"});
+        const auto outcome = operations.Run(&slipway::FileOperationService::DeletePermanently,
+                                            Paths{folder.Path() / L"a.txt"});
         AssertSucceeded(outcome);
         Assert::IsTrue(outcome.undo.empty());
         Assert::IsFalse(fs::exists(folder.Path() / L"a.txt"));
@@ -521,12 +535,14 @@ public:
         const TestFolder folder;
         Operations operations;
         for (const auto& outcome :
-             {operations.Run(&FileOperationService::Recycle, std::vector{share}),
-              operations.Run(&FileOperationService::DeletePermanently, std::vector{share}),
-              operations.Run(&FileOperationService::Move, std::vector{share}, folder.Path().wstring()),
-              operations.Run(&FileOperationService::Rename, std::vector<Renaming>{{share, L"x"}})})
+             {operations.Run(&slipway::FileOperationService::Recycle, std::vector{share}),
+              operations.Run(&slipway::FileOperationService::DeletePermanently, std::vector{share}),
+              operations.Run(&slipway::FileOperationService::Move, std::vector{share},
+                             folder.Path().wstring()),
+              operations.Run(&slipway::FileOperationService::Rename,
+                             std::vector<slipway::Renaming>{{share, L"x"}})})
         {
-            Assert::IsTrue(outcome.error.value().kind == FileErrorKind::AccessDenied);
+            Assert::IsTrue(outcome.error.value().kind == slipway::FileErrorKind::AccessDenied);
         }
     }
 
@@ -538,16 +554,17 @@ public:
         Operations operations;
 
         // One missing file stops everything before the first change.
-        const auto missing = operations.Run(&FileOperationService::Recycle,
-                                            Paths{folder.Path() / L"b.txt", folder.Path() / L"fehlt.txt"});
-        Assert::IsTrue(missing.error.value().kind == FileErrorKind::NotFound);
+        const auto missing = operations.Run(&slipway::FileOperationService::Recycle,
+                                            Paths{folder.Path() / L"b.txt", folder.Path() / L"missing.txt"});
+        Assert::IsTrue(missing.error.value().kind == slipway::FileErrorKind::NotFound);
         Assert::IsTrue(fs::exists(folder.Path() / L"b.txt"));
 
         const wil::unique_hfile lock{CreateFileW((folder.Path() / L"a.txt").c_str(), GENERIC_READ, 0, nullptr,
                                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
         Assert::IsTrue(lock.is_valid());
-        const auto locked = operations.Run(&FileOperationService::Recycle, Paths{folder.Path() / L"a.txt"});
-        Assert::IsTrue(locked.error.value().kind == FileErrorKind::InUse);
+        const auto locked =
+            operations.Run(&slipway::FileOperationService::Recycle, Paths{folder.Path() / L"a.txt"});
+        Assert::IsTrue(locked.error.value().kind == slipway::FileErrorKind::InUse);
         Assert::IsTrue(locked.undo.empty());
         Assert::IsTrue(fs::exists(folder.Path() / L"a.txt"));
     }
@@ -562,8 +579,8 @@ public:
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
         WriteFile(folder.Path() / L"ä b.txt", "a");
-        fs::create_directory(folder.Path() / L"Ordner");
-        const Paths paths{folder.Path() / L"ä b.txt", folder.Path() / L"Ordner"};
+        fs::create_directory(folder.Path() / L"Folder");
+        const Paths paths{folder.Path() / L"ä b.txt", folder.Path() / L"Folder"};
         for (const bool isCut : {false, true})
         {
             const auto data = CreateFileData(paths, isCut);
@@ -571,8 +588,8 @@ public:
             Assert::IsTrue(files.paths == paths);
             Assert::AreEqual(isCut, files.isCut);
         }
-        Assert::IsTrue(CreateFileData({folder.Path() / L"fehlt"}, false).Error().kind ==
-                       FileErrorKind::NotFound);
+        Assert::IsTrue(CreateFileData({folder.Path() / L"missing"}, false).Error().kind ==
+                       slipway::FileErrorKind::NotFound);
     }
 };
 
@@ -584,11 +601,11 @@ public:
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
         WriteFile(folder.Path() / L"a.txt", "a");
-        const std::wstring missing = folder.Path() / L"fehlt.txt";
+        const std::wstring missing = folder.Path() / L"missing.txt";
 
-        Assert::IsTrue(FindShellItem(missing).Error().kind == FileErrorKind::NotFound);
-        const auto items = CreateShellItemArray({folder.Path() / L"a.txt", missing});
-        Assert::IsTrue(items.Error().kind == FileErrorKind::NotFound);
+        Assert::IsTrue(slipway::FindShellItem(missing).Error().kind == slipway::FileErrorKind::NotFound);
+        const auto items = slipway::CreateShellItemArray({folder.Path() / L"a.txt", missing});
+        Assert::IsTrue(items.Error().kind == slipway::FileErrorKind::NotFound);
         Assert::AreEqual(missing, items.Error().path);
     }
 
@@ -598,12 +615,12 @@ public:
         const TestFolder folder;
         for (const bool isBackground : {false, true})
         {
-            std::promise<Result<bool>> promise;
-            ShellThread thread{[&] { promise.set_exception(std::current_exception()); }};
+            std::promise<slipway::Result<bool>> promise;
+            slipway::ShellThread thread{[&] { promise.set_exception(std::current_exception()); }};
             ShellContextMenu menu{thread};
-            menu.Show({{folder.Path() / L"fehlt"}, isBackground, {}},
-                      [&](Result<bool> result) { promise.set_value(std::move(result)); });
-            Assert::IsTrue(promise.get_future().get().Error().kind == FileErrorKind::NotFound);
+            menu.Show({{folder.Path() / L"missing"}, isBackground, {}},
+                      [&](slipway::Result<bool> result) { promise.set_value(std::move(result)); });
+            Assert::IsTrue(promise.get_future().get().Error().kind == slipway::FileErrorKind::NotFound);
         }
     }
 };
@@ -616,22 +633,22 @@ public:
         for (const wchar_t* name :
              {L"a", L"a.txt", L".gitignore", L"Bücher & Co (2)", L"console", L"COM0", L"a b"})
         {
-            Assert::IsTrue(IsValidFileName(name), name);
+            Assert::IsTrue(slipway::IsValidFileName(name), name);
         }
         for (const wchar_t* name : {L"", L".", L"..", L"a\\b", L"a/b", L"a:b", L"a?", L"a.", L"a ", L" a",
                                     L"con", L"NUL.txt", L"lpt1", L"a\tb"})
         {
-            Assert::IsFalse(IsValidFileName(name), name);
+            Assert::IsFalse(slipway::IsValidFileName(name), name);
         }
-        Assert::IsFalse(IsValidFileName(std::wstring(256, L'a')));
+        Assert::IsFalse(slipway::IsValidFileName(std::wstring(256, L'a')));
     }
 
     TEST_METHOD(ExtensionIsNotPartOfTheSelection)
     {
-        Assert::AreEqual(size_t{1}, LengthWithoutExtension(L"a.txt", false));
-        Assert::AreEqual(size_t{5}, LengthWithoutExtension(L"a.txt", true));
-        Assert::AreEqual(size_t{10}, LengthWithoutExtension(L".gitignore", false));
-        Assert::AreEqual(size_t{4}, LengthWithoutExtension(L"name", false));
+        Assert::AreEqual(size_t{1}, slipway::LengthWithoutExtension(L"a.txt", false));
+        Assert::AreEqual(size_t{5}, slipway::LengthWithoutExtension(L"a.txt", true));
+        Assert::AreEqual(size_t{10}, slipway::LengthWithoutExtension(L".gitignore", false));
+        Assert::AreEqual(size_t{4}, slipway::LengthWithoutExtension(L"name", false));
     }
 };
 

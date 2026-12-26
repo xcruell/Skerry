@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Slipway.Core/Domain/TabList.h"
 #include "ViewModels/CommandRegistry.h"
 
 namespace skerry
@@ -19,11 +20,12 @@ class FolderTabs : public winrt::implements<FolderTabs, winrt::Windows::Foundati
 {
 public:
     using Tab = std::shared_ptr<const FolderTab>;
-    using CreateTab = std::function<Tab(FolderTabs& tabs, FolderPath folder)>;
+    using CreateTab = std::function<Tab(FolderTabs& tabs, slipway::FolderPath folder)>;
     using ChangedHandler = winrt::delegate<>;
 
     // home is the folder of every new tab, and of the first one if previous is empty.
-    FolderTabs(CreateTab create, FolderPath home, const OpenTabs& previous, ErrorReporter& errors);
+    FolderTabs(CreateTab create, slipway::FolderPath home, const OpenTabs& previous,
+               slipway::ErrorReporter& errors);
 
     [[nodiscard]] const std::vector<Tab>& All() const noexcept;
     [[nodiscard]] const Tab& Active() const noexcept;
@@ -41,7 +43,7 @@ public:
     void Activate(const Tab& tab);
     void ActivateNext();
     void ActivatePrevious();
-    static constexpr size_t Last = static_cast<size_t>(-1);
+    static constexpr size_t Last = slipway::TabList<Tab>::Last;
     // Last always means the last one. Does nothing if there are not that many.
     void ActivateAt(size_t index);
     // The last tab cannot be closed.
@@ -62,22 +64,19 @@ public:
     void Changed(winrt::event_token const& token) noexcept;
 
 private:
-    [[nodiscard]] Tab Add(FolderPath folder);
-    void ActivateNeighbor(size_t distance);
-    [[nodiscard]] Tab Neighbor(size_t distance) const;
+    [[nodiscard]] Tab Add(slipway::FolderPath folder);
     void EndSplit() noexcept;
     // Empty if it cannot be the path of a folder. The user has been told then.
-    [[nodiscard]] std::optional<FolderPath> ParseOrTell(const std::wstring& folder) const;
+    [[nodiscard]] std::optional<slipway::FolderPath> ParseOrTell(const std::wstring& folder) const;
 
     CreateTab m_create;
-    FolderPath m_home;
-    ErrorReporter& m_errors;
+    slipway::FolderPath m_home;
+    slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
-    std::vector<Tab> m_tabs;
-    Tab m_active;
+    slipway::TabList<Tab> m_tabs;
     Tab m_beside;
     bool m_isActiveOnRight{};
-    std::vector<FolderPath> m_closed;
+    std::vector<slipway::FolderPath> m_closed;
     winrt::event<ChangedHandler> m_changed;
 };
 

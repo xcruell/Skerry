@@ -1,10 +1,10 @@
 #include "pch.h"
 #include "Views/SidebarSections.h"
 
-#include "Controls/DraggableRows.h"
-#include "Controls/SwitchButton.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway/Controls/DraggableRows.h"
+#include "Slipway/Controls/SwitchButton.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -22,18 +22,19 @@ StackPanel AddOptions(StackPanel const& panel, const wchar_t* indent)
 {
     StackPanel options;
     options.Name(OptionsName);
-    options.Margin(ThemeResource<Thickness>(indent));
+    options.Margin(slipway::ThemeResource<Thickness>(indent));
     panel.Children().Append(options);
     return options;
 }
 
-FrameworkElement CreatePartSwitch(WindowPart part, WindowParts& parts, ErrorReporter& errors)
+FrameworkElement CreatePartSwitch(WindowPart part, WindowParts& parts, slipway::ErrorReporter& errors)
 {
-    return CreateSwitchButton((CurrentTexts().*WindowParts::Describe(part).text)(), parts.IsVisible(part),
-                              errors, [&parts, part](bool isOn) { parts.Show(part, isOn); });
+    return slipway::CreateSwitchButton((CurrentTexts().*WindowParts::Describe(part).text)(),
+                                       parts.IsVisible(part), errors,
+                                       [&parts, part](bool isOn) { parts.Show(part, isOn); });
 }
 
-void AddDriveOptions(StackPanel const& row, WindowParts& parts, ErrorReporter& errors)
+void AddDriveOptions(StackPanel const& row, WindowParts& parts, slipway::ErrorReporter& errors)
 {
     const auto options = AddOptions(row, L"SectionOptionIndent");
     const auto usage = AddOptions(options, L"SettingIndent");
@@ -45,21 +46,22 @@ void AddDriveOptions(StackPanel const& row, WindowParts& parts, ErrorReporter& e
         }
     };
     const Texts& texts = CurrentTexts();
-    options.Children().InsertAt(0, CreateSwitchButton(texts.drivesInThisPc(),
-                                                      parts.IsVisible(WindowPart::DrivesInThisPc), errors,
-                                                      [&parts, show](bool isOn) {
-                                                          parts.Show(WindowPart::DrivesInThisPc, isOn);
-                                                          show();
-                                                      }));
+    options.Children().InsertAt(
+        0, slipway::CreateSwitchButton(texts.drivesInThisPc(), parts.IsVisible(WindowPart::DrivesInThisPc),
+                                       errors, [&parts, show](bool isOn) {
+                                           parts.Show(WindowPart::DrivesInThisPc, isOn);
+                                           show();
+                                       }));
     usage.Children().Append(
-        CreateSwitchButton(texts.hideDriveUsage(), !parts.IsVisible(WindowPart::DriveUsage), errors,
-                           [&parts](bool isOn) { parts.Show(WindowPart::DriveUsage, !isOn); }));
+        slipway::CreateSwitchButton(texts.hideDriveUsage(), !parts.IsVisible(WindowPart::DriveUsage), errors,
+                                    [&parts](bool isOn) { parts.Show(WindowPart::DriveUsage, !isOn); }));
     show();
 }
 
 // One switch for each service that was found.
 void AddCloudServices(StackPanel const& row, winrt::com_ptr<CloudFoldersViewModel> cloud,
-                      ErrorReporter& errors, const std::function<void(std::function<void()>)>& keepUpdated)
+                      slipway::ErrorReporter& errors,
+                      const std::function<void(std::function<void()>)>& keepUpdated)
 {
     keepUpdated([switches = AddOptions(row, L"SectionOptionIndent"), cloud = std::move(cloud), &errors,
                  shown = std::vector<PinnedFolder>{}]() mutable {
@@ -78,9 +80,9 @@ void AddCloudServices(StackPanel const& row, winrt::com_ptr<CloudFoldersViewMode
         switches.Children().Clear();
         for (const PinnedFolder& service : shown)
         {
-            switches.Children().Append(
-                CreateSwitchButton(winrt::hstring{service.name}, cloud->IsWanted(service.path), errors,
-                                   [cloud, path = service.path](bool isOn) { cloud->Want(path, isOn); }));
+            switches.Children().Append(slipway::CreateSwitchButton(
+                winrt::hstring{service.name}, cloud->IsWanted(service.path), errors,
+                [cloud, path = service.path](bool isOn) { cloud->Want(path, isOn); }));
         }
     });
 }
@@ -88,14 +90,14 @@ void AddCloudServices(StackPanel const& row, winrt::com_ptr<CloudFoldersViewMode
 } // namespace
 
 void AddSidebarSections(StackPanel const& card, WindowParts& parts,
-                        winrt::com_ptr<CloudFoldersViewModel> cloud, ErrorReporter& errors,
+                        winrt::com_ptr<CloudFoldersViewModel> cloud, slipway::ErrorReporter& errors,
                         const std::function<void(std::function<void()> update)>& keepUpdated)
 {
     const std::vector<WindowPart> sections = parts.Sections();
     std::vector<StackPanel> rows;
     for (const WindowPart part : sections)
     {
-        const auto section = CreateDraggableRow(CreatePartSwitch(part, parts, errors));
+        const auto section = slipway::CreateDraggableRow(CreatePartSwitch(part, parts, errors));
         if (part == WindowPart::ThisPc)
         {
             AddDriveOptions(section, parts, errors);
@@ -106,7 +108,7 @@ void AddSidebarSections(StackPanel const& card, WindowParts& parts,
         }
         rows.push_back(section);
     }
-    AddDraggableRows(
+    slipway::AddDraggableRows(
         card, rows, errors,
         [sections, &parts](const std::vector<size_t>& places) {
             std::vector<WindowPart> order;

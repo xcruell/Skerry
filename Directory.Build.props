@@ -4,6 +4,10 @@
   <PropertyGroup>
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
     <SkerryFlavor>$(Configuration)</SkerryFlavor>
+    <!-- Whoever works on Slipway as well has it in a folder beside this one. Packages always use the version that
+         belongs to this one of Skerry. -->
+    <SlipwaySource>$(RepoRoot)external\Slipway\src\</SlipwaySource>
+    <SlipwaySource Condition="'$(SkerryFlavor)' != 'Package' and Exists('$(RepoRoot)..\Slipway\src\Slipway.Core')">$([System.IO.Path]::GetFullPath('$(RepoRoot)..\Slipway\src\'))</SlipwaySource>
     <!-- test.ps1 builds the tests and Core with AddressSanitizer. Separate folders keep both builds apart. -->
     <SkerryFlavor Condition="'$(SkerryAsan)' == 'true'">$(Configuration)-asan</SkerryFlavor>
     <OutDir>$(RepoRoot)build\$(SkerryFlavor)\$(MSBuildProjectName)\</OutDir>

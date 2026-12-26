@@ -45,6 +45,32 @@ void CreateShortcut(const std::filesystem::path& file, const std::filesystem::pa
 TEST_CLASS(HubGridTests)
 {
 public:
+    TEST_METHOD(NewTilesArriveUnderTheMouse)
+    {
+        const HubMeasures measures{.cell = 90, .spacing = 10, .headingHeight = 30};
+        const std::vector<HubItem> items{{.kind = HubItemKind::Clock, .span = {2, 1}},
+                                         {.kind = HubItemKind::Heading},
+                                         {.kind = HubItemKind::File}};
+        const HubArrival free = ArriveAt(items, 250, 199, 400, measures, HubPlacement::Free);
+        Assert::AreEqual(size_t{3}, free.index);
+        Assert::IsTrue(free.place == HubPlace{2, 1});
+        Assert::AreEqual(200.0, free.bounds.left);
+        Assert::AreEqual(100.0, free.bounds.top);
+        // Outside of the grid.
+        Assert::IsTrue(ArriveAt(items, 5000, -5, 400, measures, HubPlacement::Free).place == HubPlace{3, 0});
+
+        const HubArrival first = ArriveAt(items, 150, 50, 400, measures, HubPlacement::InOrder);
+        Assert::AreEqual(size_t{0}, first.index);
+        Assert::IsFalse(first.place.has_value());
+        Assert::AreEqual(0.0, first.bounds.left);
+        // Below the heading, beside the only tile.
+        const HubArrival last = ArriveAt(items, 250, 150, 400, measures, HubPlacement::InOrder);
+        Assert::AreEqual(size_t{3}, last.index);
+        Assert::AreEqual(100.0, last.bounds.left);
+        Assert::AreEqual(140.0, last.bounds.top);
+        Assert::AreEqual(size_t{0}, ArriveAt({}, 10, 10, 400, measures, HubPlacement::InOrder).index);
+    }
+
     TEST_METHOD(SmallTilesFillTheGaps)
     {
         const std::vector<HubItem> items{
@@ -304,7 +330,7 @@ public:
         Assert::IsFalse(store.Keep(std::string_view{"<html>"}).HasValue());
         Assert::IsFalse(store.Keep(BitmapBytes().first(20)).HasValue());
         Assert::IsTrue(store.KeepFile((folder.Path() / L"missing.png").wstring()).Error().kind ==
-                       FileErrorKind::NotFound);
+                       slipway::FileErrorKind::NotFound);
     }
 
     TEST_METHOD(NamesNeverLeaveTheFolder)
@@ -367,6 +393,11 @@ public:
                        blue.find("#5252FF") != std::string::npos);
         const std::string star = DrawFolder(folder, {}, R"(<svg viewBox="0 0 32 32"><path d="x"/></svg>)");
         Assert::IsTrue(star.find(R"svg(scale(0.5)"><path d="x"/></g></svg>)svg") != std::string::npos);
+        Assert::IsTrue(star.find("<circle") != std::string::npos);
+        const std::string alone =
+            DrawFolder(folder, {}, R"(<svg viewBox="0 0 40 40"><path d="x"/></svg>)", false);
+        Assert::IsTrue(alone.find("<circle") == std::string::npos &&
+                       alone.find("scale(0.5)") != std::string::npos);
         Assert::IsTrue(DrawFolder(folder, {}, "damaged") == folder);
     }
 };

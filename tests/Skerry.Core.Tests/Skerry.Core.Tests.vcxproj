@@ -36,9 +36,6 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Plain data without WinUI, therefore testable here. -->
-    <ClCompile Include="$(RepoRoot)src\Skerry.App\Themes\ColorStyles.cpp" />
-    <ClCompile Include="$(RepoRoot)src\Skerry.App\Themes\WindowThemes.cpp" />
-    <ClCompile Include="$(RepoRoot)src\Skerry.App\Themes\GlassMaterial.cpp" />
     <ClCompile Include="CloudFoldersTests.cpp" />
     <ClCompile Include="ColorStylesTests.cpp" />
     <ClCompile Include="DirectoryReaderTests.cpp" />
@@ -48,6 +45,10 @@
     <ClCompile Include="ForeignMenuTests.cpp" />
     <ClCompile Include="FolderInteractionTests.cpp" />
     <ClCompile Include="HubTests.cpp" />
+    <ClCompile Include="IconContentTests.cpp" />
+    <ClCompile Include="IconOutlineTests.cpp" />
+    <ClCompile Include="SystemMonitorTests.cpp" />
+    <ClCompile Include="TransferSpeedTests.cpp" />
     <ClCompile Include="LanguageTests.cpp" />
     <ClCompile Include="LoggerTests.cpp" />
     <ClCompile Include="PlatformCapabilitiesTests.cpp" />

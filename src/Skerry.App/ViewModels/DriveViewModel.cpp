@@ -5,7 +5,7 @@
 #endif
 
 #include "Domain/FileItemFormatter.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -22,20 +22,20 @@ const skerry::Drive& DriveViewModel::Drive() const noexcept
     return m_drive;
 }
 
-void DriveViewModel::ShowSpace(const skerry::Result<skerry::DriveSpace>& space)
+void DriveViewModel::ShowSpace(const slipway::Result<skerry::DriveSpace>& space)
 {
     if (space.HasValue())
     {
         const auto& value = space.Value();
         m_label = value.label;
-        m_status =
-            skerry::CurrentTexts().spaceFree(skerry::FormatSize(value.free), skerry::FormatSize(value.total));
+        m_status = skerry::CurrentTexts().spaceFree(slipway::FormatSize(value.free),
+                                                    slipway::FormatSize(value.total));
         m_usedPercent =
             value.total == 0 ? 0.0 : 100.0 * static_cast<double>(value.total - value.free) / value.total;
     }
     else
     {
-        m_status = space.Error().kind == skerry::FileErrorKind::Unavailable
+        m_status = space.Error().kind == slipway::FileErrorKind::Unavailable
                        ? skerry::CurrentTexts().unavailable()
                        : space.Error().Message();
         m_usedPercent.reset();

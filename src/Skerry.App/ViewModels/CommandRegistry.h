@@ -1,7 +1,8 @@
 #pragma once
 
 #include "ViewModels/FileOperationsViewModel.h"
-#include "Themes/IconProvider.h"
+#include "Slipway/Commands/CustomShortcuts.h"
+#include "Themes/Icons.h"
 #include "ViewModels/FolderViewModel.h"
 #include "ViewModels/TargetActions.h"
 #include "ViewModels/ViewOptions.h"
@@ -11,113 +12,88 @@ namespace skerry
 
 class FolderTabs;
 
-enum class CommandId
+namespace CommandId
 {
-    Back,
-    BackFromFiles,
-    Forward,
-    Up,
-    Refresh,
-    SortByName,
-    SortByModified,
-    SortByType,
-    SortBySize,
-    SortAscending,
-    SortDescending,
-    ViewTiles,
-    ViewList,
-    ViewDetails,
-    Enlarge,
-    Shrink,
-    ResetSize,
-    NewFolder,
-    Cut,
-    Copy,
-    Paste,
-    Rename,
-    Preview,
-    Delete,
-    DeletePermanently,
-    InvertSelection,
-    Undo,
-    NewTab,
-    CloseTab,
-    NextTab,
-    PreviousTab,
-    ReopenTab,
-    SplitView,
-    SwitchPane,
-    Open,
-    ShowInFolder,
-    ShowTarget,
-    RunAsAdministrator,
-    OpenTerminal,
-    CreateLink,
-    OpenInNewTab,
-    OpenBeside,
-    OpenWith,
-    Pin,
-    Unpin,
-    AddToHub,
-    ChangeLook,
-    CopyPath,
-    Properties,
-    ClassicMenu,
-};
 
-struct Shortcut
-{
-    // None if the key is handled elsewhere.
-    winrt::Windows::System::VirtualKey key;
-    winrt::Windows::System::VirtualKeyModifiers modifiers{};
-    // What the user sees in that case.
-    std::wstring handledElsewhere;
-    // Another key for the same, for example on the number pad.
-    winrt::Windows::System::VirtualKey alternativeKey{winrt::Windows::System::VirtualKey::None};
+inline constexpr slipway::CommandName Back{L"back"};
+inline constexpr slipway::CommandName BackFromFiles{L"backFromFiles"};
+inline constexpr slipway::CommandName Forward{L"forward"};
+inline constexpr slipway::CommandName Up{L"up"};
+inline constexpr slipway::CommandName Refresh{L"refresh"};
+inline constexpr slipway::CommandName SortByName{L"sortByName"};
+inline constexpr slipway::CommandName SortByModified{L"sortByModified"};
+inline constexpr slipway::CommandName SortByType{L"sortByType"};
+inline constexpr slipway::CommandName SortBySize{L"sortBySize"};
+inline constexpr slipway::CommandName SortAscending{L"sortAscending"};
+inline constexpr slipway::CommandName SortDescending{L"sortDescending"};
+inline constexpr slipway::CommandName ViewTiles{L"viewTiles"};
+inline constexpr slipway::CommandName ViewList{L"viewList"};
+inline constexpr slipway::CommandName ViewDetails{L"viewDetails"};
+inline constexpr slipway::CommandName Enlarge{L"enlarge"};
+inline constexpr slipway::CommandName Shrink{L"shrink"};
+inline constexpr slipway::CommandName ResetSize{L"resetSize"};
+inline constexpr slipway::CommandName NewFolder{L"newFolder"};
+inline constexpr slipway::CommandName Cut{L"cut"};
+inline constexpr slipway::CommandName Copy{L"copy"};
+inline constexpr slipway::CommandName Paste{L"paste"};
+inline constexpr slipway::CommandName Rename{L"rename"};
+inline constexpr slipway::CommandName Preview{L"preview"};
+inline constexpr slipway::CommandName Delete{L"delete"};
+inline constexpr slipway::CommandName DeletePermanently{L"deletePermanently"};
+inline constexpr slipway::CommandName InvertSelection{L"invertSelection"};
+inline constexpr slipway::CommandName Undo{L"undo"};
+inline constexpr slipway::CommandName NewTab{L"newTab"};
+inline constexpr slipway::CommandName CloseTab{L"closeTab"};
+inline constexpr slipway::CommandName NextTab{L"nextTab"};
+inline constexpr slipway::CommandName PreviousTab{L"previousTab"};
+inline constexpr slipway::CommandName ReopenTab{L"reopenTab"};
+inline constexpr slipway::CommandName SplitView{L"splitView"};
+inline constexpr slipway::CommandName SwitchPane{L"switchPane"};
+inline constexpr slipway::CommandName Open{L"open"};
+inline constexpr slipway::CommandName ShowInFolder{L"showInFolder"};
+inline constexpr slipway::CommandName ShowTarget{L"showTarget"};
+inline constexpr slipway::CommandName RunAsAdministrator{L"runAsAdministrator"};
+inline constexpr slipway::CommandName OpenTerminal{L"openTerminal"};
+inline constexpr slipway::CommandName CreateLink{L"createLink"};
+inline constexpr slipway::CommandName OpenInNewTab{L"openInNewTab"};
+inline constexpr slipway::CommandName OpenBeside{L"openBeside"};
+inline constexpr slipway::CommandName OpenWith{L"openWith"};
+inline constexpr slipway::CommandName Pin{L"pin"};
+inline constexpr slipway::CommandName Unpin{L"unpin"};
+inline constexpr slipway::CommandName AddToHub{L"addToHub"};
+inline constexpr slipway::CommandName ChangeLook{L"changeLook"};
+inline constexpr slipway::CommandName CopyPath{L"copyPath"};
+inline constexpr slipway::CommandName Properties{L"properties"};
+inline constexpr slipway::CommandName ClassicMenu{L"classicMenu"};
+// These belong to the window.
+inline constexpr slipway::CommandName Hub{L"hub"};
+inline constexpr slipway::CommandName Settings{L"settings"};
+inline constexpr slipway::CommandName SearchCommands{L"searchCommands"};
 
-    // As shown to the user.
-    [[nodiscard]] std::wstring Text() const;
-};
-
-struct Command
-{
-    // Empty for actions that only one view offers, and for those of which there are many of the same kind.
-    std::optional<CommandId> id;
-    std::wstring name;
-    std::optional<Shortcut> shortcut;
-    std::function<bool()> canExecute;
-    std::function<void()> execute;
-    // Whether an option such as a sort order is active. Always false for simple actions.
-    std::function<bool()> isChecked;
-    // Shortcuts such as Ctrl+C and Del belong to text fields and dialogs while the user is there.
-    bool isForFiles{};
-    // Set by CommandRegistry. Empty for commands that never appear as a button or in a menu with icons.
-    std::optional<Icon> icon;
-    // Shown instead of icon, for what other programs offer.
-    winrt::Microsoft::UI::Xaml::Media::ImageSource image{nullptr};
-
-    // Does nothing if the command is not available at the moment.
-    void Run() const;
-};
+} // namespace CommandId
 
 // All commands with their names and conditions. Buttons, menus and shortcuts only refer to them.
 class CommandRegistry
 {
 public:
     CommandRegistry(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<FileOperationsViewModel> files,
-                    ViewOptions& options, FolderTabs& tabs, TargetActions actions);
+                    ViewOptions& options, FolderTabs& tabs, TargetActions actions,
+                    slipway::CustomShortcuts& shortcuts);
+    ~CommandRegistry();
+    CommandRegistry(const CommandRegistry&) = delete;
+    CommandRegistry& operator=(const CommandRegistry&) = delete;
 
-    [[nodiscard]] const std::vector<Command>& All() const noexcept;
-    [[nodiscard]] const Command& Find(CommandId id) const;
-    void Execute(CommandId id) const;
+    [[nodiscard]] const std::vector<slipway::Command>& All() const noexcept;
+    [[nodiscard]] const slipway::Command& Find(slipway::CommandName id) const;
+    void Execute(slipway::CommandName id) const;
     // One of the commands from Open to ClassicMenu, for something other than the selection.
-    [[nodiscard]] Command ForTarget(CommandId id, ActionTarget target) const;
+    [[nodiscard]] slipway::Command ForTarget(slipway::CommandName id, ActionTarget target) const;
     // Creates a file in the open folder.
-    [[nodiscard]] Command ForNewFile(NewFileType type) const;
+    [[nodiscard]] slipway::Command ForNewFile(slipway::NewFileType type) const;
     // Opens the target with this program.
-    [[nodiscard]] Command ForProgram(ProgramChoice program, ActionTarget target) const;
+    [[nodiscard]] slipway::Command ForProgram(ProgramChoice program, ActionTarget target) const;
     // Only valid until the menu for another target is read.
-    [[nodiscard]] Command ForForeignEntry(const ForeignEntry& entry) const;
+    [[nodiscard]] slipway::Command ForForeignEntry(const ForeignEntry& entry) const;
     [[nodiscard]] const TargetActions& Actions() const noexcept;
 
 private:
@@ -127,22 +103,25 @@ private:
     void AddFileOperations();
     void AddTabs(FolderTabs& tabs);
     void AddTargetActions();
+    void ApplyShortcuts();
 
     winrt::com_ptr<FolderViewModel> m_folder;
     winrt::com_ptr<FileOperationsViewModel> m_files;
     ViewOptions& m_options;
     struct TargetCommand
     {
-        CommandId id;
+        slipway::CommandName id;
         std::wstring name;
-        std::optional<Shortcut> shortcut;
+        std::optional<slipway::Shortcut> shortcut;
         bool (TargetActions::*canExecute)(const ActionTarget& target) const;
         void (TargetActions::*execute)(const ActionTarget& target) const;
     };
 
     TargetActions m_actions;
     std::vector<TargetCommand> m_targetCommands;
-    std::vector<Command> m_commands;
+    std::vector<slipway::Command> m_commands;
+    slipway::CustomShortcuts& m_shortcuts;
+    winrt::event_token m_shortcutsChanged;
 };
 
 } // namespace skerry

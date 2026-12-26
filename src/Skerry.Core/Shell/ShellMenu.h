@@ -8,7 +8,7 @@
 #include <wil/com.h>
 #include <wil/resource.h>
 
-#include "Domain/Result.h"
+#include "Slipway.Core/Domain/Result.h"
 #include "Shell/ForeignEntry.h"
 
 namespace skerry
@@ -29,7 +29,7 @@ struct ShellMenuRequest
 class ShellMenu
 {
 public:
-    [[nodiscard]] static Result<ShellMenu> Create(ShellMenuRequest request);
+    [[nodiscard]] static slipway::Result<ShellMenu> Create(ShellMenuRequest request);
     ~ShellMenu();
     ShellMenu(ShellMenu&&) noexcept = default;
     ShellMenu& operator=(ShellMenu&&) = delete;
@@ -39,7 +39,7 @@ public:
     // Without those that Skerry offers itself.
     [[nodiscard]] std::vector<ForeignEntry> Entries() const;
     // False if the user cancelled it.
-    [[nodiscard]] Result<bool> Run(UINT command) const;
+    [[nodiscard]] slipway::Result<bool> Run(UINT command) const;
 
 private:
     ShellMenu(ShellMenuRequest request, wil::unique_hwnd owner, wil::com_ptr<IContextMenu> menu);

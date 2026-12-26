@@ -16,7 +16,7 @@
 #include <wil/win32_helpers.h>
 
 #include "Domain/FileItemFormatter.h"
-#include "Platform/Utf8.h"
+#include "Slipway.Core/Platform/Utf8.h"
 
 namespace skerry
 {
@@ -91,7 +91,7 @@ std::optional<std::vector<uint8_t>> ReadContent(HKEY key)
     if (type == REG_SZ)
     {
         // Such as "{\rtf1}".
-        const std::string text = ToUtf8(ReadText(key, L"Data"));
+        const std::string text = slipway::ToUtf8(ReadText(key, L"Data"));
         return std::vector<uint8_t>{text.begin(), text.end()};
     }
     std::vector<uint8_t> content(size);
@@ -117,12 +117,12 @@ std::wstring NameOf(HKEY key, const std::wstring& extension)
     return DescribeType({.name = extension.substr(1) + extension});
 }
 
-std::optional<NewFileType> ReadType(HKEY key, const std::wstring& extension)
+std::optional<slipway::NewFileType> ReadType(HKEY key, const std::wstring& extension)
 {
-    NewFileType type{.extension = extension,
-                     .name = {},
-                     .templateFile = FindTemplate(ReadText(key, L"FileName")),
-                     .content = {}};
+    slipway::NewFileType type{.extension = extension,
+                              .name = {},
+                              .templateFile = FindTemplate(ReadText(key, L"FileName")),
+                              .content = {}};
     if (type.templateFile.empty())
     {
         if (auto content = ReadContent(key))
@@ -140,7 +140,7 @@ std::optional<NewFileType> ReadType(HKEY key, const std::wstring& extension)
 }
 
 // A program registers either the extension itself, or its own type below it.
-std::optional<NewFileType> FindType(const std::wstring& extension)
+std::optional<slipway::NewFileType> FindType(const std::wstring& extension)
 {
     wil::unique_hkey key;
     if (RegOpenKeyExW(HKEY_CLASSES_ROOT, extension.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS)
@@ -196,9 +196,9 @@ std::set<std::wstring> FindExtensions()
 
 } // namespace
 
-std::vector<NewFileType> ReadNewFileTypes()
+std::vector<slipway::NewFileType> ReadNewFileTypes()
 {
-    std::vector<NewFileType> types;
+    std::vector<slipway::NewFileType> types;
     for (const std::wstring& extension : FindExtensions())
     {
         if (std::ranges::find(Skipped, extension) == std::end(Skipped) && extension != TextFile)
@@ -209,7 +209,7 @@ std::vector<NewFileType> ReadNewFileTypes()
             }
         }
     }
-    std::ranges::sort(types, [](const NewFileType& left, const NewFileType& right) {
+    std::ranges::sort(types, [](const slipway::NewFileType& left, const slipway::NewFileType& right) {
         return StrCmpLogicalW(left.name.c_str(), right.name.c_str()) < 0;
     });
     types.insert(types.begin(), {.extension = TextFile, .name = NameOf(nullptr, TextFile)});

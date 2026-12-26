@@ -5,10 +5,15 @@
 #endif
 
 #include "Controls/FileDrag.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
+#include "Slipway.Core/Language/Language.h"
 #include "Platform/KnownFolders.h"
-#include "Themes/ThemeResource.h"
-#include "ViewModels/ShortcutText.h"
+#include "Slipway/Themes/ThemeResource.h"
+#include "Slipway/Controls/CommandSearch.h"
+#include "Slipway/Controls/StyledElements.h"
+#include "Slipway/Settings/Welcome.h"
+#include "Platform/ProgramLayout.h"
+#include "ViewModels/CommandLists.h"
 #include "Views/FolderLookDialog.h"
 #include "Views/FolderView.xaml.h"
 #include "Views/HubView.xaml.h"
@@ -33,7 +38,7 @@ MainWindow::MainWindow(skerry::AppServices& services, std::function<void()> chan
                                             services.errors)},
       m_tabs{make_self<skerry::FolderTabs>(
           TabCreator(services, m_sidebar, m_hub),
-          skerry::FolderPath::Parse(skerry::UserDirectory().wstring()).Value(),
+          slipway::FolderPath::Parse(skerry::UserDirectory().wstring()).Value(),
           m_takeover                                 ? m_takeover->tabs
           : services.settings.Current().restoresTabs ? services.settings.Current().openTabs
                                                      : skerry::OpenTabs{},
@@ -46,7 +51,7 @@ skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& servic
                                                      com_ptr<skerry::HubViewModel> hub)
 {
     return [&services, sidebar = std::move(sidebar), hub = std::move(hub)](skerry::FolderTabs& tabs,
-                                                                           skerry::FolderPath start) {
+                                                                           slipway::FolderPath start) {
         auto tab = std::make_shared<skerry::FolderTab>();
         tab->folder = make_self<skerry::FolderViewModel>(
             std::move(start), services.directoryReader, services.thumbnails, services.fileLauncher,
@@ -57,11 +62,26 @@ skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& servic
                 services.looks.FollowRename(oldPath, newPath);
                 services.arrangements.FollowRename(oldPath, newPath);
             },
+            [&services](const std::wstring& description, std::function<void()> undo) {
+                const skerry::Texts& texts = skerry::CurrentTexts();
+                services.notices.Show(texts.recycled(description),
+                                      slipway::Notices::Action{texts.undo(), std::move(undo)});
+            },
+            skerry::FileOperationsViewModel::Watching{
+                .begin =
+                    [&services](std::wstring name, std::wstring folder) {
+                        return services.operations.Begin(std::move(name), std::move(folder));
+                    },
+                .end =
+                    [&services](const skerry::RunningOperations::Control& control) {
+                        services.operations.End(control);
+                    }},
             services.errors);
         tab->commands = std::make_unique<skerry::CommandRegistry>(
             tab->folder, tab->files, services.viewOptions, tabs,
             skerry::TargetActions{tab->folder, sidebar, tabs, services.looks, hub, services.fileLauncher,
-                                  services.classicMenu, services.foreignMenu});
+                                  services.classicMenu, services.foreignMenu},
+            services.shortcuts);
         return tab;
     };
 }
@@ -69,8 +89,8 @@ skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& servic
 void MainWindow::InitializeComponent()
 {
     MainWindowT::InitializeComponent();
-    m_frame = std::make_unique<skerry::WindowFrame>(*this, WindowSurface(), TitleBarView(),
-                                                    m_services.platform, m_services.errors);
+    m_frame = std::make_unique<slipway::WindowFrame>(*this, WindowSurface(), TitleBarView(),
+                                                     m_services.platform, m_services.errors);
     const auto withActiveView = [weakWindow = get_weak()](void (FolderView::*action)()) {
         return [weakWindow, action] {
             if (const auto self = weakWindow.get())
@@ -88,27 +108,51 @@ void MainWindow::InitializeComponent()
         [](SearchView& view, auto&&, Microsoft::UI::Xaml::SizeChangedEventArgs const& args) {
             view.AvailableWidth(args.NewSize().Width);
         }));
-    TabStripHost().Child(make<TabStripView>(m_tabs, m_services.icons, m_services.looks, m_services.errors));
+    TabStripHost().Child(make<TabStripView>(m_tabs, m_services.icons, m_services.looks, m_services.shortcuts,
+                                            m_services.errors));
     SidebarHost().Child(make<SidebarView>(
         m_sidebar, m_cloud, m_tabs, m_services.contextMenu, m_services.scrolling, m_services.sections,
-        m_services.viewOptions, m_services.parts, m_services.settings, m_services.icons, m_services.errors));
+        m_services.viewOptions, m_services.parts, m_services.settings, m_services.icons, m_services.errors,
+        SidebarView::Hub{
+            .acceptsEntries =
+                [weakWindow = get_weak()] {
+                    const auto self = weakWindow.get();
+                    return self && self->EditedHub();
+                },
+            .showArrival =
+                [weakWindow = get_weak()](std::optional<Windows::Foundation::Point> position) {
+                    const auto self = weakWindow.get();
+                    if (const auto hub = self ? self->EditedHub() : nullptr)
+                    {
+                        hub->ShowArrival(position);
+                    }
+                },
+            .accept =
+                [weakWindow = get_weak()](skerry::HubItem item, Windows::Foundation::Point position) {
+                    const auto self = weakWindow.get();
+                    if (const auto hub = self ? self->EditedHub() : nullptr)
+                    {
+                        hub->Accept(std::move(item), position);
+                    }
+                }}));
 
     m_panes.emplace(std::vector{SurfaceHost(), ContentHost()}, m_services.settings, m_services.errors);
 
-    m_glass = make_self<skerry::DesktopGlass>(AppWindow(), m_frame->Backdrop(), DesktopLayer(),
-                                              m_services.wallpaper, m_services.errors);
+    m_glass = make_self<slipway::DesktopGlass>(AppWindow(), m_frame->Backdrop(), DesktopLayer(),
+                                               m_services.wallpaper, m_services.errors);
     m_services.themes.Connect(WindowSurface(), {DesktopLayer(), ImageLayer(), SurfaceHost()}, m_glass);
-    m_services.background->Connect(ImageLayer());
+    m_services.background->Connect(ImageLayer(), {.row = 2, .column = 1, .rows = 3, .columns = 2});
     // Reached only over parts that do not accept files.
     WindowSurface().DragOver(
         m_services.errors.Handler(get_weak(), L"Drag and drop",
                                   [](MainWindow&, auto&&, Microsoft::UI::Xaml::DragEventArgs const& args) {
                                       skerry::RefuseDrop(args);
                                   }));
+    m_services.notices.Connect(WindowSurface());
     TitleBarView().Logo(m_services.icons.Get(skerry::Icon::Skerry));
     ConnectParts();
     ConnectViewButton();
-    ConnectPages();
+    AddCommands();
     m_lookAsked = m_services.looks.Asked([weakWindow = get_weak()](const std::wstring& path) {
         if (const auto self = weakWindow.get())
         {
@@ -132,6 +176,11 @@ void MainWindow::InitializeComponent()
         }
     });
 
+    m_services.operations.Connect(WindowSurface());
+    m_frame->AskBeforeClosing([weakWindow = get_weak()] {
+        const auto self = weakWindow.get();
+        return !self || self->MayClose();
+    });
     Closed([weakWindow = get_weak()](auto&&, auto&&) {
         if (const auto self = weakWindow.get())
         {
@@ -148,16 +197,54 @@ void MainWindow::InitializeComponent()
     ShowFirstContent();
 }
 
+bool MainWindow::MayClose()
+{
+    if (m_isReplaced || m_isClosingAnyway || !m_services.operations.IsBusy())
+    {
+        return true;
+    }
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const auto dialog =
+        slipway::BuildDialog(WindowSurface(), texts.stillTransferring(),
+                             slipway::CreateText(texts.stillTransferringHint(), L"FormTextStyle"));
+    // Has the focus, and Escape does the same.
+    dialog.PrimaryButtonText(texts.keepRunning());
+    dialog.SecondaryButtonText(texts.cancelAndClose());
+    m_services.dialogs.Show(
+        dialog, [weakWindow = get_weak()](Microsoft::UI::Xaml::Controls::ContentDialogResult chosen) {
+            const auto self = weakWindow.get();
+            if (self && chosen == Microsoft::UI::Xaml::Controls::ContentDialogResult::Secondary)
+            {
+                self->m_isClosingAnyway = true;
+                self->m_services.operations.CancelAll();
+                self->Close();
+            }
+        });
+    return false;
+}
+
 void MainWindow::ShowFirstContent()
 {
+    slipway::WelcomeAtFirstStart(
+        WindowSurface(), skerry::Identity.name, skerry::Icon::Skerry,
+        {m_services.settings, m_services.themes, m_services.icons, m_services.dialogs, m_services.errors},
+        m_changeLanguage);
     if (auto takeover = std::exchange(m_takeover, std::nullopt))
     {
-        // The user has just changed the language there.
-        ShowPage(PageKind::Settings);
-        get_self<SettingsView>(PageHost().Child().as<Skerry::SettingsView>())->GoToLanguage();
+        // The user has just changed the language there, or at the very first start.
+        if (m_services.settings.Current().shared.isFirstStart)
+        {
+            ShowPage(PageKind::Hub);
+        }
+        else
+        {
+            ShowPage(PageKind::Settings);
+            get_self<SettingsView>(PageHost().Child().as<Skerry::SettingsView>())->GoToLanguage();
+        }
         m_frame->TakePlace(takeover->place, std::move(takeover->arrived));
         return;
     }
+    m_frame->Restore(m_services.settings.Current().shared.window);
     // Whoever starts Skerry for the first time gets to know the hub, which creates its tiles then.
     if (m_services.settings.Current().startsWithHub || !m_services.settings.Current().hub)
     {
@@ -183,6 +270,7 @@ void MainWindow::Finish()
     m_services.looks.Asked(m_lookAsked);
     m_services.parts.Changed(m_partsChanged);
     m_services.viewOptions.Changed(m_viewOptionsChanged);
+    m_commands.reset();
     if (m_isReplaced)
     {
         return;
@@ -190,6 +278,12 @@ void MainWindow::Finish()
     // Work that the user has not finished must not get lost.
     m_hub->SaveEditing();
     m_services.dialogs.Clear();
+    m_services.operations.Disconnect();
+    m_services.errors.Guard(L"Notices", [&] { m_services.notices.Disconnect(); });
+    m_services.errors.Guard(L"Window", [&] {
+        m_services.settings.Change(
+            [&](skerry::Settings& settings) { settings.shared.window = m_frame->Position(); });
+    });
     m_services.errors.Guard(L"Settings", [&] { m_services.settings.SaveNow(); });
     m_services.errors.Guard(L"Update", [&] { m_services.updates.InstallAfterClosing(); });
 }
@@ -232,10 +326,10 @@ void MainWindow::ShowSidebarWidth()
                          !parts.IsVisible(WindowPart::Drives) && !parts.IsVisible(WindowPart::CloudFolders);
     // Without its sections, the sidebar is only the edge beside the content.
     const double width = isEmpty
-                             ? skerry::ThemeResource<Microsoft::UI::Xaml::Thickness>(L"ContentMargin").Right
+                             ? slipway::ThemeResource<Microsoft::UI::Xaml::Thickness>(L"ContentMargin").Right
                              : m_services.viewOptions.Size(skerry::SizeKind::SidebarWidth);
     SidebarHost().Width(width);
-    TitleBarView().TitleWidth(std::max(0.0, width - skerry::ThemeResource<double>(L"NavigationWidth")));
+    TitleBarView().TitleWidth(std::max(0.0, width - slipway::ThemeResource<double>(L"NavigationWidth")));
 }
 
 void MainWindow::ConnectViewButton()
@@ -254,41 +348,61 @@ void MainWindow::ConnectViewButton()
         get_weak(), L"View", [](MainWindow& self, auto&&, auto&&) { self.ViewFlyout().Content(nullptr); }));
 }
 
-void MainWindow::ConnectPages()
+void MainWindow::AddCommands()
 {
+    using skerry::CommandId::Hub;
+    using skerry::CommandId::Settings;
     using Windows::System::VirtualKey;
     using Windows::System::VirtualKeyModifiers;
-    const skerry::Texts& texts = skerry::CurrentTexts();
-    HubIcon().Source(m_services.icons.Get(skerry::Icon::Hub));
-    ConnectPageButton(HubButton(), texts.hub(), PageKind::Hub, VirtualKeyModifiers::Menu, VirtualKey::Home);
-    SettingsIcon().Source(m_services.icons.Get(skerry::Icon::Settings));
-    ConnectPageButton(SettingsButton(), texts.settings(), PageKind::Settings, VirtualKeyModifiers::Control,
-                      static_cast<VirtualKey>(VK_OEM_COMMA));
+    constexpr auto Control = VirtualKeyModifiers::Control;
+    constexpr auto Shift = VirtualKeyModifiers::Shift;
+    const slipway::Texts& texts = slipway::CurrentTexts();
+    m_commands = std::make_unique<slipway::WindowCommands>(WindowSurface(), m_services.shortcuts,
+                                                           m_services.icons, m_services.errors);
+    const auto add = [this](slipway::CommandName id, const wchar_t* name, slipway::IconName icon,
+                            slipway::Shortcut shortcut, void (*execute)(MainWindow&),
+                            Microsoft::UI::Xaml::Controls::Button const& button) {
+        m_commands->Add({.id = id,
+                         .name = name,
+                         .shortcut = std::move(shortcut),
+                         .canExecute = [] { return true; },
+                         .execute =
+                             [weakWindow = get_weak(), execute] {
+                                 if (const auto self = weakWindow.get())
+                                 {
+                                     execute(*self);
+                                 }
+                             },
+                         .isChecked = [] { return false; },
+                         .icon = icon},
+                        button);
+    };
+    add(
+        Hub, skerry::CurrentTexts().hub(), skerry::Icon::Hub, {VirtualKey::Home, VirtualKeyModifiers::Menu},
+        [](MainWindow& self) { self.TogglePage(PageKind::Hub); }, HubButton());
+    add(
+        Settings, texts.settings(), skerry::Icon::Settings, {static_cast<VirtualKey>(VK_OEM_COMMA), Control},
+        [](MainWindow& self) { self.TogglePage(PageKind::Settings); }, SettingsButton());
+    add(
+        skerry::CommandId::SearchCommands, texts.commandSearch(), skerry::Icon::Keyboard,
+        {VirtualKey::P, Control | Shift}, [](MainWindow& self) { self.SearchCommands(); }, nullptr);
 }
 
-void MainWindow::ConnectPageButton(Microsoft::UI::Xaml::Controls::Button const& button, const wchar_t* name,
-                                   PageKind page, Windows::System::VirtualKeyModifiers modifiers,
-                                   Windows::System::VirtualKey key)
+std::vector<slipway::Command> MainWindow::AllCommands() const
 {
-    Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(button, name);
-    Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(
-        button, box_value(std::format(L"{} ({})", name, skerry::DescribeKeys(modifiers, key))));
-    const auto toggle = [weakWindow = get_weak(), page] {
-        if (const auto self = weakWindow.get())
-        {
-            self->m_services.errors.Guard(L"Page", [&] { self->TogglePage(page); });
-        }
-    };
-    button.Click([toggle](auto&&, auto&&) { toggle(); });
-    // Belongs to the window, because the user can hide the button.
-    Microsoft::UI::Xaml::Input::KeyboardAccelerator accelerator;
-    accelerator.Key(key);
-    accelerator.Modifiers(modifiers);
-    accelerator.Invoked([toggle](auto&&, auto const& args) {
-        args.Handled(true);
-        toggle();
-    });
-    WindowSurface().KeyboardAccelerators().Append(accelerator);
+    std::vector<slipway::Command> commands = m_commands->All();
+    std::ranges::copy(m_tabs->Active()->commands->All(), std::back_inserter(commands));
+    return skerry::WithFullNames(std::move(commands));
+}
+
+void MainWindow::SearchCommands()
+{
+    if (!m_services.dialogs.IsShowing())
+    {
+        slipway::ShowCommandSearch(WindowSurface(),
+                                   skerry::SearchableCommands(AllCommands(), m_page.has_value()),
+                                   m_services.dialogs, m_services.icons, m_services.errors);
+    }
 }
 
 Microsoft::UI::Xaml::Controls::Control MainWindow::CreateSettings()
@@ -302,18 +416,36 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateSettings()
         };
     };
     return make<SettingsView>(
-        SettingsView::Services{m_services.settings, m_services.themes, m_services.background,
-                               m_services.fileChooser, m_services.explorerShortcut, m_services.fileLauncher,
-                               m_sidebar, m_cloud, m_hub, m_services.scrolling, m_services.sections,
-                               m_services.viewOptions, m_services.parts, m_services.arrangements,
-                               m_services.menuOptions, m_services.updates, *m_tabs->Active()->commands,
-                               m_services.icons, m_services.errors},
+        SettingsView::Services{m_services.settings,
+                               m_services.themes,
+                               m_services.background,
+                               m_services.fileChooser,
+                               m_services.explorerShortcut,
+                               m_services.fileLauncher,
+                               m_sidebar,
+                               m_cloud,
+                               m_hub,
+                               m_services.scrolling,
+                               m_services.sections,
+                               m_services.viewOptions,
+                               m_services.parts,
+                               m_services.arrangements,
+                               m_services.menuOptions,
+                               m_services.updates,
+                               *m_tabs->Active()->commands,
+                               m_services.shortcuts,
+                               m_services.icons,
+                               m_services.errors},
         SettingsView::WindowActions{.closePage = withWindow([](MainWindow& self) { self.ClosePage(); }),
                                     .openFolder = withWindow([](MainWindow& self, std::wstring path) {
                                         self.m_tabs->Active()->folder->GoTo(path);
                                     }),
                                     .closeProgram = withWindow([](MainWindow& self) { self.Close(); }),
-                                    .changeLanguage = m_changeLanguage});
+                                    .changeLanguage = m_changeLanguage,
+                                    .readCommands = [weakWindow = get_weak()] {
+                                        const auto self = weakWindow.get();
+                                        return self ? self->AllCommands() : std::vector<slipway::Command>{};
+                                    }});
 }
 
 Microsoft::UI::Xaml::Controls::Control MainWindow::CreateHub()
@@ -330,6 +462,13 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateHub()
                                  self->ClosePage();
                              }
                          });
+}
+
+com_ptr<HubView> MainWindow::EditedHub()
+{
+    const auto page = PageHost().Child().try_as<Skerry::HubView>();
+    const auto hub = page ? get_self<HubView>(page)->get_strong() : nullptr;
+    return hub && hub->AcceptsEntries() ? hub : nullptr;
 }
 
 void MainWindow::TogglePage(PageKind kind)
@@ -400,7 +539,7 @@ void MainWindow::ShowTabs()
     RemoveClosedViews();
     RememberTabs();
     // Shown in the taskbar and by Alt+Tab.
-    const skerry::FolderPath& folder = m_tabs->Active()->folder->Folder();
+    const slipway::FolderPath& folder = m_tabs->Active()->folder->Folder();
     Title(folder.Name());
     m_sidebar->ShowCurrentFolder(folder.Text());
     m_cloud->ShowCurrentFolder(folder.Text());
@@ -420,8 +559,8 @@ void MainWindow::ShowPanes()
     };
     const auto activeView = ViewOf(active);
     const auto show = [&](const com_ptr<FolderView>& view, bool isOnRight) {
-        Microsoft::UI::Xaml::Controls::Grid::SetColumn(*view, isOnRight ? skerry::SplitPanes::Right
-                                                                        : skerry::SplitPanes::Left);
+        Microsoft::UI::Xaml::Controls::Grid::SetColumn(*view, isOnRight ? slipway::SplitPanes::Right
+                                                                        : slipway::SplitPanes::Left);
     };
     show(activeView, m_tabs->IsActiveOnRight());
     if (beside)
@@ -465,7 +604,7 @@ void MainWindow::RememberTabs()
     if (open != m_services.settings.Current().openTabs)
     {
         m_services.settings.Change([&](skerry::Settings& settings) { settings.openTabs = std::move(open); },
-                                   skerry::SaveTime::Later);
+                                   slipway::SaveTime::Later);
     }
 }
 
@@ -476,15 +615,15 @@ com_ptr<FolderView> MainWindow::ViewOf(const skerry::FolderTabs::Tab& tab)
     {
         return known->second;
     }
-    const auto view =
-        make_self<FolderView>(tab, m_services.viewOptions, m_services.contextMenu, m_services.scrolling,
-                              m_services.icons, m_services.settings, m_services.previews, m_services.dialogs,
-                              m_services.errors, [weakTabs = make_weak(m_tabs)] {
-                                  if (const auto tabs = weakTabs.get())
-                                  {
-                                      tabs->ActivateBeside();
-                                  }
-                              });
+    const auto view = make_self<FolderView>(tab, m_services.viewOptions, m_services.contextMenu,
+                                            m_services.scrolling, m_services.icons, m_services.settings,
+                                            m_services.shortcuts, m_services.previews, m_services.dialogs,
+                                            m_services.errors, [weakTabs = make_weak(m_tabs)] {
+                                                if (const auto tabs = weakTabs.get())
+                                                {
+                                                    tabs->ActivateBeside();
+                                                }
+                                            });
     ContentHost().Children().Append(*view);
     m_views.emplace_back(tab, view);
     return view;

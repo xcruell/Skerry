@@ -1,9 +1,9 @@
 #include "pch.h"
 #include "ViewModels/HubViewModel.h"
 
-#include "Composition/UiThread.h"
-#include "Domain/FolderPath.h"
-#include "Language/Language.h"
+#include "Slipway/Composition/UiThread.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Language/Texts.h"
 #include "Platform/KnownFolders.h"
 #include "Shell/HubSources.h"
 
@@ -46,8 +46,8 @@ std::vector<HubItem> FirstTiles()
 
 } // namespace
 
-HubViewModel::HubViewModel(UserSettings& settings, const WebsiteDetails& websites, ShellThread& shellThread,
-                           ErrorReporter& errors)
+HubViewModel::HubViewModel(UserSettings& settings, const WebsiteDetails& websites,
+                           slipway::ShellThread& shellThread, slipway::ErrorReporter& errors)
     : m_settings{settings}, m_websites{websites}, m_shellThread{shellThread}, m_errors{errors},
       m_dispatcher{DispatcherQueue::GetForCurrentThread()}
 {
@@ -150,12 +150,26 @@ void HubViewModel::Add(HubItem item)
     }
 }
 
+void HubViewModel::AddAt(HubItem item, const HubArrival& arrival, const HubGrid& grid)
+{
+    static_cast<void>(Tiles());
+    auto& tiles = m_pages[m_page];
+    const auto tile = std::make_shared<HubItem>(std::move(item));
+    tile->place = arrival.place;
+    tiles.insert(tiles.begin() + static_cast<ptrdiff_t>(std::min(arrival.index, tiles.size())), tile);
+    if (Placement() == HubPlacement::Free)
+    {
+        KeepPlaces({&tile, 1}, {}, grid);
+    }
+    SaveAndReport();
+}
+
 void HubViewModel::AddPaths(std::vector<std::wstring> paths)
 {
     ReadInBackground(get_weak(), m_dispatcher, [paths = std::move(paths)] {
         std::vector<HubItem> items;
         std::ranges::transform(paths, std::back_inserter(items), DescribeTarget);
-        return Result{std::move(items)};
+        return slipway::Result{std::move(items)};
     });
 }
 
@@ -164,13 +178,13 @@ void HubViewModel::AddDesktop()
     ReadInBackground(get_weak(), m_dispatcher, ReadDesktop);
 }
 
-winrt::fire_and_forget HubViewModel::ReadInBackground(winrt::weak_ref<HubViewModel> weakSelf,
-                                                      DispatcherQueue dispatcher,
-                                                      std::function<Result<std::vector<HubItem>>()> read)
+winrt::fire_and_forget HubViewModel::ReadInBackground(
+    winrt::weak_ref<HubViewModel> weakSelf, DispatcherQueue dispatcher,
+    std::function<slipway::Result<std::vector<HubItem>>()> read)
 {
     co_await winrt::resume_background();
 
-    std::optional<Result<std::vector<HubItem>>> items;
+    std::optional<slipway::Result<std::vector<HubItem>>> items;
     std::exception_ptr unexpectedError;
     try
     {
@@ -180,7 +194,7 @@ winrt::fire_and_forget HubViewModel::ReadInBackground(winrt::weak_ref<HubViewMod
     {
         unexpectedError = std::current_exception();
     }
-    PostToUiThread(dispatcher, [weakSelf, items = std::move(items), unexpectedError] {
+    slipway::PostToUiThread(dispatcher, [weakSelf, items = std::move(items), unexpectedError] {
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(ErrorContext, [&] {
@@ -216,8 +230,9 @@ void HubViewModel::AddMissing(std::vector<HubItem> items)
 bool HubViewModel::Contains(const std::wstring& path) const
 {
     return std::ranges::any_of(m_pages, [&](const std::vector<Tile>& page) {
-        return std::ranges::any_of(
-            page, [&](const Tile& tile) { return HasPath(*tile) && IsSamePath(tile->target, path); });
+        return std::ranges::any_of(page, [&](const Tile& tile) {
+            return HasPath(*tile) && slipway::IsSamePath(tile->target, path);
+        });
     });
 }
 
@@ -253,25 +268,27 @@ void HubViewModel::LoadIcon(const Tile& tile)
     }
     m_websites.LoadIcon(std::move(*address), m_loading.get_token(),
                         [weakSelf = get_weak(), dispatcher = m_dispatcher, weakTile = std::weak_ptr{tile},
-                         target = tile->target](Result<std::wstring> name) {
+                         target = tile->target](slipway::Result<std::wstring> name) {
                             // Without an icon, the tile keeps its globe. That is no reason for a message.
                             if (!name.HasValue())
                             {
                                 return;
                             }
-                            PostToUiThread(dispatcher, [weakSelf, weakTile, target, icon = name.Value()] {
-                                const auto self = weakSelf.get();
-                                const auto loaded = weakTile.lock();
-                                // The user may have changed the address in the meantime.
-                                if (self && loaded && loaded->target == target)
-                                {
-                                    self->m_errors.Guard(ErrorContext, [&] {
-                                        loaded->icon = icon;
-                                        self->KeepInOriginal(loaded);
-                                        self->SaveAndReport();
-                                    });
-                                }
-                            });
+                            slipway::PostToUiThread(dispatcher,
+                                                    [weakSelf, weakTile, target, icon = name.Value()] {
+                                                        const auto self = weakSelf.get();
+                                                        const auto loaded = weakTile.lock();
+                                                        // The user may have changed the address in the
+                                                        // meantime.
+                                                        if (self && loaded && loaded->target == target)
+                                                        {
+                                                            self->m_errors.Guard(ErrorContext, [&] {
+                                                                loaded->icon = icon;
+                                                                self->KeepInOriginal(loaded);
+                                                                self->SaveAndReport();
+                                                            });
+                                                        }
+                                                    });
                         });
 }
 
@@ -429,13 +446,13 @@ void HubViewModel::FindName(const std::wstring& address, std::function<void(std:
     }
     m_websites.LoadName(std::move(*website), m_findingName.get_token(),
                         [weakSelf = get_weak(), dispatcher = m_dispatcher, found = std::move(found),
-                         stop = m_findingName.get_token()](Result<std::wstring> name) {
+                         stop = m_findingName.get_token()](slipway::Result<std::wstring> name) {
                             // Without a name, the user writes one. That is no reason for a message.
                             if (!name.HasValue())
                             {
                                 return;
                             }
-                            PostToUiThread(dispatcher, [weakSelf, found, stop, text = name.Value()] {
+                            slipway::PostToUiThread(dispatcher, [weakSelf, found, stop, text = name.Value()] {
                                 const auto self = weakSelf.get();
                                 if (self && !stop.stop_requested())
                                 {
@@ -454,12 +471,13 @@ void HubViewModel::WriteNote(const Tile& note, std::wstring text)
 void HubViewModel::FindRecent(ItemsHandler found)
 {
     m_shellThread.Post([weakSelf = get_weak(), dispatcher = m_dispatcher, found = std::move(found)] {
-        PostToUiThread(dispatcher, [weakSelf, found, items = ReadRecent(RecentDirectory(), MostRecent)] {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(ErrorContext, [&] { found(items); });
-            }
-        });
+        slipway::PostToUiThread(dispatcher,
+                                [weakSelf, found, items = ReadRecent(RecentDirectory(), MostRecent)] {
+                                    if (const auto self = weakSelf.get())
+                                    {
+                                        self->m_errors.Guard(ErrorContext, [&] { found(items); });
+                                    }
+                                });
     });
 }
 

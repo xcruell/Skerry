@@ -3,9 +3,9 @@
 
 #include "Domain/DropAction.h"
 #include "Domain/FileTypes.h"
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 #include "Domain/PathMap.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 #include "ViewModels/FolderTabs.h"
 
 namespace skerry
@@ -31,7 +31,7 @@ bool TargetActions::CanShowInFolder(const ActionTarget& target) const
 {
     const std::wstring& folder = m_folder->Folder().Text();
     return target.paths.size() == 1 && !target.isBackground && IsInside(target.paths.front(), folder) &&
-           !IsSamePath(target.paths.front(), folder) && !LiesIn(target.paths.front(), folder);
+           !slipway::IsSamePath(target.paths.front(), folder) && !LiesIn(target.paths.front(), folder);
 }
 
 bool TargetActions::IsLink(const ActionTarget& target) const
@@ -50,7 +50,7 @@ bool TargetActions::IsProgram(const ActionTarget& target) const
 
 bool TargetActions::CanOpenTerminal(const ActionTarget& target) const
 {
-    return target.isFolder && !IsServer(target.paths.front());
+    return target.isFolder && !slipway::IsServer(target.paths.front());
 }
 
 bool TargetActions::CanOpenInNewTab(const ActionTarget& target) const
@@ -96,7 +96,7 @@ bool TargetActions::HasOneFolder(const ActionTarget& target) const
         return false;
     }
     const std::wstring& first = target.paths.front();
-    const std::wstring_view folder{first.data(), first.size() - NameIn(first).size()};
+    const std::wstring_view folder{first.data(), first.size() - slipway::NameIn(first).size()};
     return target.paths.size() == 1 ||
            std::ranges::all_of(target.paths, [&](const std::wstring& path) { return LiesIn(path, folder); });
 }
@@ -131,7 +131,8 @@ void TargetActions::ShowTarget(const ActionTarget& target) const
 void TargetActions::RunAsAdministrator(const ActionTarget& target) const
 {
     const std::wstring& path = target.paths.front();
-    m_launcher.RunAsAdministrator(path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
+    m_launcher.RunAsAdministrator(
+        path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(path))));
 }
 
 void TargetActions::OpenTerminal(const ActionTarget& target) const
@@ -152,13 +153,14 @@ void TargetActions::OpenBeside(const ActionTarget& target) const
 void TargetActions::OpenWith(const ActionTarget& target) const
 {
     const std::wstring& path = target.paths.front();
-    m_launcher.OpenWith(path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
+    m_launcher.OpenWith(path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(path))));
 }
 
 void TargetActions::OpenWithProgram(const ActionTarget& target, const std::wstring& programId) const
 {
     const std::wstring& path = target.paths.front();
-    m_launcher.OpenWith(path, programId, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(NameIn(path))));
+    m_launcher.OpenWith(path, programId,
+                        m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(path))));
 }
 
 void TargetActions::FindPrograms(const ActionTarget& target, int iconSize,
@@ -174,7 +176,7 @@ void TargetActions::FindForeignEntries(const ActionTarget& target,
     // Without an answer, the menu simply has no foreign entries. A missing file is reported by whatever the
     // user chooses then.
     m_foreignMenu.Read({target.paths, target.isBackground, {x, y}}, found,
-                       [found](const FileError&) { found({}); });
+                       [found](const slipway::FileError&) { found({}); });
 }
 
 void TargetActions::RunForeignEntry(uint32_t command) const
@@ -224,20 +226,20 @@ void TargetActions::ShowProperties(const ActionTarget& target) const
 void TargetActions::ShowClassicMenu(const ActionTarget& target) const
 {
     const auto [x, y] = target.menuPosition.value();
-    m_classicMenu.Show(
-        {target.paths, target.isBackground, {x, y}},
-        [reload = m_folder->ReloadAfterwards(),
-         report = m_folder->NoticeOnFailure(CurrentTexts().classicMenuFailed())](Result<bool> result) {
-            if (!result.HasValue())
-            {
-                report(result.Error());
-            }
-            else if (result.Value())
-            {
-                // Other programs may have changed files.
-                reload();
-            }
-        });
+    m_classicMenu.Show({target.paths, target.isBackground, {x, y}},
+                       [reload = m_folder->ReloadAfterwards(),
+                        report = m_folder->NoticeOnFailure(CurrentTexts().classicMenuFailed())](
+                           slipway::Result<bool> result) {
+                           if (!result.HasValue())
+                           {
+                               report(result.Error());
+                           }
+                           else if (result.Value())
+                           {
+                               // Other programs may have changed files.
+                               reload();
+                           }
+                       });
 }
 
 } // namespace skerry

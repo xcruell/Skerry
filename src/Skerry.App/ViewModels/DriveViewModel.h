@@ -12,7 +12,7 @@ struct DriveViewModel : DriveViewModelT<DriveViewModel>
     DriveViewModel(skerry::Drive drive, Microsoft::UI::Xaml::Media::ImageSource icon);
 
     [[nodiscard]] const skerry::Drive& Drive() const noexcept;
-    void ShowSpace(const skerry::Result<skerry::DriveSpace>& space);
+    void ShowSpace(const slipway::Result<skerry::DriveSpace>& space);
 
     hstring Name() const;
     // Begins with the letter, so that it stays visible in a small tile.

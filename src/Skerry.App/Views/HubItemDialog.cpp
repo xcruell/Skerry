@@ -1,9 +1,10 @@
 #include "pch.h"
 #include "Views/HubItemDialog.h"
 
-#include "Controls/StyledElements.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway/Controls/StyledElements.h"
+#include "Slipway.Core/Language/Language.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 #include "Websites/WebAddress.h"
 
 namespace skerry
@@ -29,7 +30,7 @@ std::wstring TextIn(TextBox const& field)
 // Asks the website for its name as soon as the user stops typing, but never replaces what the user has
 // written.
 void SuggestName(TextBox const& address, TextBox const& name, winrt::com_ptr<HubViewModel> hub,
-                 ErrorReporter& errors)
+                 slipway::ErrorReporter& errors)
 {
     constexpr std::chrono::milliseconds Pause{700};
     struct Suggestion
@@ -77,24 +78,26 @@ void SuggestName(TextBox const& address, TextBox const& name, winrt::com_ptr<Hub
 } // namespace
 
 void AskForHubItem(FrameworkElement const& owner, HubItem item, winrt::com_ptr<HubViewModel> hub,
-                   DialogQueue& dialogs, ErrorReporter& errors, std::function<void(HubItem)> saved)
+                   slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors,
+                   std::function<void(HubItem)> saved)
 {
     const Texts& texts = CurrentTexts();
     const bool isWebsite = item.kind == HubItemKind::Website;
     StackPanel content;
-    content.Spacing(ThemeResource<double>(L"LookSpacing"));
-    const auto address = isWebsite ? AddField(content, texts.address(), item.target) : TextBox{nullptr};
-    const auto name = AddField(content, texts.name(), item.name);
-    const auto hint = CreateText(isWebsite ? texts.websiteHint() : L"", L"LookTextStyle");
+    content.Spacing(slipway::ThemeResource<double>(L"LookSpacing"));
+    const auto address =
+        isWebsite ? slipway::AddField(content, texts.address(), item.target) : TextBox{nullptr};
+    const auto name = slipway::AddField(content, texts.name(), item.name);
+    const auto hint = slipway::CreateText(isWebsite ? texts.websiteHint() : L"", L"FormTextStyle");
     if (isWebsite)
     {
         content.Children().Append(hint);
         SuggestName(address, name, std::move(hub), errors);
     }
 
-    const auto dialog = BuildDialog(owner, isWebsite ? texts.website() : texts.edit(), content);
+    const auto dialog = slipway::BuildDialog(owner, isWebsite ? texts.website() : texts.edit(), content);
     dialog.PrimaryButtonText(texts.save());
-    dialog.CloseButtonText(texts.cancel());
+    dialog.CloseButtonText(slipway::CurrentTexts().cancel());
     const auto edited = std::make_shared<HubItem>(std::move(item));
     // False if something is missing, then the dialog stays open.
     const auto accept = [edited, weakAddress = winrt::make_weak(address), weakName = winrt::make_weak(name),
@@ -120,7 +123,8 @@ void AskForHubItem(FrameworkElement const& owner, HubItem item, winrt::com_ptr<H
         }
         return true;
     };
-    ShowForm(dialog, accept, [edited, saved = std::move(saved)] { saved(*edited); }, dialogs, errors);
+    slipway::ShowForm(
+        dialog, accept, [edited, saved = std::move(saved)] { saved(*edited); }, dialogs, errors);
 }
 
 } // namespace skerry

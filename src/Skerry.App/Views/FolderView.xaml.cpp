@@ -6,7 +6,7 @@
 
 #include "Controls/DeletionQuestion.h"
 #include "Controls/ItemsFocus.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 #include "Views/AddressBarView.xaml.h"
 #include "Views/FolderItemsView.xaml.h"
 
@@ -16,21 +16,22 @@ namespace winrt::Skerry::implementation
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 using namespace Microsoft::UI::Xaml::Input;
-using skerry::CommandId;
+namespace CommandId = skerry::CommandId;
 using skerry::FolderState;
 using skerry::PaneState;
 using Windows::System::VirtualKey;
 using Windows::System::VirtualKeyModifiers;
 
 FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options,
-                       skerry::ContextMenu& contextMenu, skerry::WheelScrolling& scrolling,
+                       skerry::ContextMenu& contextMenu, slipway::WheelScrolling& scrolling,
                        skerry::IconProvider& icons, skerry::UserSettings& settings,
-                       skerry::FilePreview& previews, skerry::DialogQueue& dialogs,
-                       skerry::ErrorReporter& errors, std::function<void()> activate)
+                       slipway::CustomShortcuts& shortcuts, skerry::FilePreview& previews,
+                       slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors,
+                       std::function<void()> activate)
     : m_tab{std::move(tab)}, m_folder{m_tab->folder}, m_files{m_tab->files}, m_options{options},
       m_contextMenu{contextMenu}, m_scrolling{scrolling}, m_commands{*m_tab->commands}, m_icons{icons},
-      m_previews{previews}, m_settings{settings}, m_dialogs{dialogs}, m_errors{errors},
-      m_activate{std::move(activate)}, m_state{PaneState::Hidden}
+      m_previews{previews}, m_settings{settings}, m_shortcuts{shortcuts}, m_dialogs{dialogs},
+      m_errors{errors}, m_activate{std::move(activate)}, m_state{PaneState::Hidden}
 {
 }
 
@@ -38,6 +39,7 @@ FolderView::~FolderView()
 {
     m_folder->Changed(m_folderChanged);
     m_files->Changed(m_filesChanged);
+    m_shortcuts.Changed(m_shortcutsChanged);
 }
 
 void FolderView::InitializeComponent()
@@ -50,6 +52,15 @@ void FolderView::InitializeComponent()
         }
     });
     AddShortcuts();
+    m_shortcutsChanged = m_shortcuts.Changed([weakSelf = get_weak()] {
+        if (const auto self = weakSelf.get())
+        {
+            self->m_errors.Guard(L"Shortcuts", [&] {
+                self->AddShortcuts();
+                self->m_address->ShowShortcuts();
+            });
+        }
+    });
     ConnectMouseButtons();
     ConnectActivation();
     m_items = make_self<FolderItemsView>(m_tab, m_options, m_contextMenu, m_scrolling, m_icons, m_settings,
@@ -96,16 +107,17 @@ void FolderView::InitializeComponent()
 
 void FolderView::AddShortcuts()
 {
-    for (const skerry::Command& command : m_commands.All())
+    KeyboardAccelerators().Clear();
+    for (const slipway::Command& command : m_commands.All())
     {
         if (command.shortcut && command.shortcut->key != VirtualKey::None)
         {
             const auto execute = [&command] { command.Run(); };
-            AddShortcut(command.shortcut->key, command.shortcut->modifiers, execute, command.isForFiles);
+            AddShortcut(command.shortcut->key, command.shortcut->modifiers, execute, command.isForContent);
             if (command.shortcut->alternativeKey != VirtualKey::None)
             {
                 AddShortcut(command.shortcut->alternativeKey, command.shortcut->modifiers, execute,
-                            command.isForFiles);
+                            command.isForContent);
             }
         }
     }
@@ -116,15 +128,15 @@ void FolderView::AddShortcuts()
 }
 
 void FolderView::AddShortcut(VirtualKey key, VirtualKeyModifiers modifiers, std::function<void()> action,
-                             bool isForFiles)
+                             bool isForContent)
 {
     KeyboardAccelerator accelerator;
     accelerator.Key(key);
     accelerator.Modifiers(modifiers);
     accelerator.Invoked(Guarded(
-        [action, isForFiles](FolderView& self, auto&&, KeyboardAcceleratorInvokedEventArgs const& args) {
+        [action, isForContent](FolderView& self, auto&&, KeyboardAcceleratorInvokedEventArgs const& args) {
             // The shortcuts of the other tabs are registered as well.
-            if (self.m_state != PaneState::Active || (isForFiles && !self.AreFilesInFocus()))
+            if (self.m_state != PaneState::Active || (isForContent && !self.AreFilesInFocus()))
             {
                 return;
             }

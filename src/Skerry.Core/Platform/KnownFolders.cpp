@@ -4,10 +4,9 @@
 #include <ShlObj.h>
 #include <wil/resource.h>
 #include <wil/result.h>
-#include <wil/stl.h>
-#include <wil/win32_helpers.h>
 
-#include "Domain/FolderPath.h"
+#include "Slipway.Core/Platform/ProgramFolders.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 #include "Platform/ProgramLayout.h"
 
 namespace skerry
@@ -32,47 +31,14 @@ constexpr std::pair<const KNOWNFOLDERID*, SpecialFolder> FoldersOfComputer[]{
 
 } // namespace
 
-std::filesystem::path LogDirectory()
-{
-    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"logs";
-}
-
-std::filesystem::path UpdateDirectory()
-{
-    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"updates";
-}
-
-std::filesystem::path UnpackedProgramDirectory()
-{
-    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"program";
-}
-
 std::filesystem::path IconDirectory()
 {
-    return KnownFolder(FOLDERID_LocalAppData) / L"Skerry" / L"icons";
-}
-
-std::filesystem::path SettingsFile()
-{
-    return KnownFolder(FOLDERID_RoamingAppData) / L"Skerry" / L"settings.json";
+    return slipway::LocalDataDirectory(Identity) / L"icons";
 }
 
 std::filesystem::path UserDirectory()
 {
     return KnownFolder(FOLDERID_Profile);
-}
-
-std::filesystem::path ProgramDirectory()
-{
-    return std::filesystem::path{wil::GetModuleFileNameW<std::wstring>()}.parent_path();
-}
-
-std::filesystem::path StartedProgram()
-{
-    const std::filesystem::path folder = ProgramDirectory();
-    const std::filesystem::path launcher = folder.parent_path() / ProgramName;
-    return folder.filename() == AppFolderName && std::filesystem::exists(launcher) ? launcher
-                                                                                   : folder / ProgramName;
 }
 
 std::filesystem::path NetworkLocationsDirectory()
@@ -92,13 +58,13 @@ std::vector<std::filesystem::path> DesktopDirectories()
 
 std::optional<SpecialFolder> IdentifySpecialFolder(std::wstring_view path)
 {
-    if (IsSamePath(path, UserDirectory().wstring()))
+    if (slipway::IsSamePath(path, UserDirectory().wstring()))
     {
         return SpecialFolder::Home;
     }
     for (const auto& [folder, known] : ComputerFolders())
     {
-        if (IsSamePath(path, known.wstring()))
+        if (slipway::IsSamePath(path, known.wstring()))
         {
             return folder;
         }

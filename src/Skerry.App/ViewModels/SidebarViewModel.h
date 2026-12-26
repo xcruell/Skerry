@@ -2,7 +2,7 @@
 
 #include <winrt/Skerry.h>
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
 #include "FileSystem/DriveReader.h"
 #include "Shell/QuickAccessService.h"
@@ -21,7 +21,7 @@ public:
     using ChangedHandler = winrt::delegate<>;
 
     SidebarViewModel(QuickAccessService& windowsQuickAccess, IconProvider& icons, FolderLooks& looks,
-                     UserSettings& settings, ErrorReporter& errors);
+                     UserSettings& settings, slipway::ErrorReporter& errors);
     ~SidebarViewModel();
 
     // The lists report their changes themselves.
@@ -61,14 +61,14 @@ private:
     static winrt::fire_and_forget ReadSpaceInBackground(
         winrt::weak_ref<SidebarViewModel> weakSelf,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, Drive drive);
-    void ShowSpace(const Drive& drive, const Result<DriveSpace>& space);
+    void ShowSpace(const Drive& drive, const slipway::Result<DriveSpace>& space);
 
     QuickAccessService& m_windowsQuickAccess;
     IconProvider& m_icons;
     FolderLooks& m_looks;
     winrt::event_token m_looksChanged;
     UserSettings& m_settings;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
 
     ItemList m_pinnedFolders;

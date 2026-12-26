@@ -2,7 +2,7 @@
 
 #include "SearchView.g.h"
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/FolderTabs.h"
@@ -14,7 +14,7 @@ struct SearchView : SearchViewT<SearchView>
 {
     // leave moves the focus to the entries of the folder, showResult to the first one that was found.
     SearchView(com_ptr<skerry::FolderTabs> tabs, skerry::UserSettings& settings, skerry::IconProvider& icons,
-               skerry::ErrorReporter& errors, std::function<void()> leave, std::function<void()> showResult);
+               slipway::ErrorReporter& errors, std::function<void()> leave, std::function<void()> showResult);
     ~SearchView();
 
     void InitializeComponent();
@@ -34,7 +34,7 @@ private:
     com_ptr<skerry::FolderTabs> m_tabs;
     skerry::UserSettings& m_settings;
     skerry::IconProvider& m_icons;
-    skerry::ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     std::function<void()> m_leave;
     std::function<void()> m_showResult;
     double m_availableWidth{};

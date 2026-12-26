@@ -1,15 +1,19 @@
 #pragma once
 
+#include <winrt/Slipway.h>
+
 #include "MainWindow.g.h"
 
 #include "Composition/AppServices.h"
-#include "Controls/SplitPanes.h"
+#include "Slipway/Commands/WindowCommands.h"
+#include "Slipway/Controls/SplitPanes.h"
 #include "ViewModels/FolderTabs.h"
 #include "ViewModels/HubViewModel.h"
 #include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/SidebarViewModel.h"
 #include "Views/FolderView.xaml.h"
-#include "Views/WindowFrame.h"
+#include "Views/HubView.xaml.h"
+#include "Slipway/Window/WindowFrame.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -20,7 +24,7 @@ struct MainWindow : MainWindowT<MainWindow>
     struct Takeover
     {
         skerry::OpenTabs tabs;
-        skerry::WindowPlace place;
+        slipway::WindowPlace place;
         // Runs when the new window is visible.
         std::function<void()> arrived;
     };
@@ -47,15 +51,17 @@ private:
                                                                   com_ptr<skerry::HubViewModel> hub);
     void ConnectParts();
     void ShowFirstContent();
+    // Asks first if files are still being changed.
+    [[nodiscard]] bool MayClose();
     void Finish();
     // Hides what the user does not want to see.
     void ShowParts();
     void ShowSidebarWidth();
     void ConnectViewButton();
-    void ConnectPageButton(Microsoft::UI::Xaml::Controls::Button const& button, const wchar_t* name,
-                           PageKind page, Windows::System::VirtualKeyModifiers modifiers,
-                           Windows::System::VirtualKey key);
-    void ConnectPages();
+    void AddCommands();
+    // Those of the window and of the active tab.
+    [[nodiscard]] std::vector<slipway::Command> AllCommands() const;
+    void SearchCommands();
 
     // Closes the page if it is the one that is open.
     void TogglePage(PageKind kind);
@@ -63,6 +69,8 @@ private:
     void ClosePage();
     [[nodiscard]] Microsoft::UI::Xaml::Controls::Control CreateSettings();
     [[nodiscard]] Microsoft::UI::Xaml::Controls::Control CreateHub();
+    // The hub while the user is editing it. Null at all other times.
+    [[nodiscard]] com_ptr<HubView> EditedHub();
     // Whether the user went somewhere else since the page was opened.
     [[nodiscard]] bool HasLeftPage() const;
 
@@ -79,6 +87,8 @@ private:
     // Only until the window is set up.
     std::optional<Takeover> m_takeover;
     bool m_isReplaced{false};
+    // The user has agreed to cancel what is running.
+    bool m_isClosingAnyway{false};
     com_ptr<skerry::SidebarViewModel> m_sidebar;
     com_ptr<skerry::CloudFoldersViewModel> m_cloud;
     com_ptr<skerry::HubViewModel> m_hub;
@@ -88,7 +98,7 @@ private:
     event_token m_partsChanged;
     event_token m_viewOptionsChanged;
     std::vector<std::pair<skerry::FolderTabs::Tab, com_ptr<FolderView>>> m_views;
-    std::optional<skerry::SplitPanes> m_panes;
+    std::optional<slipway::SplitPanes> m_panes;
     struct OpenPage
     {
         PageKind kind;
@@ -100,8 +110,9 @@ private:
         bool isLoaded;
     };
     std::optional<OpenPage> m_page;
-    std::unique_ptr<skerry::WindowFrame> m_frame;
-    com_ptr<skerry::DesktopGlass> m_glass;
+    std::unique_ptr<slipway::WindowCommands> m_commands;
+    std::unique_ptr<slipway::WindowFrame> m_frame;
+    com_ptr<slipway::DesktopGlass> m_glass;
 };
 
 } // namespace winrt::Skerry::implementation

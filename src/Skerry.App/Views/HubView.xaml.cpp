@@ -4,27 +4,29 @@
 #include "HubView.g.cpp"
 #endif
 
-#include "Composition/UiThread.h"
-#include "Controls/CommandMenu.h"
+#include "Slipway/Composition/UiThread.h"
+#include "Slipway/Controls/CommandMenu.h"
 #include "Controls/HubLayout.h"
-#include "Controls/PageClosing.h"
-#include "Controls/TileReordering.h"
+#include "Slipway/Controls/PageClosing.h"
+#include "Slipway/Controls/TileReordering.h"
 #include "Controls/WheelSizing.h"
-#include "Language/Language.h"
+#include "Language/Texts.h"
 #include "Views/HubItemDialog.h"
+#include "Platform/SystemMonitor.h"
 #include "Views/HubRectangle.h"
+#include "Views/SystemOptionsDialog.h"
 #include "Websites/WebAddress.h"
 
 namespace winrt::Skerry::implementation
 {
 
 using namespace Microsoft::UI::Xaml;
-using skerry::Command;
 using skerry::HubItem;
 using skerry::HubItemKind;
 using skerry::HubPlacement;
 using skerry::HubSpan;
-using skerry::Icon;
+using slipway::Command;
+namespace Icon = skerry::Icon;
 using Tile = skerry::HubViewModel::Tile;
 
 namespace
@@ -86,7 +88,7 @@ void HubView::InitializeComponent()
     const skerry::Texts& texts = skerry::CurrentTexts();
     PageHeading().Text(texts.hub());
     HintText().Text(texts.hubHint());
-    skerry::EnablePageClosing(*this, CloseButton(), m_errors, m_closePage);
+    slipway::EnablePageClosing(*this, CloseButton(), m_errors, m_closePage);
     ConnectButtons();
     m_services.tiles.scrolling.Enable(PageScroller());
     ConnectTiles();
@@ -189,12 +191,12 @@ void HubView::FollowSize()
 void HubView::ShowPlacementMenu()
 {
     const skerry::Texts& texts = skerry::CurrentTexts();
-    skerry::CommandMenu menu{m_services.tiles.icons, m_errors};
+    slipway::CommandMenu menu{m_services.tiles.icons, m_errors};
     for (const auto& [name, icon, placement] :
          {std::tuple{texts.placeInOrder(), Icon::Sort, HubPlacement::InOrder},
           std::tuple{texts.placeFreely(), Icon::Tiles, HubPlacement::Free}})
     {
-        Command command =
+        slipway::Command command =
             Action(name, icon, [placement](HubView& self) { self.m_hub->Placement(placement); });
         command.isChecked = [hub = m_hub, placement] { return hub->Placement() == placement; };
         menu.Add(std::move(command));
@@ -251,7 +253,7 @@ void HubView::ConnectTiles()
         std::make_shared<skerry::HubEditing>(m_hub, m_layout, m_services.tiles.icons, Outlines(), m_errors);
     Tiles().Layout(*m_layout);
     Tiles().ItemsSource(m_elements);
-    skerry::EnableTileReordering(
+    slipway::EnableTileReordering(
         Tiles(), m_errors,
         [weakSelf = get_weak()](int32_t from, int32_t to) {
             if (const auto self = weakSelf.get())
@@ -283,6 +285,37 @@ void HubView::ConnectTiles()
             return skerry::DropOffer{*operation, skerry::CurrentTexts().addToHub(), self->Root(),
                                      [hub = self->m_hub, paths = files.paths] { hub->AddPaths(paths); }};
         });
+}
+
+bool HubView::AcceptsEntries() const
+{
+    return m_hub->IsEditing();
+}
+
+std::optional<skerry::HubArrival> HubView::ArrivalAt(Windows::Foundation::Point position)
+{
+    const auto window = XamlRoot().Content();
+    const auto visible = window.TransformToVisual(PageScroller()).TransformPoint(position);
+    if (visible.X < 0 || visible.Y < 0 || visible.X >= PageScroller().ActualWidth() ||
+        visible.Y >= PageScroller().ActualHeight())
+    {
+        return std::nullopt;
+    }
+    return m_layout->ArrivalAt(window.TransformToVisual(Tiles()).TransformPoint(position));
+}
+
+void HubView::ShowArrival(std::optional<Windows::Foundation::Point> position)
+{
+    const auto arrival = position ? ArrivalAt(*position) : std::nullopt;
+    m_editing->ShowArrival(arrival ? std::optional{arrival->bounds} : std::nullopt);
+}
+
+void HubView::Accept(HubItem item, Windows::Foundation::Point position)
+{
+    if (const auto arrival = ArrivalAt(position))
+    {
+        m_hub->AddAt(std::move(item), *arrival, m_layout->Grid());
+    }
 }
 
 void HubView::RecreateAll()
@@ -388,8 +421,8 @@ void HubView::Open(const HubItem& item)
         target = address->url;
     }
     m_services.launcher.Open(std::move(target), [weakSelf = get_weak(), dispatcher = DispatcherQueue(),
-                                                 name = item.name](const skerry::FileError& error) {
-        skerry::PostToUiThread(dispatcher, [weakSelf, name, message = error.Message()] {
+                                                 name = item.name](const slipway::FileError& error) {
+        slipway::PostToUiThread(dispatcher, [weakSelf, name, message = error.Message()] {
             if (const auto self = weakSelf.get())
             {
                 self->m_errors.Guard(ErrorContext,
@@ -405,7 +438,7 @@ void HubView::ShowNotice(std::wstring_view text)
     NoticeBar().Visibility(Visibility::Visible);
 }
 
-Command HubView::Action(std::wstring name, Icon icon, std::function<void(HubView&)> run)
+slipway::Command HubView::Action(std::wstring name, slipway::IconName icon, std::function<void(HubView&)> run)
 {
     return {.id = std::nullopt,
             .name = std::move(name),
@@ -425,15 +458,15 @@ Command HubView::Action(std::wstring name, Icon icon, std::function<void(HubView
 void HubView::ShowAddMenu()
 {
     const skerry::Texts& texts = skerry::CurrentTexts();
-    skerry::CommandMenu menu{m_services.tiles.icons, m_errors};
-    const auto add = [&](const wchar_t* name, Icon icon, std::function<void(HubView&)> run) {
+    slipway::CommandMenu menu{m_services.tiles.icons, m_errors};
+    const auto add = [&](const wchar_t* name, slipway::IconName icon, std::function<void(HubView&)> run) {
         menu.Add(Action(name, icon, std::move(run)));
     };
-    const auto addWidget = [&](const wchar_t* name, Icon icon, HubItemKind kind, HubSpan span) {
+    const auto addWidget = [&](const wchar_t* name, slipway::IconName icon, HubItemKind kind, HubSpan span) {
         add(name, icon, [kind, span](HubView& self) { self.m_hub->Add({.kind = kind, .span = span}); });
     };
-    add(texts.addFile(), Icon::File, [](HubView& self) { self.Choose(skerry::ChoiceKind::AnyFile); });
-    add(texts.addFolder(), Icon::Folder, [](HubView& self) { self.Choose(skerry::ChoiceKind::Folder); });
+    add(texts.addFile(), Icon::File, [](HubView& self) { self.Choose(slipway::ChoiceKind::AnyFile); });
+    add(texts.addFolder(), Icon::Folder, [](HubView& self) { self.Choose(slipway::ChoiceKind::Folder); });
     add(texts.addWebsite(), Icon::Website, [](HubView& self) { self.AddWithDialog(HubItemKind::Website); });
     add(texts.addDesktop(), Icon::Desktop, [](HubView& self) { self.m_hub->AddDesktop(); });
     menu.AddSeparator();
@@ -442,6 +475,7 @@ void HubView::ShowAddMenu()
     addWidget(texts.clock(), Icon::Clock, HubItemKind::Clock, {2, 1});
     addWidget(texts.drives(), Icon::LocalDrive, HubItemKind::Drives, {2, 2});
     addWidget(texts.recent(), Icon::Recent, HubItemKind::Recent, {2, 2});
+    addWidget(texts.system(), Icon::System, HubItemKind::System, {2, 2});
     menu.Show(AddButton(), std::nullopt);
 }
 
@@ -449,7 +483,7 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
                            std::optional<Windows::Foundation::Point> position)
 {
     const skerry::Texts& texts = skerry::CurrentTexts();
-    skerry::CommandMenu menu{m_services.tiles.icons, m_errors};
+    slipway::CommandMenu menu{m_services.tiles.icons, m_errors};
     const HubItemKind kind = tile->kind;
     if (kind == HubItemKind::File || kind == HubItemKind::Folder || kind == HubItemKind::Website)
     {
@@ -469,7 +503,7 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     menu.AddSeparator();
     if (kind != HubItemKind::Heading)
     {
-        std::vector<Command> sizes;
+        std::vector<slipway::Command> sizes;
         for (const auto& [name, span] :
              {std::pair{texts.smallTile(), HubSpan{1, 1}}, std::pair{texts.wideTile(), HubSpan{2, 1}},
               std::pair{texts.largeTile(), HubSpan{2, 2}}})
@@ -477,7 +511,7 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
             // A list would not fit into a small tile.
             if (skerry::PermittedSpan(kind, span) == span)
             {
-                Command command = Action(name, Icon::Tiles, [tile, span](HubView& self) {
+                slipway::Command command = Action(name, Icon::Tiles, [tile, span](HubView& self) {
                     self.m_hub->Resize(tile, span, self.m_layout->Grid());
                 });
                 command.isChecked = [isCurrent = tile->span == span] { return isCurrent; };
@@ -502,12 +536,13 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     }
     if (m_hub->IsEditing() && m_hub->PageCount() > 1)
     {
-        std::vector<Command> pages;
+        std::vector<slipway::Command> pages;
         for (size_t page = 0; page < m_hub->PageCount(); ++page)
         {
-            Command command = Action(texts.pageNumber(page + 1), Icon::Note, [tile, page](HubView& self) {
-                self.m_hub->MoveToPage(self.m_editing->GroupOf(tile), page, self.m_layout->Grid());
-            });
+            slipway::Command command =
+                Action(texts.pageNumber(page + 1), Icon::Note, [tile, page](HubView& self) {
+                    self.m_hub->MoveToPage(self.m_editing->GroupOf(tile), page, self.m_layout->Grid());
+                });
             command.isChecked = [isCurrent = page == m_hub->Page()] { return isCurrent; };
             pages.push_back(std::move(command));
         }
@@ -521,11 +556,11 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     menu.Show(owner, position);
 }
 
-void HubView::Choose(skerry::ChoiceKind kind)
+void HubView::Choose(slipway::ChoiceKind kind)
 {
     m_services.chooser.Choose(kind, [hub = make_weak(m_hub), dispatcher = DispatcherQueue(),
                                      &errors = m_errors](std::wstring path) {
-        skerry::PostToUiThread(dispatcher, [hub, &errors, path = std::move(path)] {
+        slipway::PostToUiThread(dispatcher, [hub, &errors, path = std::move(path)] {
             if (const auto target = hub.get())
             {
                 errors.Guard(ErrorContext, [&] { target->AddPaths({path}); });
@@ -534,8 +569,49 @@ void HubView::Choose(skerry::ChoiceKind kind)
     });
 }
 
+fire_and_forget HubView::EditSystem(weak_ref<HubView> weakSelf, Tile tile,
+                                    Microsoft::UI::Dispatching::DispatcherQueue dispatcher)
+{
+    // A graphics card that sleeps may need a moment to answer.
+    co_await resume_background();
+    std::vector<std::wstring> cards;
+    std::exception_ptr error;
+    try
+    {
+        cards = skerry::ListGraphicsCards();
+    }
+    catch (...)
+    {
+        error = std::current_exception();
+    }
+    slipway::PostToUiThread(dispatcher, [weakSelf, tile, cards = std::move(cards), error] {
+        const auto self = weakSelf.get();
+        if (!self)
+        {
+            return;
+        }
+        self->m_errors.Guard(ErrorContext, [&] {
+            if (error)
+            {
+                std::rethrow_exception(error);
+            }
+            skerry::AskForSystemOptions(*self, tile->system, cards, self->m_services.dialogs, self->m_errors,
+                                        [hub = self->m_hub, tile](skerry::SystemOptions options) {
+                                            HubItem changed = *tile;
+                                            changed.system = std::move(options);
+                                            hub->Edit(tile, changed);
+                                        });
+        });
+    });
+}
+
 void HubView::Edit(const Tile& tile)
 {
+    if (tile->kind == HubItemKind::System)
+    {
+        EditSystem(get_weak(), tile, DispatcherQueue());
+        return;
+    }
     skerry::AskForHubItem(*this, *tile, m_hub, m_services.dialogs, m_errors,
                           [hub = m_hub, tile](const HubItem& changed) {
                               // Its icon may have arrived while the user was typing.

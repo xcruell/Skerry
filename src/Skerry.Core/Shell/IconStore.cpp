@@ -17,7 +17,8 @@
 #include <wil/result.h>
 #include <wil/safecast.h>
 
-#include "Domain/FolderPath.h"
+#include "Shell/PngImage.h"
+#include "Slipway.Core/Domain/FolderPath.h"
 
 namespace skerry
 {
@@ -105,63 +106,43 @@ HRESULT ConvertToPng(std::span<const char> image, std::vector<char>& png)
         source = scaler;
     }
 
-    wil::com_ptr<IStream> output;
-    output.attach(SHCreateMemStream(nullptr, 0));
-    RETURN_IF_NULL_ALLOC(output);
-    wil::com_ptr<IWICBitmapEncoder> encoder;
-    RETURN_IF_FAILED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder));
-    RETURN_IF_FAILED(encoder->Initialize(output.get(), WICBitmapEncoderNoCache));
-    wil::com_ptr<IWICBitmapFrameEncode> encodedFrame;
-    RETURN_IF_FAILED(encoder->CreateNewFrame(&encodedFrame, nullptr));
-    RETURN_IF_FAILED(encodedFrame->Initialize(nullptr));
-    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
-    RETURN_IF_FAILED(encodedFrame->SetPixelFormat(&format));
-    RETURN_IF_FAILED(encodedFrame->WriteSource(source.get(), nullptr));
-    RETURN_IF_FAILED(encodedFrame->Commit());
-    RETURN_IF_FAILED(encoder->Commit());
-
-    STATSTG info{};
-    RETURN_IF_FAILED(output->Stat(&info, STATFLAG_NONAME));
-    RETURN_IF_FAILED(output->Seek({}, STREAM_SEEK_SET, nullptr));
-    png.resize(wil::safe_cast<size_t>(info.cbSize.QuadPart));
-    ULONG read = 0;
-    RETURN_IF_FAILED(output->Read(png.data(), wil::safe_cast<ULONG>(png.size()), &read));
-    return read == png.size() ? S_OK : E_UNEXPECTED;
+    return EncodePng(*factory, *source, png);
 }
 
 } // namespace
 
 IconStore::IconStore(std::filesystem::path folder) : m_folder{std::move(folder)} {}
 
-Result<std::wstring> IconStore::Keep(std::span<const char> image) const
+slipway::Result<std::wstring> IconStore::Keep(std::span<const char> image) const
 {
     std::vector<char> png;
     if (FAILED(ConvertToPng(image, png)))
     {
         // Not an image, damaged, or in a format that Windows does not know.
-        return FileError::FromWin32(ERROR_FILE_CORRUPT, {});
+        return slipway::FileError::FromWin32(ERROR_FILE_CORRUPT, {});
     }
     std::wstring name = NameFor(image);
     const std::wstring path = PathOf(name);
     if (const HRESULT result = wil::CreateDirectoryDeepNoThrow(m_folder.c_str()); FAILED(result))
     {
-        return FileError::FromHresult(result, m_folder);
+        return slipway::FileError::FromHresult(result, m_folder);
     }
     const wil::unique_hfile file{
         CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr)};
     DWORD written = 0;
     if (!file || !WriteFile(file.get(), png.data(), wil::safe_cast<DWORD>(png.size()), &written, nullptr))
     {
-        return FileError::FromWin32(GetLastError(), path);
+        return slipway::FileError::FromWin32(GetLastError(), path);
     }
     return name;
 }
 
-Result<std::wstring> IconStore::KeepFile(const std::wstring& path) const
+slipway::Result<std::wstring> IconStore::KeepFile(const std::wstring& path) const
 {
-    const auto lastError = [&path] { return FileError::FromWin32(GetLastError(), path); };
-    const wil::unique_hfile file{CreateFileW(ToExtendedPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ,
-                                             nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+    const auto lastError = [&path] { return slipway::FileError::FromWin32(GetLastError(), path); };
+    const wil::unique_hfile file{CreateFileW(slipway::ToExtendedPath(path).c_str(), GENERIC_READ,
+                                             FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                                             nullptr)};
     LARGE_INTEGER size{};
     if (!file || !GetFileSizeEx(file.get(), &size))
     {
@@ -169,7 +150,7 @@ Result<std::wstring> IconStore::KeepFile(const std::wstring& path) const
     }
     if (size.QuadPart > LargestFile)
     {
-        return FileError::FromWin32(ERROR_FILE_CORRUPT, path);
+        return slipway::FileError::FromWin32(ERROR_FILE_CORRUPT, path);
     }
     std::vector<char> image(static_cast<size_t>(size.QuadPart));
     DWORD read = 0;

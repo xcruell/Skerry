@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Views/HubRectangle.h"
 
-#include "Themes/ThemeResource.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -37,7 +37,7 @@ void ShowFrame(FrameworkElement const& frame, Point start, Point end)
 } // namespace
 
 void EnableHubRectangle(UIElement const& area, UIElement const& scroller, UIElement const& tiles,
-                        FrameworkElement const& frame, ErrorReporter& errors, HubRectangleHost host)
+                        FrameworkElement const& frame, slipway::ErrorReporter& errors, HubRectangleHost host)
 {
     const auto drawing = std::make_shared<std::optional<Drawing>>();
     const auto shared = std::make_shared<const HubRectangleHost>(std::move(host));
@@ -82,7 +82,7 @@ void EnableHubRectangle(UIElement const& area, UIElement const& scroller, UIElem
                 const Point start = (*drawing)->start;
                 const Point end = args.GetCurrentPoint(content).Position();
                 const double distance = std::hypot(end.X - start.X, end.Y - start.Y);
-                if ((*drawing)->hasMoved || distance >= ThemeResource<double>(L"DragThreshold"))
+                if ((*drawing)->hasMoved || distance >= slipway::ThemeResource<double>(L"DragThreshold"))
                 {
                     (*drawing)->hasMoved = true;
                     ShowFrame(rectangle, start, end);

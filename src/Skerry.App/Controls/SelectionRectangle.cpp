@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Controls/SelectionRectangle.h"
 
-#include "Themes/ThemeResource.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -48,7 +48,7 @@ public:
         {
             const Point current = ToContent(list, m_position);
             if (std::hypot(current.X - m_start.X, current.Y - m_start.Y) <
-                static_cast<float>(ThemeResource<double>(L"DragThreshold")))
+                static_cast<float>(slipway::ThemeResource<double>(L"DragThreshold")))
             {
                 return false;
             }
@@ -65,7 +65,7 @@ public:
         {
             return;
         }
-        const double edge = ThemeResource<double>(L"ScrollEdge");
+        const double edge = slipway::ThemeResource<double>(L"ScrollEdge");
         const double above = std::min(m_position.Y - edge, 0.0);
         const double below = std::max(m_position.Y - (list.ActualHeight() - edge), 0.0);
         if (above + below != 0)
@@ -209,8 +209,8 @@ private:
 
 } // namespace
 
-void EnableSelectionRectangle(ItemsView const& list, FrameworkElement const& frame, ErrorReporter& errors,
-                              SelectionRectangleHost host)
+void EnableSelectionRectangle(ItemsView const& list, FrameworkElement const& frame,
+                              slipway::ErrorReporter& errors, SelectionRectangleHost host)
 {
     const auto drag = std::make_shared<RectangleDrag>(frame, std::move(host));
     const auto timer = list.DispatcherQueue().CreateTimer();

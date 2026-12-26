@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
 #include "Controls/SectionStack.h"
 #include "Themes/IconProvider.h"
@@ -28,7 +28,7 @@ public:
 
     SectionResizing(winrt::com_ptr<winrt::Skerry::implementation::SectionStack> stack,
                     std::vector<Section> sections, UserSettings& settings, IconProvider& icons,
-                    ErrorReporter& errors);
+                    slipway::ErrorReporter& errors);
 
     // Call it once, directly after the constructor.
     void Connect();
@@ -64,7 +64,7 @@ private:
     std::vector<Frame> m_frames;
     UserSettings& m_settings;
     IconProvider& m_icons;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
 };
 
 } // namespace skerry

@@ -12,7 +12,7 @@
                     VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch"
                     AutomationProperties.Name="{x:Bind Name}"
-                    Style="{StaticResource SidebarButtonStyle}"
+                    Style="{StaticResource PlateButtonStyle}"
                     Tag="{x:Bind Path}"
                     ToolTipService.ToolTip="{x:Bind Path}">
                     <Grid Padding="{x:Bind Indent}">
@@ -58,11 +58,15 @@
         <!-- Every section scrolls for itself, so that a full quick access does not hide the other ones. -->
         <skerry:SectionStack x:Name="Sections">
             <Grid x:Name="FolderSection">
-                <ScrollView x:Name="FolderScroller">
-                    <StackPanel Margin="{StaticResource SidebarContentMargin}">
-                        <ToggleButton x:Name="FolderHeading" Style="{StaticResource SidebarSectionStyle}" />
-                        <ItemsRepeater x:Name="FolderTiles" />
-                    </StackPanel>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Margin="{StaticResource SidebarContentMargin}">
+                    <ToggleButton x:Name="FolderHeading" Style="{StaticResource SidebarSectionStyle}" />
+                </Border>
+                <ScrollView x:Name="FolderScroller" Grid.Row="1">
+                    <ItemsRepeater x:Name="FolderTiles" Margin="{StaticResource SidebarContentMargin}" />
                 </ScrollView>
             </Grid>
 

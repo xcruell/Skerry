@@ -4,7 +4,7 @@
 #include "CloudEntryViewModel.g.cpp"
 #endif
 
-#include "Themes/ThemeResource.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -57,7 +57,7 @@ void CloudEntryViewModel::IsCurrent(bool value)
 
 Thickness CloudEntryViewModel::Indent() const
 {
-    return m_entry.isIndented ? skerry::ThemeResource<Thickness>(L"SidebarIndent") : Thickness{};
+    return m_entry.isIndented ? slipway::ThemeResource<Thickness>(L"SidebarIndent") : Thickness{};
 }
 
 bool CloudEntryViewModel::CanExpand() const noexcept

@@ -10,7 +10,7 @@
 #include <wil/resource.h>
 #include <wil/result.h>
 
-#include "Shell/ShellItems.h"
+#include "Slipway.Core/Shell/ShellItems.h"
 
 namespace skerry
 {
@@ -97,9 +97,9 @@ std::vector<ProgramChoice> FindPrograms(const std::wstring& path, int iconSize)
     return programs;
 }
 
-std::optional<FileError> OpenWithProgram(const std::wstring& path, const std::wstring& id)
+std::optional<slipway::FileError> OpenWithProgram(const std::wstring& path, const std::wstring& id)
 {
-    const auto file = CreateFileDataObject({path});
+    const auto file = slipway::CreateFileDataObject({path});
     if (!file.HasValue())
     {
         return file.Error();
@@ -110,11 +110,11 @@ std::optional<FileError> OpenWithProgram(const std::wstring& path, const std::ws
         {
             const HRESULT result = handler->Invoke(file.Value().get());
             return FAILED(result) && result != HRESULT_FROM_WIN32(ERROR_CANCELLED)
-                       ? std::optional{FileError::FromHresult(result, path)}
+                       ? std::optional{slipway::FileError::FromHresult(result, path)}
                        : std::nullopt;
         }
     }
-    return FileError::FromWin32(ERROR_NO_ASSOCIATION, path);
+    return slipway::FileError::FromWin32(ERROR_NO_ASSOCIATION, path);
 }
 
 } // namespace skerry

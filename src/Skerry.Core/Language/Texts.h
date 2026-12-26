@@ -1,42 +1,24 @@
 #pragma once
 
-#include "Language/Phrase.h"
+#include "Slipway.Core/Language/Phrase.h"
 
 namespace skerry
 {
+
+using slipway::Phrase;
 
 // Everything Skerry shows to the user. Every language has a file with one of these.
 struct Texts
 {
     // Window and controls
-    Phrase<> minimize;
-    Phrase<> maximize;
-    Phrase<> restore;
-    Phrase<> close;
-    Phrase<> cancel;
     Phrase<> address;
     Phrase<> foldersAbove;
     Phrase<> folderContents;
     Phrase<> searchHere;
-    Phrase<> quickActions;
     Phrase<> newName;
     Phrase<> search;
 
     // Names of keys
-    Phrase<> controlKey;
-    Phrase<> shiftKey;
-    Phrase<> altKey;
-    Phrase<> deleteKey;
-    Phrase<> enterKey;
-    Phrase<> spaceKey;
-    Phrase<> leftKey;
-    Phrase<> rightKey;
-    Phrase<> upKey;
-    Phrase<> homeKey;
-    Phrase<> backspaceKey;
-    Phrase<> plusKey;
-    Phrase<> minusKey;
-    Phrase<> commaKey;
     Phrase<> middleClick;
 
     // Commands
@@ -73,13 +55,11 @@ struct Texts
     Phrase<> recycle;
     Phrase<> deletePermanently;
     Phrase<> undo;
-    Phrase<> newTab;
-    Phrase<> closeTab;
+    Phrase<1> recycled;
     Phrase<> nextTab;
     Phrase<> previousTab;
     Phrase<> goToTab;
     Phrase<> reopenTab;
-    Phrase<> splitView;
     Phrase<> switchPane;
     Phrase<> open;
     Phrase<> openInNewTab;
@@ -152,8 +132,6 @@ struct Texts
     Phrase<1> fileOfType;
     Phrase<> folderFailed;
     Phrase<> notWatched;
-    Phrase<1> activeTab;
-    Phrase<1> tab;
     Phrase<1> selected;
     Phrase<1> sizeWithoutFolders;
 
@@ -164,7 +142,6 @@ struct Texts
     Phrase<> documents;
     Phrase<> downloads;
     Phrase<> music;
-    Phrase<> pictures;
     Phrase<> videos;
     Phrase<> drives;
     Phrase<2> spaceFree;
@@ -190,7 +167,11 @@ struct Texts
     Phrase<> usualColor;
     Phrase<> ownColor;
     Phrase<> noSymbol;
+    Phrase<> symbolPlate;
     Phrase<> ownImage;
+    Phrase<> outline;
+    Phrase<> outlineColor;
+    Phrase<> outlineWidth;
     Phrase<> resetLook;
     Phrase<> done;
     Phrase<> hub;
@@ -208,6 +189,23 @@ struct Texts
     Phrase<> clock;
     Phrase<> recent;
     Phrase<> nothingRecent;
+    Phrase<> system;
+    Phrase<> systemValues;
+    Phrase<> processor;
+    Phrase<> memory;
+    Phrase<> graphicsCard;
+    Phrase<> graphicsMemory;
+    Phrase<> graphicsTemperature;
+    Phrase<> network;
+    Phrase<> display;
+    Phrase<> bars;
+    Phrase<> curves;
+    Phrase<> numbers;
+    Phrase<> updateEvery;
+    Phrase<> showTitle;
+    Phrase<> networkUnit;
+    Phrase<> temperatureUnit;
+    Phrase<> systemOrderHint;
     Phrase<> addDesktop;
     Phrase<> hubHint;
     Phrase<> edit;
@@ -238,6 +236,28 @@ struct Texts
     Phrase<1> quoted;
     Phrase<1> moveTo;
     Phrase<1> copyTo;
+    Phrase<2> copyingTo;
+    Phrase<2> movingTo;
+    Phrase<1> deletingItems;
+    Phrase<> restoring;
+    Phrase<> isWaiting;
+    Phrase<1> timeLeft;
+    Phrase<> nameClashes;
+    Phrase<1> nameClashesIn;
+    Phrase<> forAll;
+    Phrase<> incomingEntry;
+    Phrase<> existingEntry;
+    Phrase<> newer;
+    Phrase<> larger;
+    Phrase<> skip;
+    Phrase<> replace;
+    Phrase<> keepBoth;
+    Phrase<> proceed;
+    Phrase<1> moreClashes;
+    Phrase<> stillTransferring;
+    Phrase<> stillTransferringHint;
+    Phrase<> cancelAndClose;
+    Phrase<> keepRunning;
     Phrase<1> deleteQuestion;
     Phrase<> deleteWarning;
     Phrase<1> cannotOpen;
@@ -253,11 +273,8 @@ struct Texts
     Phrase<> draggingFailed;
 
     // Settings
-    Phrase<> settings;
-    Phrase<> appearance;
     Phrase<> sidebar;
     Phrase<> folderView;
-    Phrase<> mouseAndKeyboard;
     Phrase<> visibleInHeader;
     Phrase<> visibleInSidebar;
     Phrase<> drivesInThisPc;
@@ -272,52 +289,14 @@ struct Texts
     Phrase<> logoAndName;
     Phrase<> hubButton;
     Phrase<> viewButton;
-    Phrase<> doubleClickResets;
-    Phrase<> colorStyle;
-    Phrase<> theme;
-    Phrase<> solidTheme;
-    Phrase<> glassTheme;
-    Phrase<> glassHint;
-    Phrase<> glassClarity;
-    Phrase<> glassBlur;
-    Phrase<> clearGlassHint;
-    Phrase<> mode;
-    Phrase<> light;
-    Phrase<> dark;
-    Phrase<> language;
-    Phrase<> languageLikeWindows;
-    Phrase<> languageHint;
-    Phrase<> scrolling;
-    Phrase<> scrollSpeed;
     Phrase<> contextMenu;
     Phrase<> contextMenuHint;
     Phrase<> foreignEntries;
     Phrase<> foreignEntriesHint;
+    Phrase<> showAll;
+    Phrase<> hideAll;
     Phrase<> resetOrder;
-    Phrase<> updates;
-    Phrase<> about;
-    Phrase<1> license;
     Phrase<> iconCredits;
-    Phrase<> openLicenses;
-    Phrase<1> madeBy;
-    Phrase<> customStyle;
-    Phrase<> customColorsHint;
-    Phrase<> primaryColor;
-    Phrase<> secondAccentColor;
-    Phrase<> secondaryColor;
-    Phrase<> textColor;
-    Phrase<> subtextColor;
-    Phrase<> lowContrast;
-    Phrase<> resetColors;
-    Phrase<> backgroundImage;
-    Phrase<> noImage;
-    Phrase<> chooseImage;
-    Phrase<> removeImage;
-    Phrase<> imageOpacity;
-    Phrase<> imageArea;
-    Phrase<> wholeWindow;
-    Phrase<> onlyContent;
-    Phrase<> randomStyle;
     Phrase<> sizes;
     Phrase<> sizesHint;
     Phrase<> resetSizes;
@@ -330,7 +309,6 @@ struct Texts
     Phrase<> move;
     Phrase<> ask;
     Phrase<> outsideDropHint;
-    Phrase<> shortcuts;
     Phrase<> openWithWinE;
     Phrase<> winEHint;
     Phrase<1> winETaken;
@@ -338,48 +316,14 @@ struct Texts
     Phrase<> typeToFind;
 
     // Updates
-    Phrase<> updateNotSearched;
-    Phrase<> updateSearching;
-    Phrase<> updateNothingPublished;
-    Phrase<> updateUpToDate;
-    Phrase<2> updateFound;
-    Phrase<1> updateFoundSelfBuilt;
-    Phrase<2> updateDownloading;
-    Phrase<2> updateDownloaded;
-    Phrase<> updateBlocked;
-    Phrase<> updateInstalling;
-    Phrase<> download;
-    Phrase<> installAndRestart;
-    Phrase<> searchForUpdates;
-    Phrase<> oldVersionKept;
-    Phrase<1> oldFilesRemain;
-    Phrase<1> oldFilesNotPutBack;
 
     // Errors
-    Phrase<1> errorOccurred;
-    Phrase<1> logFile;
-    Phrase<1> logFailed;
-    Phrase<> unknownError;
-    Phrase<> settingsNotRead;
-    Phrase<> settingsNotSaved;
     Phrase<1> programMissing;
-    Phrase<> accessDenied;
-    Phrase<> notFound;
-    Phrase<> inUse;
-    Phrase<> driveUnavailable;
-    Phrase<> notAFolder;
-    Phrase<> invalidPath;
-    Phrase<> invalidName;
-    Phrase<> alreadyExists;
-    Phrase<> intoItself;
-    Phrase<> diskFull;
-    Phrase<> damaged;
     Phrase<> notAnImage;
-    Phrase<> cancelled;
-    Phrase<> noConnection;
-    Phrase<> unexpectedReply;
-    Phrase<1> windowsError;
 };
+
+// In the language of slipway::CurrentLanguage().
+[[nodiscard]] const Texts& CurrentTexts() noexcept;
 
 extern const Texts German;
 extern const Texts English;

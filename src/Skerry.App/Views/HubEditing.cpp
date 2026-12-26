@@ -1,9 +1,9 @@
 #include "pch.h"
 #include "Views/HubEditing.h"
 
-#include "Controls/StyledElements.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway/Controls/StyledElements.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -23,7 +23,7 @@ constexpr const wchar_t* GripName = L"Grip";
 } // namespace
 
 HubEditing::HubEditing(winrt::com_ptr<HubViewModel> hub, winrt::com_ptr<HubLayout> layout,
-                       IconProvider& icons, Canvas outlines, ErrorReporter& errors)
+                       IconProvider& icons, Canvas outlines, slipway::ErrorReporter& errors)
     : m_hub{std::move(hub)}, m_layout{std::move(layout)}, m_icons{icons}, m_outlines{std::move(outlines)},
       m_errors{errors}
 {
@@ -45,8 +45,8 @@ HubEditing::FrameworkElement HubEditing::Wrap(const Tile& tile, FrameworkElement
     disabled.IsEnabled(false);
 
     Button remove;
-    remove.Style(ThemeResource<Style>(L"HubRemoveButtonStyle"));
-    remove.Content(CreateIcon(m_icons.Get(Icon::Discard), L"RowIconSize"));
+    remove.Style(slipway::ThemeResource<Style>(L"HubRemoveButtonStyle"));
+    remove.Content(slipway::CreateIcon(m_icons.Get(Icon::Discard), L"RowIconSize"));
     Automation::AutomationProperties::SetName(remove, texts.remove());
     ToolTipService::SetToolTip(remove, winrt::box_value(winrt::hstring{texts.remove()}));
     remove.Click([hub = m_hub, weakTile = std::weak_ptr{tile}, &errors = m_errors](auto&&, auto&&) {
@@ -80,7 +80,7 @@ HubEditing::FrameworkElement HubEditing::Wrap(const Tile& tile, FrameworkElement
 Thumb HubEditing::CreateMover(const Tile& tile)
 {
     Thumb mover;
-    mover.Style(ThemeResource<Style>(L"HubMoverStyle"));
+    mover.Style(slipway::ThemeResource<Style>(L"HubMoverStyle"));
     Automation::AutomationProperties::SetName(mover, tile->name.empty() ? CurrentTexts().move()
                                                                         : tile->name.c_str());
     ConnectKeys(mover, tile);
@@ -120,7 +120,7 @@ Thumb HubEditing::CreateGrip(const Tile& tile)
 {
     Thumb grip;
     grip.Name(GripName);
-    grip.Style(ThemeResource<Style>(L"HubGripStyle"));
+    grip.Style(slipway::ThemeResource<Style>(L"HubGripStyle"));
     ConnectDrag(grip, tile,
                 {.dragging =
                      [this](const Tile& target, Drag distance) {
@@ -191,8 +191,8 @@ void HubEditing::SelectIn(const EntryGrid::Rectangle& rectangle)
 void HubEditing::Select(std::vector<Tile> tiles)
 {
     m_selected = std::move(tiles);
-    const auto normal = ThemeResource<Style>(L"HubMoverStyle");
-    const auto selected = ThemeResource<Style>(L"HubSelectedMoverStyle");
+    const auto normal = slipway::ThemeResource<Style>(L"HubMoverStyle");
+    const auto selected = slipway::ThemeResource<Style>(L"HubSelectedMoverStyle");
     for (const Frame& frame : m_frames)
     {
         if (const auto mover = frame.mover.get())
@@ -346,13 +346,30 @@ void HubEditing::ShowOutline(const Tile& tile, HubOffset offset, HubSpan span) c
     // Relative to the place of today, because headings shift the rows below them.
     const auto& place = m_layout->Grid().places[*index];
     const double step = m_layout->Step();
-    const double spacing = ThemeResource<double>(L"HubSpacing");
+    const double spacing = slipway::ThemeResource<double>(L"HubSpacing");
+    const double left = place.left + offset.columns * step;
+    const double top = place.top + offset.rows * step;
+    AddOutline({left, top, left + std::min(span.columns, m_layout->Grid().columns) * step - spacing,
+                top + span.rows * step - spacing});
+}
+
+void HubEditing::ShowArrival(const std::optional<EntryGrid::Rectangle>& bounds) const
+{
+    m_outlines.Children().Clear();
+    if (bounds)
+    {
+        AddOutline(*bounds);
+    }
+}
+
+void HubEditing::AddOutline(const EntryGrid::Rectangle& bounds) const
+{
     Border outline;
-    outline.Style(ThemeResource<Style>(L"HubOutlineStyle"));
-    Canvas::SetLeft(outline, place.left + offset.columns * step);
-    Canvas::SetTop(outline, place.top + offset.rows * step);
-    outline.Width(std::min(span.columns, m_layout->Grid().columns) * step - spacing);
-    outline.Height(span.rows * step - spacing);
+    outline.Style(slipway::ThemeResource<Style>(L"HubOutlineStyle"));
+    Canvas::SetLeft(outline, bounds.left);
+    Canvas::SetTop(outline, bounds.top);
+    outline.Width(bounds.right - bounds.left);
+    outline.Height(bounds.bottom - bounds.top);
     m_outlines.Children().Append(outline);
 }
 

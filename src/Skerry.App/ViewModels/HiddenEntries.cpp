@@ -34,4 +34,17 @@ bool HiddenEntries::Hide(std::wstring_view id, bool isHidden)
     return true;
 }
 
+void HiddenEntries::HideAll(const std::vector<std::wstring>& ids, bool areHidden)
+{
+    m_settings.Change([&](Settings& settings) {
+        auto& hidden = settings.*m_list;
+        std::erase_if(hidden,
+                      [&](const std::wstring& id) { return std::ranges::find(ids, id) != ids.end(); });
+        if (areHidden)
+        {
+            hidden.insert(hidden.end(), ids.begin(), ids.end());
+        }
+    });
+}
+
 } // namespace skerry

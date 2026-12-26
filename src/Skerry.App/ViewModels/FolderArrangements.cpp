@@ -6,7 +6,7 @@ namespace skerry
 
 FolderArrangements::FolderArrangements(UserSettings& settings) : m_settings{settings} {}
 
-FolderArrangement FolderArrangements::Of(const FolderPath& folder) const
+FolderArrangement FolderArrangements::Of(const slipway::FolderPath& folder) const
 {
     const Settings& settings = m_settings.Current();
     const auto own = settings.remembersArrangements ? settings.folderArrangements.find(folder.Text())
@@ -14,7 +14,7 @@ FolderArrangement FolderArrangements::Of(const FolderPath& folder) const
     return own != settings.folderArrangements.end() ? own->second : settings.arrangement;
 }
 
-void FolderArrangements::Change(const FolderPath& folder, const FolderArrangement& arrangement)
+void FolderArrangements::Change(const slipway::FolderPath& folder, const FolderArrangement& arrangement)
 {
     if (arrangement == Of(folder))
     {

@@ -42,6 +42,20 @@ struct HubGrid
     [[nodiscard]] std::vector<size_t> TilesIn(const EntryGrid::Rectangle& rectangle) const;
 };
 
+// Where a new tile goes that the user drops on the hub.
+struct HubArrival
+{
+    // Among the tiles.
+    size_t index{};
+    // Only for HubPlacement::Free.
+    std::optional<HubPlace> place;
+    EntryGrid::Rectangle bounds;
+};
+// x and y are measured from the first cell. With HubPlacement::InOrder, the new tile moves the one there
+// away.
+[[nodiscard]] HubArrival ArriveAt(std::span<const HubItem> items, double x, double y, double availableWidth,
+                                  const HubMeasures& measures, HubPlacement placement);
+
 // Finds places for HubPlacement::Free, so that nothing overlaps and nothing lies outside of the columns.
 // Tiles go to the nearest free place if theirs is taken. Those in first get their places before all others.
 [[nodiscard]] std::vector<HubPlace> PlaceFreely(std::span<const HubItem> items, int columns,

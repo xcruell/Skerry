@@ -11,18 +11,12 @@
 #include "Domain/HubItem.h"
 #include "Domain/PathMap.h"
 #include "Domain/PinnedFolder.h"
-#include "Domain/Result.h"
+#include "Slipway.Core/Domain/Result.h"
+#include "Slipway.Core/Settings/Settings.h"
+#include "Slipway.Core/Settings/SettingsFile.h"
 
 namespace skerry
 {
-
-enum class Appearance
-{
-    // Like Windows.
-    System,
-    Light,
-    Dark,
-};
 
 // How the sidebar shows the quick access.
 enum class QuickAccessLayout
@@ -41,27 +35,6 @@ enum class OutsideDrop
     Move,
     // Windows shows a menu.
     Ask,
-};
-
-// The color style that the user puts together. Every color is 0xRRGGBB.
-struct CustomColors
-{
-    uint32_t primary{};
-    // The second light, in the lower corner of the window. Empty: like primary.
-    std::optional<uint32_t> second;
-    uint32_t background{};
-    uint32_t text{};
-    uint32_t subtext{};
-
-    [[nodiscard]] bool operator==(const CustomColors&) const = default;
-};
-
-// Where the background image is visible.
-enum class ImageArea
-{
-    Window,
-    // Only behind the files and pages, not behind the sidebar and the header.
-    Content,
 };
 
 // The tabs at the moment when Skerry was closed.
@@ -90,15 +63,8 @@ struct KnownMenuEntry
 
 struct Settings
 {
-    // For example "de-DE". Empty: like Windows.
-    std::wstring language;
-    // Empty: the standard style.
-    std::wstring colorStyle;
-    // Empty: the standard theme.
-    std::wstring theme;
-    // Every start takes another style, which then replaces colorStyle.
-    bool usesRandomColorStyle{};
-    Appearance appearance{Appearance::System};
+    // What every program with Slipway has.
+    slipway::Settings shared;
     // For all folders without an own arrangement.
     FolderArrangement arrangement;
     bool remembersArrangements{true};
@@ -108,8 +74,6 @@ struct Settings
     // Whether the preview starts videos and sounds itself.
     bool playsPreviewAtOnce{};
     OpenTabs openTabs;
-    // How much of the space the left pane takes in the split view, from 0 to 1. Empty: half of it.
-    std::optional<double> splitShare;
     bool startsWithHub{};
     // Whether Skerry may ask a website for them when the user adds it to the hub.
     bool loadsWebsiteIcons{true};
@@ -146,8 +110,6 @@ struct Settings
     std::optional<double> cloudSectionHeight;
     // How loud videos and sounds are in the preview, from 0 to 1. Empty: the standard.
     std::optional<double> previewVolume;
-    // How fast the mouse wheel scrolls, 1 is normal. Empty: the standard speed.
-    std::optional<double> scrollSpeed;
     // Ids of entries that the user removed from the context menu.
     std::vector<std::wstring> hiddenMenuEntries;
     // Ids of the entries of the context menu from top to bottom. Empty: the usual order.
@@ -168,21 +130,6 @@ struct Settings
     // The quick access of Skerry. Empty until the folders pinned in Windows were taken over once.
     std::optional<std::vector<PinnedFolder>> pinnedFolders;
     QuickAccessLayout quickAccessLayout{QuickAccessLayout::Tiles};
-    // Ids of the sections of the sidebar and the settings of which only the heading is shown.
-    std::vector<std::wstring> collapsedSections;
-    // Ids of the opened ones among those that are closed at first.
-    std::vector<std::wstring> expandedSections;
-    // Empty: never changed.
-    std::optional<CustomColors> customDarkColors;
-    std::optional<CustomColors> customLightColors;
-    // The path of an image behind everything. Empty: none.
-    std::wstring backgroundImage;
-    ImageArea backgroundArea{ImageArea::Window};
-    // From 0 for invisible to 1. Empty: the standard.
-    std::optional<double> backgroundOpacity;
-    // How clear and how blurred glass is, compared to the standard. Empty: the standard.
-    std::optional<double> glassClarity;
-    std::optional<double> glassBlur;
 };
 
 // Reads and writes the settings file. Entries of the file it does not know, for example from a newer version
@@ -193,14 +140,14 @@ public:
     explicit SettingsStore(std::filesystem::path file);
 
     // A missing file is not an error, it gives the standard settings.
-    [[nodiscard]] Result<Settings> Load() const;
+    [[nodiscard]] slipway::Result<Settings> Load() const;
     // Returns the error that prevented saving, if any. With previous, only what differs from it is written,
     // so that several windows do not undo each other's changes.
-    [[nodiscard]] std::optional<FileError> Save(const Settings& settings,
-                                                const Settings* previous = nullptr) const;
+    [[nodiscard]] std::optional<slipway::FileError> Save(const Settings& settings,
+                                                         const Settings* previous = nullptr) const;
 
 private:
-    std::filesystem::path m_file;
+    slipway::SettingsFile m_file;
 };
 
 } // namespace skerry

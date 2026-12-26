@@ -4,21 +4,21 @@
 #include "ViewOptionsView.g.cpp"
 #endif
 
-#include "Controls/ChoiceButton.h"
-#include "Controls/SwitchButton.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway/Controls/ChoiceButton.h"
+#include "Slipway/Controls/SwitchButton.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace winrt::Skerry::implementation
 {
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
-using skerry::CommandId;
+namespace CommandId = skerry::CommandId;
 using skerry::SizeKind;
 
 ViewOptionsView::ViewOptionsView(skerry::ViewOptions& options, const skerry::FolderArrangements& arrangements,
-                                 skerry::FolderTabs::Tab tab, skerry::ErrorReporter& errors)
+                                 skerry::FolderTabs::Tab tab, slipway::ErrorReporter& errors)
     : m_options{options}, m_arrangements{arrangements}, m_tab{std::move(tab)}, m_commands{*m_tab->commands},
       m_errors{errors}
 {
@@ -49,10 +49,13 @@ void ViewOptionsView::InitializeComponent()
         m_sizeSliders.emplace_back(kind, skerry::CreateSizeSlider(m_options, kind, m_errors));
         SizeSliders().Children().Append(m_sizeSliders.back().second.Element());
     }
-    const skerry::Command& split = m_commands.Find(CommandId::SplitView);
-    const auto splitSwitch = skerry::CreateSwitchButton(hstring{split.name}, split.isChecked(), m_errors,
-                                                        [&split](bool) { split.execute(); });
-    ToolTipService::SetToolTip(splitSwitch, box_value(split.shortcut->Text()));
+    const slipway::Command& split = m_commands.Find(CommandId::SplitView);
+    const auto splitSwitch = slipway::CreateSwitchButton(hstring{split.name}, split.isChecked(), m_errors,
+                                                         [&split](bool) { split.execute(); });
+    if (split.shortcut)
+    {
+        ToolTipService::SetToolTip(splitSwitch, box_value(split.shortcut->Text()));
+    }
     Switches().Children().Append(splitSwitch);
     UseForAllButton().Content(box_value(hstring{texts.useViewForAll()}));
     UseForAllButton().Visibility(m_arrangements.AreRemembered() ? Visibility::Visible
@@ -73,16 +76,16 @@ void ViewOptionsView::InitializeComponent()
 }
 
 void ViewOptionsView::AddChoices(Panel const& panel, const wchar_t* width,
-                                 std::initializer_list<CommandId> ids)
+                                 std::initializer_list<slipway::CommandName> ids)
 {
-    for (const CommandId id : ids)
+    for (const slipway::CommandName id : ids)
     {
-        const skerry::Command& command = m_commands.Find(id);
+        const slipway::Command& command = m_commands.Find(id);
         const hstring name{command.name};
         const auto choice =
-            skerry::CreateChoiceButton(name, box_value(name), command.isChecked(), m_errors,
-                                       [&commands = m_commands, id] { commands.Execute(id); });
-        choice.Width(skerry::ThemeResource<double>(width));
+            slipway::CreateChoiceButton(name, box_value(name), command.isChecked(), m_errors,
+                                        [&commands = m_commands, id] { commands.Execute(id); });
+        choice.Width(slipway::ThemeResource<double>(width));
         if (command.shortcut)
         {
             ToolTipService::SetToolTip(choice, box_value(command.shortcut->Text()));

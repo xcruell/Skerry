@@ -1,14 +1,16 @@
 #include "pch.h"
 #include "Views/HubTiles.h"
 
-#include "Composition/UiThread.h"
+#include "Slipway/Composition/UiThread.h"
 #include "Controls/EntryGridLayout.h"
-#include "Controls/MiddleClick.h"
-#include "Controls/StyledElements.h"
-#include "Domain/FolderPath.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
-#include "ViewModels/ThumbnailBitmap.h"
+#include "Slipway/Controls/MiddleClick.h"
+#include "Slipway/Controls/StyledElements.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Slipway.Core/Language/Language.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
+#include "Slipway/Themes/PictureBitmap.h"
+#include "Views/SystemWidget.h"
 
 namespace skerry
 {
@@ -42,7 +44,7 @@ void AddRow(Grid const& grid, GridUnitType unit)
 Grid CreateLine(FrameworkElement const& icon, TextBlock const& text)
 {
     Grid line;
-    line.ColumnSpacing(ThemeResource<double>(L"RowColumnSpacing"));
+    line.ColumnSpacing(slipway::ThemeResource<double>(L"RowColumnSpacing"));
     AddColumn(line, GridUnitType::Auto);
     AddColumn(line, GridUnitType::Star);
     Grid::SetColumn(text, 1);
@@ -74,7 +76,7 @@ void HubTiles::Measure(double scale, double step) noexcept
 
 double HubTiles::LengthOf(int cells) const
 {
-    return cells * m_step - ThemeResource<double>(L"HubSpacing");
+    return cells * m_step - slipway::ThemeResource<double>(L"HubSpacing");
 }
 
 FrameworkElement HubTiles::Create(const Tile& tile)
@@ -95,6 +97,8 @@ FrameworkElement HubTiles::Create(const Tile& tile)
         return CreateDrives(tile);
     case HubItemKind::Recent:
         return CreateRecent(tile);
+    case HubItemKind::System:
+        return CreateSystem(tile);
     }
     FAIL_FAST();
 }
@@ -123,19 +127,19 @@ void HubTiles::ConnectMenu(FrameworkElement const& element, const Tile& tile) co
 FrameworkElement HubTiles::CreateShortcut(const Tile& tile)
 {
     Button button;
-    button.Style(ThemeResource<Style>(L"HubTileStyle"));
+    button.Style(slipway::ThemeResource<Style>(L"HubTileStyle"));
     Automation::AutomationProperties::SetName(button, tile->name);
     ToolTipService::SetToolTip(button, winrt::box_value(tile->name + L"\n" + tile->target));
     const double height = LengthOf(tile->span.rows);
-    const double iconSize =
-        std::round(ThemeResource<double>(L"HubIconShare") * std::min(height, LengthOf(tile->span.columns)));
+    const double iconSize = std::round(slipway::ThemeResource<double>(L"HubIconShare") *
+                                       std::min(height, LengthOf(tile->span.columns)));
     if (tile->span.columns > tile->span.rows)
     {
-        const auto name = CreateText(tile->name, L"HubNameStyle");
+        const auto name = slipway::CreateText(tile->name, L"HubNameStyle");
         name.TextAlignment(TextAlignment::Left);
         button.Content(CreateLine(CreateIconOf(*tile, iconSize), name));
     }
-    else if (height < ThemeResource<double>(L"HubNameMinHeight"))
+    else if (height < slipway::ThemeResource<double>(L"HubNameMinHeight"))
     {
         // The tooltip still tells the name.
         button.Content(CreateIconOf(*tile, iconSize));
@@ -144,10 +148,10 @@ FrameworkElement HubTiles::CreateShortcut(const Tile& tile)
     {
         StackPanel content;
         content.VerticalAlignment(VerticalAlignment::Center);
-        content.Spacing(ThemeResource<double>(L"HubLineSpacing"));
+        content.Spacing(slipway::ThemeResource<double>(L"HubLineSpacing"));
         content.Children().Append(CreateIconOf(*tile, iconSize));
-        const auto name = CreateText(tile->name, L"HubNameStyle");
-        if (height < ThemeResource<double>(L"HubTwoLinesMinHeight"))
+        const auto name = slipway::CreateText(tile->name, L"HubNameStyle");
+        if (height < slipway::ThemeResource<double>(L"HubTwoLinesMinHeight"))
         {
             name.MaxLines(1);
         }
@@ -161,9 +165,9 @@ FrameworkElement HubTiles::CreateShortcut(const Tile& tile)
 FrameworkElement HubTiles::CreateHeading(const Tile& tile)
 {
     Button button;
-    button.Style(ThemeResource<Style>(L"HubLineStyle"));
+    button.Style(slipway::ThemeResource<Style>(L"HubLineStyle"));
     button.VerticalAlignment(VerticalAlignment::Bottom);
-    button.Content(CreateText(tile->name, L"HubHeadingStyle"));
+    button.Content(slipway::CreateText(tile->name, L"HubHeadingStyle"));
     Automation::AutomationProperties::SetName(button, tile->name);
     ShowMenuOnClick(button, tile);
     return button;
@@ -171,8 +175,8 @@ FrameworkElement HubTiles::CreateHeading(const Tile& tile)
 
 FrameworkElement HubTiles::CreateClock(const Tile& tile)
 {
-    const auto time = CreateText({}, L"HubTimeStyle");
-    const auto date = CreateText({}, L"HubDateStyle");
+    const auto time = slipway::CreateText({}, L"HubTimeStyle");
+    const auto date = slipway::CreateText({}, L"HubDateStyle");
     StackPanel lines;
     lines.Children().Append(time);
     lines.Children().Append(date);
@@ -180,7 +184,7 @@ FrameworkElement HubTiles::CreateClock(const Tile& tile)
     Viewbox box;
     box.Child(lines);
     Button button;
-    button.Style(ThemeResource<Style>(L"HubTileStyle"));
+    button.Style(slipway::ThemeResource<Style>(L"HubTileStyle"));
     button.Content(box);
     Automation::AutomationProperties::SetName(button, CurrentTexts().clock());
     ShowMenuOnClick(button, tile);
@@ -193,9 +197,9 @@ void HubTiles::ShowTime()
 {
     using winrt::Windows::Globalization::DateTimeFormatting::DateTimeFormatter;
     const auto now = winrt::clock::now();
-    const DateTimeFormatter longDate{L"longdate", {CurrentLanguage().tag}};
+    const DateTimeFormatter longDate{L"longdate", {slipway::CurrentLanguage().tag}};
     const DateTimeFormatter shortDate{L"dayofweek.abbreviated month.abbreviated day",
-                                      {CurrentLanguage().tag}};
+                                      {slipway::CurrentLanguage().tag}};
     std::erase_if(m_clocks, [&](const Clock& clock) {
         const auto time = clock.time.get();
         const auto date = clock.date.get();
@@ -212,7 +216,7 @@ void HubTiles::ShowTime()
 FrameworkElement HubTiles::CreateNote(const Tile& tile)
 {
     TextBox text;
-    text.Style(ThemeResource<Style>(L"HubNoteStyle"));
+    text.Style(slipway::ThemeResource<Style>(L"HubNoteStyle"));
     text.PlaceholderText(CurrentTexts().noteHint());
     text.Text(tile->name);
     Automation::AutomationProperties::SetName(text, CurrentTexts().note());
@@ -234,10 +238,10 @@ FrameworkElement HubTiles::CreateNote(const Tile& tile)
 FrameworkElement HubTiles::CreateDrives(const Tile& tile)
 {
     const auto layout = winrt::make_self<EntryGridLayout>();
-    layout->Arrange({.height = ThemeResource<double>(L"DrivePaddingHeight") +
-                               ThemeResource<double>(L"DriveBarHeight") +
-                               ThemeResource<double>(L"DriveTextHeight"),
-                     .rowSpacing = ThemeResource<double>(L"SidebarSpacing"),
+    layout->Arrange({.height = slipway::ThemeResource<double>(L"DrivePaddingHeight") +
+                               slipway::ThemeResource<double>(L"DriveBarHeight") +
+                               slipway::ThemeResource<double>(L"DriveTextHeight"),
+                     .rowSpacing = slipway::ThemeResource<double>(L"SidebarSpacing"),
                      .isSingleColumn = true},
                     m_scale);
     ItemsRepeater drives;
@@ -271,8 +275,8 @@ FrameworkElement HubTiles::CreateDrives(const Tile& tile)
 FrameworkElement HubTiles::CreateRecent(const Tile& tile)
 {
     StackPanel lines;
-    m_hub->FindRecent([weakSelf = std::weak_ptr{m_self},
-                       weakLines = winrt::make_weak(lines)](const Result<std::vector<HubItem>>& items) {
+    m_hub->FindRecent([weakSelf = std::weak_ptr{m_self}, weakLines = winrt::make_weak(lines)](
+                          const slipway::Result<std::vector<HubItem>>& items) {
         const auto self = weakSelf.lock();
         const auto target = weakLines.get();
         if (self && target)
@@ -283,20 +287,20 @@ FrameworkElement HubTiles::CreateRecent(const Tile& tile)
     return CreateWidget(tile, Icon::Recent, CurrentTexts().recent(), CreateScroller(lines));
 }
 
-void HubTiles::ShowRecent(StackPanel const& lines, const Result<std::vector<HubItem>>& items)
+void HubTiles::ShowRecent(StackPanel const& lines, const slipway::Result<std::vector<HubItem>>& items)
 {
     if (!items.HasValue() || items.Value().empty())
     {
-        lines.Children().Append(CreateText(
+        lines.Children().Append(slipway::CreateText(
             items.HasValue() ? CurrentTexts().nothingRecent() : items.Error().Message(), L"HubHintStyle"));
         return;
     }
     for (const HubItem& item : items.Value())
     {
         Button line;
-        line.Style(ThemeResource<Style>(L"HubLineStyle"));
-        line.Content(CreateLine(CreateIconOf(item, ThemeResource<double>(L"RowIconSize")),
-                                CreateText(item.name, L"HubTextStyle")));
+        line.Style(slipway::ThemeResource<Style>(L"HubLineStyle"));
+        line.Content(CreateLine(CreateIconOf(item, slipway::ThemeResource<double>(L"RowIconSize")),
+                                slipway::CreateText(item.name, L"HubTextStyle")));
         Automation::AutomationProperties::SetName(line, item.name);
         ToolTipService::SetToolTip(line, winrt::box_value(item.target));
         OpenOnClick(line, item);
@@ -304,19 +308,38 @@ void HubTiles::ShowRecent(StackPanel const& lines, const Result<std::vector<HubI
     }
 }
 
-FrameworkElement HubTiles::CreateWidget(const Tile& tile, Icon icon, const wchar_t* title,
+FrameworkElement HubTiles::CreateSystem(const Tile& tile)
+{
+    StackPanel rows;
+    const auto scroller = CreateScroller(rows);
+    ShowSystemValues(rows, scroller, tile->system, m_services.errors);
+    const Texts& texts = CurrentTexts();
+    if (tile->system.hasTitle)
+    {
+        return CreateWidget(tile, Icon::System, texts.system(), scroller);
+    }
+    // Without the title, the whole tile opens the menu.
+    Button button;
+    button.Style(slipway::ThemeResource<Style>(L"HubTileStyle"));
+    button.Content(scroller);
+    Automation::AutomationProperties::SetName(button, texts.system());
+    ShowMenuOnClick(button, tile);
+    return button;
+}
+
+FrameworkElement HubTiles::CreateWidget(const Tile& tile, slipway::IconName icon, const wchar_t* title,
                                         FrameworkElement const& content) const
 {
     Button heading;
-    heading.Style(ThemeResource<Style>(L"HubLineStyle"));
-    heading.Content(CreateLine(CreateIcon(m_services.icons.Get(icon), L"RowIconSize"),
-                               CreateText(title, L"HubTitleStyle")));
+    heading.Style(slipway::ThemeResource<Style>(L"HubLineStyle"));
+    heading.Content(CreateLine(slipway::CreateIcon(m_services.icons.Get(icon), L"RowIconSize"),
+                               slipway::CreateText(title, L"HubTitleStyle")));
     Automation::AutomationProperties::SetName(heading, title);
     ShowMenuOnClick(heading, tile);
 
     Grid inside;
-    inside.Margin(ThemeResource<Thickness>(L"HubWidgetPadding"));
-    inside.RowSpacing(ThemeResource<double>(L"HubLineSpacing"));
+    inside.Margin(slipway::ThemeResource<Thickness>(L"HubWidgetPadding"));
+    inside.RowSpacing(slipway::ThemeResource<double>(L"HubLineSpacing"));
     AddRow(inside, GridUnitType::Auto);
     AddRow(inside, GridUnitType::Star);
     Grid::SetRow(content, 1);
@@ -324,7 +347,7 @@ FrameworkElement HubTiles::CreateWidget(const Tile& tile, Icon icon, const wchar
     inside.Children().Append(content);
 
     Border plate;
-    plate.Style(ThemeResource<Style>(L"HubPlateStyle"));
+    plate.Style(slipway::ThemeResource<Style>(L"HubPlateStyle"));
     Grid widget;
     widget.Children().Append(plate);
     widget.Children().Append(inside);
@@ -352,15 +375,15 @@ FrameworkElement HubTiles::CreateIconOf(const HubItem& item, double size)
     {
         const auto own = m_services.icons.ForOwnImage(item.icon);
         image.Source(own ? own : m_services.icons.Get(Icon::Website));
-        if (own)
+        if (own && m_services.icons.NeedsPlate(item.icon))
         {
             Border plate;
-            plate.Style(ThemeResource<Style>(L"HubWebsiteIconStyle"));
+            plate.Style(slipway::ThemeResource<Style>(L"HubWebsiteIconStyle"));
             plate.Child(image);
             return plate;
         }
     }
-    else if (const auto icon = m_services.icons.ForFile({.name = std::wstring{NameIn(item.target)}}))
+    else if (const auto icon = m_services.icons.ForFile({.name = std::wstring{slipway::NameIn(item.target)}}))
     {
         image.Source(icon);
     }
@@ -379,14 +402,15 @@ void HubTiles::LoadShellIcon(Image const& image, const std::wstring& path)
     m_services.thumbnails.Request(
         request, m_loading.get_token(),
         [weakImage = winrt::make_weak(image), dispatcher = m_dispatcher, &errors = m_services.errors,
-         fallback = m_services.icons.Get(Icon::File)](Result<std::shared_ptr<const Thumbnail>> result) {
-            PostToUiThread(dispatcher, [weakImage, &errors, fallback, result = std::move(result)] {
+         fallback =
+             m_services.icons.Get(Icon::File)](slipway::Result<std::shared_ptr<const Thumbnail>> result) {
+            slipway::PostToUiThread(dispatcher, [weakImage, &errors, fallback, result = std::move(result)] {
                 errors.Guard(ErrorContext, [&] {
                     if (const auto target = weakImage.get())
                     {
                         // Without the file, for example because it was deleted, it gets a plain symbol. The
                         // user learns why when opening it.
-                        target.Source(result.HasValue() ? CreateBitmap(*result.Value()) : fallback);
+                        target.Source(result.HasValue() ? slipway::CreateBitmap(*result.Value()) : fallback);
                     }
                 });
             });
@@ -405,8 +429,9 @@ void HubTiles::OpenOnClick(Button const& button, const HubItem& item) const
     });
     if (item.kind == HubItemKind::Folder)
     {
-        OnMiddleClick(button, m_services.errors,
-                      [open = m_actions.openInBackground, path = item.target](auto&&) { open(path); });
+        slipway::OnMiddleClick(
+            button, m_services.errors,
+            [open = m_actions.openInBackground, path = item.target](auto&&) { open(path); });
     }
 }
 

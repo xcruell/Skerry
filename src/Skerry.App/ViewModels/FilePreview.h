@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Domain/FileItem.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
@@ -21,7 +21,7 @@ public:
         double height{};
         std::wstring text;
         // Of the original, if it is an image.
-        std::optional<PixelSize> imageSize;
+        std::optional<slipway::PixelSize> imageSize;
         // Why there is no preview. Empty if everything is fine.
         std::wstring problem;
     };
@@ -34,7 +34,7 @@ public:
     };
     using Shown = std::function<void(Content)>;
 
-    FilePreview(ThumbnailService& thumbnails, IconProvider& icons, ErrorReporter& errors);
+    FilePreview(ThumbnailService& thumbnails, IconProvider& icons, slipway::ErrorReporter& errors);
     FilePreview(const FilePreview&) = delete;
     FilePreview& operator=(const FilePreview&) = delete;
 
@@ -55,11 +55,11 @@ private:
     // longestSide is in physical pixels.
     void LoadImage(Request request, int longestSide);
     void Show(const Request& request, int longestSide,
-              const Result<std::shared_ptr<const Thumbnail>>& result);
+              const slipway::Result<std::shared_ptr<const Thumbnail>>& result);
 
     ThumbnailService& m_thumbnails;
     IconProvider& m_icons;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
 };
 
 } // namespace skerry

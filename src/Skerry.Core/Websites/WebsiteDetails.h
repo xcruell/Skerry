@@ -4,8 +4,8 @@
 #include <stop_token>
 #include <string>
 
-#include "Domain/Result.h"
-#include "Platform/ShellThread.h"
+#include "Slipway.Core/Domain/Result.h"
+#include "Slipway.Core/Platform/ShellThread.h"
 #include "Shell/IconStore.h"
 #include "Websites/WebAddress.h"
 
@@ -19,17 +19,18 @@ class WebsiteDetails
 public:
     // Gets the name of the icon in the store, or the name of the website. Runs on the given thread, or never
     // if stop is requested before.
-    using Completion = std::function<void(Result<std::wstring> name)>;
+    using Completion = std::function<void(slipway::Result<std::wstring> name)>;
 
-    WebsiteDetails(ShellThread& thread, const IconStore& store) noexcept;
+    WebsiteDetails(slipway::ShellThread& thread, const IconStore& store) noexcept;
 
     void LoadIcon(WebAddress address, std::stop_token stop, Completion completed) const;
     void LoadName(WebAddress address, std::stop_token stop, Completion completed) const;
 
 private:
-    void Load(std::function<Result<std::wstring>()> fetch, std::stop_token stop, Completion completed) const;
+    void Load(std::function<slipway::Result<std::wstring>()> fetch, std::stop_token stop,
+              Completion completed) const;
 
-    ShellThread& m_thread;
+    slipway::ShellThread& m_thread;
     const IconStore& m_store;
 };
 

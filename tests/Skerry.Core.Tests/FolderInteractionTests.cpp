@@ -8,7 +8,7 @@
 
 #include "Domain/DropAction.h"
 #include "Domain/EntryGrid.h"
-#include "Domain/FileName.h"
+#include "Slipway.Core/Domain/FileName.h"
 #include "Domain/PathMap.h"
 #include "Domain/TypeAhead.h"
 
@@ -166,7 +166,7 @@ public:
 TEST_CLASS(TypeAheadTests)
 {
 public:
-    static constexpr std::array Names{L"Apfel", L"Banane", L"Beere", L"birne", L"Öl"};
+    static constexpr std::array Names{L"Apple", L"Banana", L"Berry", L"birch", L"Öl"};
 
     TypeAhead typing;
     TypeAhead::Time now{};
@@ -257,21 +257,21 @@ TEST_CLASS(SearchTests)
 public:
     TEST_METHOD(IgnoresCaseAndSurroundingSpaces)
     {
-        Assert::IsTrue(MatchesSearch(L"Übersicht 2026.PDF", L"  übersicht "));
-        Assert::IsTrue(MatchesSearch(L"Bild.png", L".PNG"));
-        Assert::IsFalse(MatchesSearch(L"Bild.png", L"jpg"));
+        Assert::IsTrue(slipway::MatchesSearch(L"Übersicht 2026.PDF", L"  übersicht "));
+        Assert::IsTrue(slipway::MatchesSearch(L"Picture.png", L".PNG"));
+        Assert::IsFalse(slipway::MatchesSearch(L"Picture.png", L"jpg"));
     }
 
     TEST_METHOD(NeedsAllWords)
     {
-        Assert::IsTrue(MatchesSearch(L"Foto Urlaub 2026.jpg", L"2026 foto"));
-        Assert::IsFalse(MatchesSearch(L"Foto Urlaub 2025.jpg", L"2026 foto"));
+        Assert::IsTrue(slipway::MatchesSearch(L"Photo Holiday 2026.jpg", L"2026 photo"));
+        Assert::IsFalse(slipway::MatchesSearch(L"Photo Holiday 2025.jpg", L"2026 photo"));
     }
 
     TEST_METHOD(EmptySearchFindsEverything)
     {
-        Assert::IsTrue(MatchesSearch(L"a", L""));
-        Assert::IsTrue(MatchesSearch(L"a", L"   "));
+        Assert::IsTrue(slipway::MatchesSearch(L"a", L""));
+        Assert::IsTrue(slipway::MatchesSearch(L"a", L"   "));
     }
 };
 

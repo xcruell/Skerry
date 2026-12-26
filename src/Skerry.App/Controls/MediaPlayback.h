@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
 #include "Domain/FileItemFormatter.h"
 #include "Themes/IconProvider.h"
@@ -16,11 +16,11 @@ public:
     struct Actions
     {
         // Gets the size of the picture, and nothing for a sound.
-        std::function<void(std::optional<PixelSize>)> opened;
+        std::function<void(std::optional<slipway::PixelSize>)> opened;
         std::function<void()> failed;
     };
 
-    MediaPlayback(UserSettings& settings, IconProvider& icons, ErrorReporter& errors);
+    MediaPlayback(UserSettings& settings, IconProvider& icons, slipway::ErrorReporter& errors);
     ~MediaPlayback();
     // Call it once, directly after the constructor.
     void Connect(Actions actions);
@@ -50,12 +50,12 @@ private:
     void SetVolume(double volume);
     void ShowState();
     void ShowSound();
-    void SetButton(Button const& button, Icon icon, const wchar_t* name);
+    void SetButton(Button const& button, slipway::IconName icon, const wchar_t* name);
     [[nodiscard]] bool IsPlaying() const;
 
     UserSettings& m_settings;
     IconProvider& m_icons;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     Actions m_actions;
     Player m_player{nullptr};
     bool m_isMuted{};

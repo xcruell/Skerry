@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "Domain/FileItem.h"
-#include "Domain/Result.h"
+#include "Slipway.Core/Domain/Result.h"
 
 namespace skerry
 {
@@ -23,8 +23,8 @@ namespace skerry
 
 // The indexes of all entries whose name changes, in an order in which none of them meets an entry that still
 // has the name. others are the names of the remaining entries of the folder.
-[[nodiscard]] Result<std::vector<size_t>> OrderRenamings(const std::vector<FileItem>& items,
-                                                         const std::vector<std::wstring>& newNames,
-                                                         const std::vector<std::wstring>& others);
+[[nodiscard]] slipway::Result<std::vector<size_t>> OrderRenamings(const std::vector<FileItem>& items,
+                                                                  const std::vector<std::wstring>& newNames,
+                                                                  const std::vector<std::wstring>& others);
 
 } // namespace skerry

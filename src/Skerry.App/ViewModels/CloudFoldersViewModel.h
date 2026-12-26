@@ -2,7 +2,7 @@
 
 #include <winrt/Skerry.h>
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
 #include "FileSystem/DirectoryReader.h"
 #include "FileSystem/DirectoryWatcher.h"
@@ -27,7 +27,7 @@ public:
     using ChangedHandler = winrt::delegate<>;
 
     CloudFoldersViewModel(DirectoryReader reader, ThumbnailService& thumbnails, IconProvider& icons,
-                          FolderLooks& looks, UserSettings& settings, ErrorReporter& errors);
+                          FolderLooks& looks, UserSettings& settings, slipway::ErrorReporter& errors);
     ~CloudFoldersViewModel();
 
     // CloudEntryViewModel. The list reports its changes itself.
@@ -66,8 +66,8 @@ private:
     };
     struct Outcome
     {
-        std::optional<Result<DirectoryWatcher>> watcher;
-        std::optional<Result<std::vector<FileItem>>> content;
+        std::optional<slipway::Result<DirectoryWatcher>> watcher;
+        std::optional<slipway::Result<std::vector<FileItem>>> content;
         std::exception_ptr unexpectedError;
     };
 
@@ -94,7 +94,8 @@ private:
     [[nodiscard]] IconProvider::ImageSource IconOf(const CloudEntry& entry);
     // Null until the icon has arrived.
     [[nodiscard]] IconProvider::ImageSource TypeIcon(const std::wstring& path);
-    void ShowTypeIcon(const std::wstring& extension, const Result<std::shared_ptr<const Thumbnail>>& icon);
+    void ShowTypeIcon(const std::wstring& extension,
+                      const slipway::Result<std::shared_ptr<const Thumbnail>>& icon);
     void ShowIcons();
 
     DirectoryReader m_reader;
@@ -104,7 +105,7 @@ private:
     winrt::event_token m_looksChanged;
     UserSettings& m_settings;
     HiddenEntries m_hidden;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
     // Programs that synchronize change many files in a row.
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_changeTimer;

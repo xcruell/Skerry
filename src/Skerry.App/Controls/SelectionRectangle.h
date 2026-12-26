@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Domain/EntryGrid.h"
 
 namespace skerry
@@ -29,6 +29,6 @@ struct SelectionRectangleHost
 // rectangle, and has to lie in a Canvas that covers list.
 void EnableSelectionRectangle(winrt::Microsoft::UI::Xaml::Controls::ItemsView const& list,
                               winrt::Microsoft::UI::Xaml::FrameworkElement const& frame,
-                              ErrorReporter& errors, SelectionRectangleHost host);
+                              slipway::ErrorReporter& errors, SelectionRectangleHost host);
 
 } // namespace skerry

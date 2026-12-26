@@ -2,7 +2,7 @@
 
 #include <winrt/Skerry.h>
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Domain/NavigationHistory.h"
 #include "Domain/SortOrder.h"
 #include "FileSystem/DirectoryReader.h"
@@ -33,12 +33,12 @@ public:
         winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::IInspectable>;
     using ChangedHandler = winrt::delegate<>;
 
-    FolderViewModel(FolderPath start, const DirectoryReader& reader, ThumbnailService& thumbnails,
+    FolderViewModel(slipway::FolderPath start, const DirectoryReader& reader, ThumbnailService& thumbnails,
                     FileLauncher& launcher, FolderArrangements& arrangements, FolderLooks& looks,
-                    IconProvider& icons, ErrorReporter& errors);
+                    IconProvider& icons, slipway::ErrorReporter& errors);
     ~FolderViewModel();
 
-    [[nodiscard]] const FolderPath& Folder() const noexcept;
+    [[nodiscard]] const slipway::FolderPath& Folder() const noexcept;
     [[nodiscard]] FolderState State() const noexcept;
     // Reports small changes itself. Replaced as a whole for another folder and after big changes.
     [[nodiscard]] ItemList Items() const;
@@ -57,7 +57,7 @@ public:
     void GoUp();
     // address is what the user typed.
     void GoTo(std::wstring_view address);
-    void GoTo(FolderPath folder);
+    void GoTo(slipway::FolderPath folder);
     void Refresh();
 
     // Shows only entries whose names contain the words. Empty again for another folder.
@@ -66,7 +66,7 @@ public:
     // Whether more entries from subfolders may follow.
     [[nodiscard]] bool IsSearching() const noexcept;
     // Of an entry of the list. The search also shows those of subfolders.
-    [[nodiscard]] FolderPath FolderOf(const FileItem& item) const;
+    [[nodiscard]] slipway::FolderPath FolderOf(const FileItem& item) const;
     [[nodiscard]] std::wstring PathOf(const FileItem& item) const;
     [[nodiscard]] std::wstring PathOf(winrt::Skerry::FileItemViewModel const& item) const;
     // Shows the folder of an entry that the search has found, and selects the entry there.
@@ -98,7 +98,7 @@ public:
     void ShowNotice(std::wstring notice);
 
     // Both can be called on any thread, and do nothing after the window was closed. intro says what failed.
-    [[nodiscard]] std::function<void(const FileError&)> NoticeOnFailure(std::wstring intro);
+    [[nodiscard]] std::function<void(const slipway::FileError&)> NoticeOnFailure(std::wstring intro);
     [[nodiscard]] std::function<void()> ReloadAfterwards();
 
     // Shows a folder, or opens a file in its default program.
@@ -129,13 +129,13 @@ private:
     };
     struct Outcome
     {
-        std::optional<Result<Content>> content;
+        std::optional<slipway::Result<Content>> content;
         // Empty if there already is one, or none is needed.
-        std::optional<Result<DirectoryWatcher>> watcher;
+        std::optional<slipway::Result<DirectoryWatcher>> watcher;
         std::exception_ptr unexpectedError;
     };
 
-    void Visit(FolderPath folder);
+    void Visit(slipway::FolderPath folder);
     void Load();
     void ReadAgain();
     void ClearSearch();
@@ -144,8 +144,8 @@ private:
     void StopSearch();
     static winrt::fire_and_forget SearchInBackground(
         winrt::weak_ref<FolderViewModel> weakSelf,
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, FolderSearch search, FolderPath folder,
-        std::wstring query, std::stop_token stop);
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, FolderSearch search,
+        slipway::FolderPath folder, std::wstring query, std::stop_token stop);
     void AddFound(std::vector<FileItem> items);
     void FinishSearch(const FolderSearch::Summary& summary);
     void ShowFound();
@@ -167,9 +167,10 @@ private:
     static winrt::fire_and_forget LoadInBackground(
         winrt::weak_ref<FolderViewModel> weakSelf,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, DirectoryReader reader,
-        FolderPath folder, SortOrder order, std::stop_token stop, bool isReload, bool needsWatcher);
-    static std::optional<Result<Content>> ReadContent(const DirectoryReader& reader, const FolderPath& folder,
-                                                      SortOrder order, std::stop_token stop);
+        slipway::FolderPath folder, SortOrder order, std::stop_token stop, bool isReload, bool needsWatcher);
+    static std::optional<slipway::Result<Content>> ReadContent(const DirectoryReader& reader,
+                                                               const slipway::FolderPath& folder,
+                                                               SortOrder order, std::stop_token stop);
     void Finish(Outcome outcome);
     // Shows a notice if watching has failed.
     void KeepWatcher(Outcome& outcome);
@@ -183,7 +184,7 @@ private:
     FolderArrangements& m_arrangements;
     FolderLooks& m_looks;
     IconProvider& m_icons;
-    ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
 
     NavigationHistory m_history;

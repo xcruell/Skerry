@@ -2,7 +2,7 @@
 
 #include "AddressBarView.g.h"
 
-#include "Composition/ErrorReporter.h"
+#include "Slipway/Composition/ErrorReporter.h"
 #include "Controls/FileDrag.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/FolderTabs.h"
@@ -13,12 +13,14 @@ namespace winrt::Skerry::implementation
 struct AddressBarView : AddressBarViewT<AddressBarView>
 {
     // leave moves the focus to the entries of the folder.
-    AddressBarView(skerry::FolderTabs::Tab tab, skerry::IconProvider& icons, skerry::ErrorReporter& errors,
+    AddressBarView(skerry::FolderTabs::Tab tab, skerry::IconProvider& icons, slipway::ErrorReporter& errors,
                    std::function<void()> leave);
     ~AddressBarView();
 
     void InitializeComponent();
     void FocusAddress();
+    // Call it after they have changed.
+    void ShowShortcuts();
 
 private:
     void ConnectAddressBox();
@@ -26,8 +28,8 @@ private:
     // Leaves out the first folders if there is no space for all.
     void ArrangeCrumbs();
     void ShowHiddenFolders(Microsoft::UI::Xaml::FrameworkElement const& owner);
-    void Open(const skerry::FolderPath& folder);
-    void OpenInNewTab(const skerry::FolderPath& folder) const;
+    void Open(const slipway::FolderPath& folder);
+    void OpenInNewTab(const slipway::FolderPath& folder) const;
     // Files can be dropped onto every folder that is visible.
     std::optional<skerry::DropOffer> OfferDrop(Microsoft::UI::Xaml::DragEventArgs const& args,
                                                const skerry::DraggedFiles& files);
@@ -42,12 +44,13 @@ private:
     com_ptr<skerry::FolderViewModel> m_folder;
     const skerry::CommandRegistry& m_commands;
     skerry::IconProvider& m_icons;
-    skerry::ErrorReporter& m_errors;
+    slipway::ErrorReporter& m_errors;
     std::function<void()> m_leave;
+    std::vector<std::pair<Microsoft::UI::Xaml::Controls::Button, slipway::CommandName>> m_buttons;
     std::vector<std::function<void()>> m_commandUpdates;
     event_token m_folderChanged;
     // The first child of Crumbs is the button for the folders that are left out. The others belong to these.
-    std::vector<skerry::FolderPath> m_trail;
+    std::vector<slipway::FolderPath> m_trail;
     size_t m_firstCrumb{};
 };
 

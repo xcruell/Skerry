@@ -52,7 +52,7 @@ private:
     void RaiseThumbnailChanged();
 
     skerry::FileItem m_item;
-    std::optional<skerry::PixelSize> m_imageSize;
+    std::optional<slipway::PixelSize> m_imageSize;
     bool m_hasThumbnailFailed{};
     Microsoft::UI::Xaml::Media::ImageSource m_thumbnail{nullptr};
     double m_thumbnailWidth{};

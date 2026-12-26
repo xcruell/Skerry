@@ -1,9 +1,9 @@
 #include "pch.h"
 #include "Controls/SectionResizing.h"
 
-#include "Controls/CommandMenu.h"
-#include "Language/Language.h"
-#include "Themes/ThemeResource.h"
+#include "Slipway/Controls/CommandMenu.h"
+#include "Language/Texts.h"
+#include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
 {
@@ -23,7 +23,7 @@ constexpr const wchar_t* ErrorContext = L"Section height";
 
 SectionResizing::SectionResizing(winrt::com_ptr<winrt::Skerry::implementation::SectionStack> stack,
                                  std::vector<Section> sections, UserSettings& settings, IconProvider& icons,
-                                 ErrorReporter& errors)
+                                 slipway::ErrorReporter& errors)
     : m_stack{std::move(stack)}, m_sections{std::move(sections)}, m_settings{settings}, m_icons{icons},
       m_errors{errors}
 {
@@ -164,25 +164,25 @@ void SectionResizing::Release(size_t index, bool isFree)
 void SectionResizing::ShowMenu(size_t index, std::optional<winrt::Windows::Foundation::Point> position)
 {
     const Texts& texts = CurrentTexts();
-    const auto action = [&](const wchar_t* name, Icon icon, bool isAvailable,
+    const auto action = [&](const wchar_t* name, slipway::IconName icon, bool isAvailable,
                             std::function<void(SectionResizing&)> run) {
-        return Command{.id = std::nullopt,
-                       .name = name,
-                       .shortcut = std::nullopt,
-                       .canExecute = [isAvailable] { return isAvailable; },
-                       .execute =
-                           [weakSelf = weak_from_this(), run = std::move(run)] {
-                               if (const auto self = weakSelf.lock())
-                               {
-                                   run(*self);
-                               }
-                           },
-                       .isChecked = [] { return false; },
-                       .icon = icon};
+        return slipway::Command{.id = std::nullopt,
+                                .name = name,
+                                .shortcut = std::nullopt,
+                                .canExecute = [isAvailable] { return isAvailable; },
+                                .execute =
+                                    [weakSelf = weak_from_this(), run = std::move(run)] {
+                                        if (const auto self = weakSelf.lock())
+                                        {
+                                            run(*self);
+                                        }
+                                    },
+                                .isChecked = [] { return false; },
+                                .icon = icon};
     };
     const bool isFree = IsFree(index);
     const auto target = TargetOf(index);
-    CommandMenu menu{m_icons, m_errors};
+    slipway::CommandMenu menu{m_icons, m_errors};
     menu.Add(action(isFree ? texts.lockHeight() : texts.unlockHeight(), isFree ? Icon::Lock : Icon::Edit,
                     target.has_value(), [index, isFree](SectionResizing& self) {
                         self.Release(index, !isFree);
@@ -201,10 +201,10 @@ SectionResizing::Frame SectionResizing::CreateFrame(size_t index)
 {
     const Texts& texts = CurrentTexts();
     Border border;
-    border.Style(ThemeResource<Style>(L"SectionFrameStyle"));
+    border.Style(slipway::ThemeResource<Style>(L"SectionFrameStyle"));
     border.IsHitTestVisible(false);
     Primitives::Thumb grip;
-    grip.Style(ThemeResource<Style>(L"SectionGripStyle"));
+    grip.Style(slipway::ThemeResource<Style>(L"SectionGripStyle"));
     Automation::AutomationProperties::SetName(grip, texts.dragHeight());
     ToolTipService::SetToolTip(grip, winrt::box_value(winrt::hstring{texts.dragHeight()}));
     // See SplitPanes.
@@ -249,7 +249,7 @@ SectionResizing::Frame SectionResizing::CreateFrame(size_t index)
             args.Handled(true);
             guarded([&](SectionResizing& self) {
                 start(self);
-                const double step = ThemeResource<double>(L"SectionKeyStep");
+                const double step = slipway::ThemeResource<double>(L"SectionKeyStep");
                 self.Drag(index, movement->startHeight, isUp ? -step : step);
             });
         }
@@ -278,7 +278,7 @@ void SectionResizing::Drag(size_t index, double startHeight, double distance)
         const bool counts = other != *target && m_sections[other].height;
         others += counts ? m_sections[other].root.ActualHeight() : 0;
     }
-    const double smallest = ThemeResource<double>(L"SidebarSectionMinHeight");
+    const double smallest = slipway::ThemeResource<double>(L"SidebarSectionMinHeight");
     const double largest =
         std::max(smallest, m_stack->ActualHeight() - others - (IsFillerVisible() ? smallest : 0));
     const double height =

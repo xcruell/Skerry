@@ -2,7 +2,7 @@
 
 #include <functional>
 
-#include "Platform/ShellThread.h"
+#include "Slipway.Core/Platform/ShellThread.h"
 #include "Shell/ShellMenu.h"
 
 namespace skerry
@@ -13,15 +13,15 @@ class ShellContextMenu
 {
 public:
     // The thread is busy while the menu is open.
-    explicit ShellContextMenu(ShellThread& thread) noexcept;
+    explicit ShellContextMenu(slipway::ShellThread& thread) noexcept;
 
     using Request = ShellMenuRequest;
     // completed runs on the shell thread, after the chosen command has finished. It receives false if the
     // user chose none.
-    void Show(Request request, std::function<void(Result<bool>)> completed);
+    void Show(Request request, std::function<void(slipway::Result<bool>)> completed);
 
 private:
-    ShellThread& m_thread;
+    slipway::ShellThread& m_thread;
 };
 
 } // namespace skerry
