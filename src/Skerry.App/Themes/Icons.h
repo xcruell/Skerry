@@ -14,6 +14,8 @@ inline constexpr slipway::IconName Up{L"custom/arrow-up"};
 inline constexpr slipway::IconName View{L"fluent-color/apps-list-detail"};
 inline constexpr slipway::IconName NewFolder{L"custom/folder-add"};
 inline constexpr slipway::IconName Rename{L"custom/rename"};
+inline constexpr slipway::IconName BulkRename{L"fluent-color/text-edit-style"};
+inline constexpr slipway::IconName Archive{L"custom/folder-zip"};
 inline constexpr slipway::IconName OpenWith{L"fluent-color/apps"};
 inline constexpr slipway::IconName Pin{L"fluent-color/pin"};
 inline constexpr slipway::IconName Unpin{L"custom/pin-off"};

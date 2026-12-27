@@ -18,6 +18,8 @@ public:
     // Returns nothing if the caller requested to stop.
     [[nodiscard]] std::optional<slipway::Result<std::vector<FileItem>>> Read(
         const slipway::FolderPath& folder, std::stop_token stop) const;
+    // One file or folder. Not for drives and shares, which are no entries of a folder.
+    [[nodiscard]] slipway::Result<FileItem> ReadEntry(const std::wstring& path) const;
 };
 
 } // namespace skerry

@@ -20,13 +20,20 @@
   <Import Project="$(RepoRoot)Cpp.Common.props" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(RepoRoot)external\miniz;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>MINIZ_NO_STDIO;MINIZ_NO_ZLIB_COMPATIBLE_NAMES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.ImplementationLibrary" Version="1.0.260126.7" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Archives\ArchiveService.h" />
+    <ClInclude Include="Archives\ByteProgress.h" />
+    <ClInclude Include="Archives\ZipFormat.h" />
+    <ClInclude Include="Archives\ZipPacking.h" />
+    <ClInclude Include="Archives\ZipUnpacking.h" />
+    <ClInclude Include="FileSystem\EntryDetails.h" />
     <ClInclude Include="Domain\DropAction.h" />
     <ClInclude Include="Domain\BatchNames.h" />
     <ClInclude Include="Domain\EntryGrid.h" />
@@ -85,6 +92,18 @@
     <ClInclude Include="Websites\WebsiteDetails.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Archives\ArchiveService.cpp" />
+    <ClCompile Include="Archives\ByteProgress.cpp" />
+    <ClCompile Include="Archives\ZipFormat.cpp" />
+    <ClCompile Include="Archives\ZipPacking.cpp" />
+    <ClCompile Include="Archives\ZipUnpacking.cpp" />
+    <!-- Not our code, so our rules for warnings do not apply. -->
+    <ClCompile Include="$(RepoRoot)external\miniz\miniz.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="FileSystem\EntryDetails.cpp" />
     <ClCompile Include="Domain\DropAction.cpp" />
     <ClCompile Include="Domain\BatchNames.cpp" />
     <ClCompile Include="Domain\EntryGrid.cpp" />
@@ -117,6 +136,18 @@
     <ClCompile Include="Language\Italian.cpp" />
     <ClCompile Include="Language\Japanese.cpp" />
     <ClCompile Include="Language\Korean.cpp" />
+    <ClCompile Include="Language\Polish.cpp" />
+    <ClCompile Include="Language\Dutch.cpp" />
+    <ClCompile Include="Language\Turkish.cpp" />
+    <ClCompile Include="Language\Ukrainian.cpp" />
+    <ClCompile Include="Language\Swedish.cpp" />
+    <ClCompile Include="Language\Czech.cpp" />
+    <ClCompile Include="Language\Norwegian.cpp" />
+    <ClCompile Include="Language\Finnish.cpp" />
+    <ClCompile Include="Language\Romanian.cpp" />
+    <ClCompile Include="Language\Indonesian.cpp" />
+    <ClCompile Include="Language\Vietnamese.cpp" />
+    <ClCompile Include="Language\Hungarian.cpp" />
     <ClCompile Include="Language\Portuguese.cpp" />
     <ClCompile Include="Language\Russian.cpp" />
     <ClCompile Include="Language\Spanish.cpp" />

@@ -1,0 +1,16 @@
+namespace Skerry
+{
+    // One line of the preview of new names.
+    [default_interface]
+    runtimeclass RenameRowViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        Microsoft.UI.Xaml.Media.ImageSource Icon { get; };
+        String OldName { get; };
+        // Only one of them is filled.
+        String ChangedName { get; };
+        String SameName { get; };
+        // Why the new name is not possible.
+        String Problem { get; };
+        Boolean HasProblem { get; };
+    }
+}

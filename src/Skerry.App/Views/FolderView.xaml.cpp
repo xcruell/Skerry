@@ -37,9 +37,14 @@ FolderView::FolderView(skerry::FolderTabs::Tab tab, skerry::ViewOptions& options
 
 FolderView::~FolderView()
 {
-    m_folder->Changed(m_folderChanged);
-    m_files->Changed(m_filesChanged);
-    m_shortcuts.Changed(m_shortcutsChanged);
+    Disconnect();
+}
+
+void FolderView::Disconnect()
+{
+    m_folder->Changed(std::exchange(m_folderChanged, {}));
+    m_files->Changed(std::exchange(m_filesChanged, {}));
+    m_shortcuts.Changed(std::exchange(m_shortcutsChanged, {}));
 }
 
 void FolderView::InitializeComponent()

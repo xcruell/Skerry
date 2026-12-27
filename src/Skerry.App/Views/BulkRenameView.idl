@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // The page that gives several files new names.
+    [default_interface]
+    runtimeclass BulkRenameView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

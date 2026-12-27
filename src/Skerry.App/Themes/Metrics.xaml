@@ -105,8 +105,17 @@
     <x:Double x:Key="MediaSmallStep">5</x:Double>
     <x:Double x:Key="MediaVolume">0.5</x:Double>
     <x:Double x:Key="MediaVolumeStep">0.05</x:Double>
-    <x:Double x:Key="BatchRenameWidth">440</x:Double>
-    <x:Double x:Key="BatchRenameListHeight">200</x:Double>
+    <x:Double x:Key="BulkRenameWidth">340</x:Double>
+    <!-- Below this width, the preview lies below the blocks. -->
+    <x:Double x:Key="BulkRenameWideMinWidth">640</x:Double>
+    <Thickness x:Key="BulkRenameMargin">24,4,24,0</Thickness>
+    <!-- For the scroll bar. -->
+    <Thickness x:Key="BulkRenameRulesMargin">0,0,14,0</Thickness>
+    <Thickness x:Key="BulkRenameBlockMargin">6,4,6,6</Thickness>
+    <Thickness x:Key="BulkRenameFooterMargin">24,12,24,16</Thickness>
+    <Thickness x:Key="RenameRowPadding">4,5,14,5</Thickness>
+    <x:Double x:Key="PropertiesWidth">460</x:Double>
+    <GridLength x:Key="PropertiesNameWidth">130</GridLength>
     <x:Double x:Key="LookSpacing">8</x:Double>
     <x:Double x:Key="ClashSpacing">14</x:Double>
 

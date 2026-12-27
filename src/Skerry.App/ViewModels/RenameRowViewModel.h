@@ -1,0 +1,36 @@
+#pragma once
+
+#include "RenameRowViewModel.g.h"
+
+#include "ViewModels/BulkRenaming.h"
+
+namespace winrt::Skerry::implementation
+{
+
+struct RenameRowViewModel : RenameRowViewModelT<RenameRowViewModel>
+{
+    RenameRowViewModel(const skerry::BulkRenaming::Entry& entry,
+                       Microsoft::UI::Xaml::Media::ImageSource icon);
+
+    // The new name of the same entry.
+    void Update(const skerry::BulkRenaming::Entry& entry);
+
+    Microsoft::UI::Xaml::Media::ImageSource Icon() const;
+    hstring OldName() const;
+    hstring ChangedName() const;
+    hstring SameName() const;
+    hstring Problem() const;
+    bool HasProblem() const noexcept;
+
+    event_token PropertyChanged(Microsoft::UI::Xaml::Data::PropertyChangedEventHandler const& handler);
+    void PropertyChanged(event_token const& token) noexcept;
+
+private:
+    Microsoft::UI::Xaml::Media::ImageSource m_icon;
+    std::wstring m_oldName;
+    std::wstring m_newName;
+    std::optional<slipway::FileErrorKind> m_problem;
+    event<Microsoft::UI::Xaml::Data::PropertyChangedEventHandler> m_propertyChanged;
+};
+
+} // namespace winrt::Skerry::implementation

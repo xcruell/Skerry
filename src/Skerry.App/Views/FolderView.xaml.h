@@ -33,6 +33,8 @@ struct FolderView : FolderViewT<FolderView>
     void State(skerry::PaneState state, bool isSplit);
     // Navigation and address of this folder. The window shows it in the title bar.
     [[nodiscard]] Microsoft::UI::Xaml::UIElement Toolbar() const;
+    // Call it when the window closes. Later changes no longer reach the view then, which may still exist.
+    void Disconnect();
     void FocusItems();
     void FocusFirstItem();
 

@@ -39,9 +39,9 @@ public:
     TEST_METHOD(OtherwiseTheLanguagesOfWindowsDecide)
     {
         Assert::AreEqual(L"de-DE", slipway::ChooseLanguage({}, {L"de-CH", L"en-US"}).tag);
-        Assert::AreEqual(L"fr-FR", slipway::ChooseLanguage({}, {L"nl-NL", L"fr-CA", L"en-US"}).tag);
+        Assert::AreEqual(L"fr-FR", slipway::ChooseLanguage({}, {L"ar-SA", L"fr-CA", L"en-US"}).tag);
         Assert::AreEqual(L"zh-CN", slipway::ChooseLanguage({}, {L"zh-Hant-TW"}).tag);
-        Assert::AreEqual(L"en-US", slipway::ChooseLanguage({}, {L"nl-NL"}).tag);
+        Assert::AreEqual(L"en-US", slipway::ChooseLanguage({}, {L"ar-SA"}).tag);
         Assert::AreEqual(L"en-US", slipway::ChooseLanguage({}, {}).tag);
     }
 

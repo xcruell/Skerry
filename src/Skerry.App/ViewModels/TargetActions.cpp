@@ -6,19 +6,19 @@
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Domain/PathMap.h"
 #include "Language/Texts.h"
+#include "ViewModels/ClipboardText.h"
 #include "ViewModels/FolderTabs.h"
 
 namespace skerry
 {
 
-using winrt::Windows::ApplicationModel::DataTransfer::Clipboard;
-using winrt::Windows::ApplicationModel::DataTransfer::DataPackage;
-
 TargetActions::TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
                              FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
-                             FileLauncher& launcher, ShellContextMenu& classicMenu, ForeignMenu& foreignMenu)
+                             EntryProperties& properties, FileLauncher& launcher,
+                             ShellContextMenu& classicMenu, ForeignMenu& foreignMenu)
     : m_folder{std::move(folder)}, m_sidebar{std::move(sidebar)}, m_tabs{tabs}, m_looks{looks},
-      m_hub{std::move(hub)}, m_launcher{launcher}, m_classicMenu{classicMenu}, m_foreignMenu{foreignMenu}
+      m_hub{std::move(hub)}, m_properties{properties}, m_launcher{launcher}, m_classicMenu{classicMenu},
+      m_foreignMenu{foreignMenu}
 {
 }
 
@@ -87,6 +87,11 @@ bool TargetActions::CanChangeLook(const ActionTarget& target) const
 bool TargetActions::CanShowClassicMenu(const ActionTarget& target) const
 {
     return HasOneFolder(target) && target.menuPosition.has_value();
+}
+
+bool TargetActions::CanShowProperties(const ActionTarget& target) const
+{
+    return HasOneFolder(target) || (HasPaths(target) && std::ranges::none_of(target.paths, slipway::IsRoot));
 }
 
 bool TargetActions::HasOneFolder(const ActionTarget& target) const
@@ -211,16 +216,22 @@ void TargetActions::CopyPath(const ActionTarget& target) const
     {
         text += text.empty() ? path : L"\r\n" + path;
     }
-    DataPackage data;
-    data.SetText(text);
-    Clipboard::SetContent(data);
-    // Stays available after Skerry was closed.
-    Clipboard::Flush();
+    CopyText(text);
 }
 
 void TargetActions::ShowProperties(const ActionTarget& target) const
 {
-    m_launcher.ShowProperties(target.paths, m_folder->NoticeOnFailure(CurrentTexts().propertiesFailed()));
+    const auto showInWindows = [&launcher = m_launcher, paths = target.paths,
+                                failed = m_folder->NoticeOnFailure(CurrentTexts().propertiesFailed())] {
+        launcher.ShowProperties(paths, failed);
+    };
+    // Windows knows more about drives and shares, such as how full they are.
+    if (std::ranges::any_of(target.paths, slipway::IsRoot))
+    {
+        showInWindows();
+        return;
+    }
+    m_properties.Ask({target.paths, HasOneFolder(target) ? std::function<void()>{showInWindows} : nullptr});
 }
 
 void TargetActions::ShowClassicMenu(const ActionTarget& target) const

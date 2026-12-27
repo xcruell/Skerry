@@ -73,6 +73,7 @@
     <Page Include="Themes\Sidebar.xaml" />
     <Page Include="Themes\Tile.xaml" />
     <Page Include="Views\QuickAccessView.xaml" />
+    <Page Include="Views\BulkRenameView.xaml" />
     <Page Include="Views\AddressBarView.xaml" />
     <Page Include="Views\FolderItemsView.xaml" />
     <Page Include="Views\FolderView.xaml" />
@@ -93,6 +94,8 @@
     <Midl Include="Themes\FolderTemplates.idl" />
     <Midl Include="ViewModels\PinnedFolderViewModel.idl" />
     <Midl Include="Views\QuickAccessView.idl" />
+    <Midl Include="ViewModels\RenameRowViewModel.idl" />
+    <Midl Include="Views\BulkRenameView.idl" />
     <Midl Include="Views\AddressBarView.idl" />
     <Midl Include="Views\FolderItemsView.idl" />
     <Midl Include="Views\FolderView.idl" />
@@ -163,7 +166,12 @@
     <ClInclude Include="Views\HubView.xaml.h"><DependentUpon>Views\HubView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\HubItemDialog.h" />
     <ClInclude Include="ViewModels\FilePreview.h" />
-    <ClInclude Include="Views\BatchRenameDialog.h" />
+    <ClInclude Include="ViewModels\BulkRenaming.h" />
+    <ClInclude Include="ViewModels\RenameRowViewModel.h" />
+    <ClInclude Include="ViewModels\EntryProperties.h" />
+    <ClInclude Include="ViewModels\ClipboardText.h" />
+    <ClInclude Include="Views\BulkRenameView.xaml.h"><DependentUpon>Views\BulkRenameView.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="Views\PropertiesDialog.h" />
     <ClInclude Include="Views\HubEditing.h" />
     <ClInclude Include="Views\HubRectangle.h" />
     <ClInclude Include="Views\PreviewDialog.h" />
@@ -232,7 +240,12 @@
     <ClCompile Include="Views\HubView.xaml.cpp"><DependentUpon>Views\HubView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\HubItemDialog.cpp" />
     <ClCompile Include="ViewModels\FilePreview.cpp" />
-    <ClCompile Include="Views\BatchRenameDialog.cpp" />
+    <ClCompile Include="ViewModels\BulkRenaming.cpp" />
+    <ClCompile Include="ViewModels\RenameRowViewModel.cpp" />
+    <ClCompile Include="ViewModels\EntryProperties.cpp" />
+    <ClCompile Include="ViewModels\ClipboardText.cpp" />
+    <ClCompile Include="Views\BulkRenameView.xaml.cpp"><DependentUpon>Views\BulkRenameView.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="Views\PropertiesDialog.cpp" />
     <ClCompile Include="Views\HubEditing.cpp" />
     <ClCompile Include="Views\HubRectangle.cpp" />
     <ClCompile Include="Views\PreviewDialog.cpp" />

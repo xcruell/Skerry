@@ -14,6 +14,7 @@ using Place = WindowParts::Place;
 constexpr WindowParts::Description Parts[]{
     {WindowPart::LogoAndName, L"logoAndName", &Texts::logoAndName, Place::Header},
     {WindowPart::HubButton, L"hubButton", &Texts::hubButton, Place::Header},
+    {WindowPart::BulkRenameButton, L"bulkRenameButton", &Texts::bulkRenameButton, Place::Header},
     {WindowPart::ViewButton, L"viewButton", &Texts::viewButton, Place::Header},
     {WindowPart::QuickAccess, L"quickAccess", &Texts::quickAccess, Place::SidebarSection},
     {WindowPart::ThisPc, L"thisPc", &Texts::thisPc, Place::SidebarSection},

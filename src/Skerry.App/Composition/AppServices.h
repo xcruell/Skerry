@@ -3,6 +3,7 @@
 #include "Slipway/Commands/CustomShortcuts.h"
 #include "Slipway/Composition/ErrorReporter.h"
 #include "Slipway/Composition/LanguageChange.h"
+#include "Archives/ArchiveService.h"
 #include "Composition/UserSettings.h"
 #include "Slipway/Controls/CollapsibleSections.h"
 #include "Slipway/Controls/Dialog.h"
@@ -27,6 +28,7 @@
 #include "Slipway/Themes/BackgroundImage.h"
 #include "Slipway/Themes/ThemeService.h"
 #include "Slipway.Core/Updates/UpdateService.h"
+#include "ViewModels/EntryProperties.h"
 #include "ViewModels/FileOperationsViewModel.h"
 #include "ViewModels/FolderArrangements.h"
 #include "ViewModels/FilePreview.h"
@@ -60,6 +62,7 @@ struct AppServices
     // A separate thread, because copying may take long. Closing Skerry waits for it.
     slipway::ShellThread operationThread;
     slipway::FileOperationService fileOperations;
+    ArchiveService archives;
     // Blocked as long as a menu or the choice of a file is open.
     slipway::ShellThread menuThread;
     ShellContextMenu classicMenu;
@@ -75,6 +78,9 @@ struct AppServices
     slipway::DialogQueue dialogs;
     slipway::Notices notices;
     RunningOperations operations;
+    // Blocked while it looks into large folders and files.
+    slipway::ShellThread propertiesThread;
+    EntryProperties properties;
     // Blocked during a download.
     slipway::ShellThread internetThread;
     WebsiteDetails websites;

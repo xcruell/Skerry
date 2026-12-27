@@ -341,8 +341,8 @@ void SettingsView::ListMenuEntries(Controls::StackPanel const& list)
 
 void SettingsView::ShowLanguage()
 {
-    slipway::AddLanguageCard(*m_page, m_services.sections, m_services.settings, m_services.errors,
-                             m_window.changeLanguage);
+    slipway::AddLanguageCard(*m_page, m_services.sections, m_services.settings, m_services.icons,
+                             m_services.errors, m_window.changeLanguage);
 }
 
 void SettingsView::ShowAbout()

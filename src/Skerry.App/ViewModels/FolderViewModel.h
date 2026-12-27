@@ -65,6 +65,8 @@ public:
     void Search(std::wstring query, bool includesSubfolders);
     // Whether more entries from subfolders may follow.
     [[nodiscard]] bool IsSearching() const noexcept;
+    // Whether the entries are search results from subfolders too.
+    [[nodiscard]] bool LooksIntoSubfolders() const;
     // Of an entry of the list. The search also shows those of subfolders.
     [[nodiscard]] slipway::FolderPath FolderOf(const FileItem& item) const;
     [[nodiscard]] std::wstring PathOf(const FileItem& item) const;
@@ -139,7 +141,6 @@ private:
     void Load();
     void ReadAgain();
     void ClearSearch();
-    [[nodiscard]] bool LooksIntoSubfolders() const;
     void StartSearch();
     void StopSearch();
     static winrt::fire_and_forget SearchInBackground(

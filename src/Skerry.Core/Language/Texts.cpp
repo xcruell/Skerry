@@ -32,6 +32,30 @@ const Texts& CurrentTexts() noexcept
         return skerry::Japanese;
     case Korean:
         return skerry::Korean;
+    case Polish:
+        return skerry::Polish;
+    case Dutch:
+        return skerry::Dutch;
+    case Turkish:
+        return skerry::Turkish;
+    case Ukrainian:
+        return skerry::Ukrainian;
+    case Swedish:
+        return skerry::Swedish;
+    case Czech:
+        return skerry::Czech;
+    case Norwegian:
+        return skerry::Norwegian;
+    case Finnish:
+        return skerry::Finnish;
+    case Romanian:
+        return skerry::Romanian;
+    case Indonesian:
+        return skerry::Indonesian;
+    case Vietnamese:
+        return skerry::Vietnamese;
+    case Hungarian:
+        return skerry::Hungarian;
     }
     FAIL_FAST();
 }

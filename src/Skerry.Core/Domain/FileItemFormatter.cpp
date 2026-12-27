@@ -11,26 +11,41 @@
 namespace skerry
 {
 
-std::wstring FormatModified(const FileItem& item)
+std::wstring FormatTime(uint64_t time)
 {
-    if (item.modified == 0)
+    const ULARGE_INTEGER ticks{.QuadPart = time};
+    const FILETIME fileTime{ticks.LowPart, ticks.HighPart};
+    SYSTEMTIME utc{};
+    SYSTEMTIME local{};
+    // Damaged drives and archives contain times that do not exist.
+    if (time == 0 || !FileTimeToSystemTime(&fileTime, &utc) ||
+        !SystemTimeToTzSpecificLocalTimeEx(nullptr, &utc, &local))
     {
         return {};
     }
-    const ULARGE_INTEGER ticks{.QuadPart = item.modified};
-    const FILETIME fileTime{ticks.LowPart, ticks.HighPart};
-    SYSTEMTIME utc{};
-    THROW_IF_WIN32_BOOL_FALSE(FileTimeToSystemTime(&fileTime, &utc));
-    SYSTEMTIME local{};
-    THROW_IF_WIN32_BOOL_FALSE(SystemTimeToTzSpecificLocalTimeEx(nullptr, &utc, &local));
 
     wchar_t date[80]{};
     THROW_LAST_ERROR_IF(GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &local, nullptr, date,
                                         ARRAYSIZE(date), nullptr) == 0);
-    wchar_t time[80]{};
-    THROW_LAST_ERROR_IF(GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, time,
-                                        ARRAYSIZE(time)) == 0);
-    return std::format(L"{} {}", date, time);
+    wchar_t clock[80]{};
+    THROW_LAST_ERROR_IF(GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, clock,
+                                        ARRAYSIZE(clock)) == 0);
+    return std::format(L"{} {}", date, clock);
+}
+
+std::wstring FormatCount(uint64_t count)
+{
+    wchar_t separator[8]{};
+    THROW_LAST_ERROR_IF(
+        GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_STHOUSAND, separator, ARRAYSIZE(separator)) == 0);
+    std::wstring text = std::to_wstring(count);
+    constexpr size_t GroupSize = 3;
+    for (size_t position = text.size(); position > GroupSize;)
+    {
+        position -= GroupSize;
+        text.insert(position, separator);
+    }
+    return text;
 }
 
 std::wstring DescribeType(const FileItem& item)

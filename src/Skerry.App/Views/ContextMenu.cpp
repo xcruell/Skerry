@@ -183,7 +183,8 @@ private:
             // Stay visible while they are not available, because the empty area always has them.
             for (const auto& [entry, id] :
                  {std::pair{MenuEntry::Paste, CommandId::Paste}, std::pair{MenuEntry::Undo, CommandId::Undo},
-                  std::pair{MenuEntry::Refresh, CommandId::Refresh}})
+                  std::pair{MenuEntry::Refresh, CommandId::Refresh},
+                  std::pair{MenuEntry::BulkRename, CommandId::BulkRename}})
             {
                 if (IsWanted(entry))
                 {
@@ -212,6 +213,13 @@ private:
             AddCommand(MenuEntry::ShowInFolder, ForTarget(CommandId::ShowInFolder));
             AddCommand(MenuEntry::Preview, Find(CommandId::Preview));
             AddCommand(MenuEntry::CreateLink, Find(CommandId::CreateLink));
+            AddCommand(MenuEntry::PackAsZip, Find(CommandId::PackAsZip));
+            AddCommand(MenuEntry::Unpack, Find(CommandId::Unpack));
+            // For a single entry, it would mean the whole folder.
+            if (m_target.paths.size() > 1)
+            {
+                AddCommand(MenuEntry::BulkRename, Find(CommandId::BulkRename));
+            }
         }
         for (const auto& [entry, id] :
              {std::pair{MenuEntry::Open, CommandId::Open},

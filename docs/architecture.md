@@ -28,14 +28,19 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Domain/TransferSpeed` | How fast a transfer gets on and how long it still takes. |
 | `Domain/TypeAhead` | Finds the entry that begins with the typed letters. |
 | `Domain/FileItemFormatter` | Size, date and type of an entry as text, and the description of the selection for the status bar. |
-| `FileSystem/DirectoryReader` | Reads a folder, or the shares of a server (`\\\\server`). Blocks, so never call it on the UI thread. |
+| `FileSystem/DirectoryReader` | Reads a folder, a single entry, or the shares of a server (`\\\\server`). Blocks, so never call it on the UI thread. |
+| `FileSystem/EntryDetails` | What a file or folder says about itself (times, attributes, target), and the size of everything in a folder. Never opens the content. |
 | `FileSystem/DirectoryWatcher` | Reports that something in a folder has changed, whichever program did it. |
 | `FileSystem/TextStart` | Reads the beginning of a text file for the preview. |
 | `FileSystem/FolderSearch` | Searches a folder and all its subfolders for a name. Reports matches in portions and counts what could not be read. |
 | `Domain/DropAction` | Decides between copying and moving when something is dropped. |
 | `Domain/EntryGrid` | Calculates where the entries of a folder are, including those outside the screen. |
 | `Domain/FileTypes` | Which files are pictures, and which the large preview shows as a picture or text. Fixed lists; only the name decides. |
-| `Domain/BatchNames` | New names for several entries, and an order in which none meets a name that is still in use. |
+| `Domain/BatchNames` | New names for several entries by rules that can be combined, the problems of these names, and an order in which none meets a name that is still in use. |
+| `Archives/ArchiveService` | Packs and unpacks zip files on the thread of the file operations, see [Zip files](#zip-files). |
+| `Archives/ZipPacking`, `Archives/ZipUnpacking` | One archive each. The names inside an archive are checked before anything is created. |
+| `Archives/ZipFormat` | The connection to miniz: files as streams, names, times and errors. |
+| `Archives/ByteProgress` | Counts bytes for the progress and lets the user hold or cancel. |
 | `Domain/SectionHeights` | Divides the height of the sidebar among its sections. |
 | `Domain/SectionOrder` | Completes and cleans up a stored order. |
 | `FileSystem/DriveReader` | Lists drives and, on request (`showsNetworkDrives`, off by default), network places connected in Windows, and reads their free space. Never searches the network. |
@@ -79,15 +84,18 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `ViewModels/HiddenEntries` | List of hidden things in the settings, for `MenuOptions`, `WindowParts` and `CloudFoldersViewModel`. |
 | `ViewModels/FolderViewModel` | State of the folder view: navigation, loading, sorting, messages, thumbnails of the visible entries. |
 | `ViewModels/FileOperationsViewModel` | Selection, clipboard and undo. Starts file operations and reports their result. |
+| `ViewModels/BulkRenaming` | What the page for bulk renaming applies to, and the new names before anything changes. `RenameRowViewModel` is one row in its list. |
+| `ViewModels/EntryProperties` | Reads the properties of files and folders in the background and calculates the checksum on request. |
+| `ViewModels/ClipboardText` | Puts text on the clipboard. |
 | `ViewModels/FilePreview` | Loads the large preview of a file: a picture or the beginning of the text. `MediaPlayback` handles video and sound, only for the kinds in `Domain/FileTypes`. Never reads content from the cloud. |
 | `ViewModels/FolderTabs` | The open tabs; `TabList` (Slipway) manages their order. Each has its own folder, selection, search and commands, undo is shared by all. |
 | `ViewModels/FileItemViewModel` | An entry as the interface shows it. |
 | `ViewModels/SidebarViewModel` | Skerry's own quick access (pin, unpin, sort, import from Windows), the folders of "This PC" and the drives, with `PinnedFolderViewModel` and `DriveViewModel` for one entry each. |
 | `ViewModels/CloudFoldersViewModel` | The section with the cloud services. With only one service it shows the content of its folder directly, with several each can be expanded. Reads and watches only what is visible, and never the content of files. `CloudEntryViewModel` is one row in it. |
-| `ViewModels/TargetActions` | Actions for a target (selection, tile of the sidebar or open folder) that change no files: open, pin, copy the path, properties. |
+| `ViewModels/TargetActions` | Actions for a target (selection, tile of the sidebar or open folder) that change no files: open, pin, copy the path, properties. Drives and servers go straight to the window of Windows. |
 | `ViewModels/CommandRegistry` | All commands with name, symbol, shortcut and condition. Applies the shortcuts the user has changed. `ForTarget` supplies a command for another target than the selection. Buttons, menus and keys only refer to it. |
 | `ViewModels/CommandLists` | Commands with complete names such as "Sort by: Name", and which of them the command search offers. |
-| `Views/MainWindow` | Main window. Connects the window frame, tabs and sidebar and shows the folder view of the active tab. Its address bar, the search and the buttons "View" and "Settings" are in the title bar. |
+| `Views/MainWindow` | Main window. Connects the window frame, tabs and sidebar and shows the folder view of the active tab. Its address bar, the search and the buttons for the hub, bulk renaming, the view and the settings are in the title bar. |
 | `Views/AddressBarView` | Navigation and address. Shows the folders of the path as buttons, the first ones in the menu "…" if space is short. Files can be dropped on them, the middle mouse button opens them in a new tab. A click beside them, F4 or Ctrl+L show the text for editing. Each tab has its own. |
 | `Views/SearchView` | Search box in the title bar. Applies to the active tab. Gets wider while it is in use. |
 | `Views/TabStripView` | Row with the tabs, visible only from two tabs on. `TabStrip` (Slipway) draws it. |
@@ -112,7 +120,8 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Views/FolderLookDialog` | Choice of color, symbol or picture for a folder. |
 | `Views/PreviewDialog` | Large preview with the space bar. The arrow keys go to the next entry that has a preview. |
 | `Views/SidebarSections` | Sections of the sidebar in the settings: show, hide, arrange, with their options. |
-| `Views/BatchRenameDialog` | Asks for new names for several entries and shows the result beforehand. |
+| `Views/BulkRenameView` | Page for bulk renaming: blocks to turn on, and the old and new names beside them. Like the settings it takes the place of the active tab, and closes when that shows another folder. |
+| `Views/PropertiesDialog` | Shows what `EntryProperties` finds out, with a button for the window of Windows. |
 | `Views/FixedShortcuts` | Shortcuts that cannot be changed, for the list in the settings. `ShortcutsCard` (Slipway) shows those that can. |
 | `Views/QuickAccessView` | Form of the quick access and the lists for cleaning up and importing, part of the settings. |
 | `Controls/RenameBox` | Text box for a new name. |
@@ -145,7 +154,7 @@ Texts on the screen do not change by themselves. After a new choice `slipway::La
 
 Without a choice Skerry follows Windows, and falls back to English. The log and the names of operations (`Guard`) are always English.
 
-A new language is first added to Slipway (`Language/Language.h`, `Language.cpp` and a file of texts). In Skerry it needs a file next to `German.cpp`, entries in `Texts.h`, `Texts.cpp` and `Skerry.Core.vcxproj`, and the language folder of WinUI in `package.ps1`.
+A new language is first added to Slipway (`Language/Language.h`, `Language.cpp`, a file of texts, and its flag as `assets/icons/flags/<tag>.svg`). In Skerry it needs a file next to `German.cpp`, entries in `Texts.h`, `Texts.cpp` and `Skerry.Core.vcxproj`, and the language folder of WinUI in `package.ps1`.
 
 ### How the window works without a frame
 
@@ -191,6 +200,10 @@ While a folder is being watched, Windows does not allow the folders above it to 
 `FileOperationsViewModel` calls `FileOperationService` (Slipway), which works on a `ShellThread` of its own, so that long copying does not hold up thumbnails and the sidebar. Afterwards `FolderViewModel::Reload` reads the folder again and changes only what differs. Scroll position, thumbnails and selection are kept.
 
 `RunningOperations` shows the progress and passes pausing and cancelling on through `OperationControl` (Slipway). Names that are already in use are looked for before anything changes, and asked about once. Windows itself still asks about missing permissions, files in use and names that are taken only during the operation. Replaced files do not go to the recycle bin and cannot be restored. If Skerry is closed during an operation, `MainWindow` asks first.
+
+### Zip files
+
+`ArchiveService` uses miniz (`external/miniz`) because Windows offers no zip functions that show progress, can be cancelled and handle every name. It only creates new files and folders: the archive or the folder gets a free name, so nothing is ever replaced. Linked folders are left out, so that nothing runs in circles. Names in an archive that lead out of the target folder, or that Windows does not allow, stop the unpacking before it begins. What is incomplete after an error or cancelling goes to the recycle bin through `FileOperationService::RecycleNow`. Undo recycles the result.
 
 ### Dragging and selecting with the mouse
 

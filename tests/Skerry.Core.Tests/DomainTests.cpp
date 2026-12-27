@@ -211,9 +211,24 @@ public:
         FILETIME time{};
         Assert::IsTrue(SystemTimeToFileTime(&utc, &time));
         const std::wstring text =
-            FormatModified({.modified = ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart});
+            FormatTime(ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart);
         Assert::IsTrue(text.find(L"2026") != std::wstring::npos, text.c_str());
         Assert::IsTrue(text.find(L":05") != std::wstring::npos, text.c_str());
+    }
+
+    TEST_METHOD(ImpossibleTimesAreUnknown)
+    {
+        Assert::IsTrue(FormatTime(0).empty());
+        Assert::IsTrue(FormatTime(UINT64_MAX).empty());
+    }
+
+    TEST_METHOD(LargeCountsAreGrouped)
+    {
+        Assert::AreEqual(L"999", FormatCount(999).c_str());
+        const std::wstring text = FormatCount(1234567);
+        Assert::AreEqual(L'1', text.front(), text.c_str());
+        Assert::IsTrue(text.ends_with(L"567"), text.c_str());
+        Assert::IsTrue(text.size() > 7, text.c_str());
     }
 
     TEST_METHOD(TypeHasANameEvenIfWindowsKnowsNone)
@@ -402,7 +417,7 @@ public:
 TEST_CLASS(BatchNamesTests)
 {
     using Names = std::vector<std::wstring>;
-    using Order = std::vector<size_t>;
+    using Steps = std::vector<RenameStep>;
 
     static std::vector<FileItem> Files(const Names& names)
     {
@@ -415,42 +430,108 @@ TEST_CLASS(BatchNamesTests)
     }
 
 public:
-    TEST_METHOD(PatternsReplaceTheNameButNotTheExtension)
-    {
-        const auto files = Files({L"a.txt", L"b.tar"});
-        Assert::IsTrue(NumberedNames(files, L"Trip", 1) == Names{L"Trip 1.txt", L"Trip 2.tar"});
-        Assert::IsTrue(NumberedNames(files, L"###-*", 9) == Names{L"009-a.txt", L"010-b.tar"});
-        Assert::IsTrue(NumberedNames(files, L"old *", 1) == Names{L"old a.txt", L"old b.tar"});
-        Assert::IsTrue(NumberedNames({{.name = L"v1.2", .isFolder = true}}, L"*!", 1) == Names{L"v1.2!"});
-    }
-
     TEST_METHOD(TextIsReplacedEverywhereInTheName)
     {
-        Assert::IsTrue(ReplacedNames(Files({L"a_b_c.a_b"}), L"_", L" ") == Names{L"a b c.a_b"});
-        Assert::IsTrue(ReplacedNames(Files({L"aa.txt"}), L"a", L"aa") == Names{L"aaaa.txt"});
-        Assert::IsTrue(ReplacedNames(Files({L"a.txt"}), L"", L"x") == Names{L"a.txt"});
+        const auto replace = [](const wchar_t* name, const wchar_t* text, const wchar_t* replacement,
+                                bool matchesCase = false) {
+            return NewNames(Files({name}), {.replacement{{text, replacement, matchesCase}}}).front();
+        };
+        Assert::AreEqual(std::wstring{L"a b c.a_b"}, replace(L"a_b_c.a_b", L"_", L" "));
+        Assert::AreEqual(std::wstring{L"aaaa.txt"}, replace(L"aa.txt", L"a", L"aa"));
+        Assert::AreEqual(std::wstring{L"a.txt"}, replace(L"a.txt", L"", L"x"));
+        Assert::AreEqual(std::wstring{L"xx"}, replace(L"Üü", L"ü", L"x"));
+        Assert::AreEqual(std::wstring{L"Üx"}, replace(L"Üü", L"ü", L"x", true));
+    }
+
+    TEST_METHOD(WordsAreRemoved)
+    {
+        const auto files = Files({L"DSC_0412.jpg", L"img_DSC7.png", L"Trip copy 1.txt"});
+        Assert::IsTrue(NewNames(files, {.words{{L"DSC  DSC_ IMG_ copy"}}}) ==
+                       Names{L"0412.jpg", L"7.png", L"Trip  1.txt"});
+        Assert::IsTrue(NewNames(files, {.words{{L"IMG_ ", true}}}) ==
+                       Names{L"DSC_0412.jpg", L"img_DSC7.png", L"Trip copy 1.txt"});
+    }
+
+    TEST_METHOD(CharactersAreRemoved)
+    {
+        using enum RenameRules::Part;
+        const auto remove = [](const wchar_t* name, RenameRules::Characters characters) {
+            return NewNames(Files({name}), {.characters{characters}}).front();
+        };
+        const wchar_t* letters = L"ABCDEFGHIJ";
+        Assert::AreEqual(std::wstring{L"EFGHIJ"}, remove(letters, {First, 4}));
+        Assert::AreEqual(std::wstring{L"ABCDEF"}, remove(letters, {Last, 4}));
+        Assert::AreEqual(std::wstring{L"ABGHIJ"}, remove(letters, {From, 4, 3}));
+        Assert::AreEqual(std::wstring{L"ABGHIJ"}, remove(letters, {Before, 4, 7}));
+        // More than there is.
+        Assert::AreEqual(std::wstring{L"AB"}, remove(letters, {From, 99, 3}));
+        Assert::AreEqual(std::wstring{L"CDEFGHIJ"}, remove(letters, {Before, 99, 3}));
+        Assert::AreEqual(std::wstring{letters}, remove(letters, {From, 2, 99}));
+        Assert::AreEqual(std::wstring{letters}, remove(letters, {Before, 2, 1}));
+        // An emoji is one character.
+        Assert::AreEqual(std::wstring{L"b.txt"}, remove(L"🌊a b.txt", {First, 2}));
+    }
+
+    TEST_METHOD(NumbersFollowThePattern)
+    {
+        using enum RenameRules::NumberPlace;
+        const auto files = Files({L"a.txt", L"b.tar"});
+        const auto number = [&](RenameRules::Numbering numbering) {
+            return NewNames(files, {.numbering{std::move(numbering)}});
+        };
+        Assert::IsTrue(number({9, L"001", BeforeName, L"-"}) == Names{L"009-a.txt", L"010-b.tar"});
+        Assert::IsTrue(number({99, L"01", AfterName, L" "}) == Names{L"a 99.txt", L"b 100.tar"});
+        Assert::IsTrue(number({1, L"2024 Trip 1!", InsteadOfName}) ==
+                       Names{L"2024 Trip 1!.txt", L"2024 Trip 2!.tar"});
+        Assert::IsTrue(NewNames({{.name = L"v1.2", .isFolder = true}},
+                                {.numbering{{1, L"1", AfterName, L"."}}}) == Names{L"v1.2.1"});
+        Assert::IsFalse(HasNumber(L"Trip"));
+    }
+
+    TEST_METHOD(RulesApplyOneAfterTheOther)
+    {
+        const RenameRules rules{.replacement{{L"x", L"DSC_"}},
+                                .words{{L"DSC_"}},
+                                .characters{{RenameRules::Part::First, 1}},
+                                .numbering{{1, L"01", RenameRules::NumberPlace::BeforeName, L" "}}};
+        Assert::IsTrue(NewNames(Files({L"xabc.txt"}), rules) == Names{L"01 bc.txt"});
+        Assert::IsTrue(NewNames(Files({L" a.txt"}), {}) == Names{L" a.txt"});
     }
 
     TEST_METHOD(OccupiedNamesAreFreedFirst)
     {
-        const auto order = OrderRenamings(Files({L"1", L"2", L"3", L"x"}), {L"2", L"3", L"4", L"x"}, {});
-        Assert::IsTrue(order.Value() == Order{2, 1, 0});
+        const auto plan = PlanRenaming(Files({L"1", L"2", L"3", L"x"}), {L"2", L"3", L"4", L"x"}, {});
+        Assert::IsTrue(plan.steps == Steps{{L"3", L"4"}, {L"2", L"3"}, {L"1", L"2"}});
         // Another spelling of the own name is not occupied.
-        Assert::IsTrue(OrderRenamings(Files({L"a"}), {L"A"}, {}).Value() == Order{0});
+        Assert::IsTrue(PlanRenaming(Files({L"a"}), {L"A"}, {}).steps == Steps{{L"a", L"A"}});
     }
 
-    TEST_METHOD(TakenNamesAreRefused)
+    TEST_METHOD(NamesCanBeExchanged)
     {
-        const auto isRefused = [](const Names& names, const Names& newNames, const Names& others,
-                                  slipway::FileErrorKind kind) {
-            const auto order = OrderRenamings(Files(names), newNames, others);
-            return !order.HasValue() && order.Error().kind == kind;
+        const auto plan = PlanRenaming(Files({L"a", L"b", L"c"}), {L"b", L"c", L"a"}, {L"~Skerry 1"});
+        Assert::IsTrue(plan.steps ==
+                       Steps{{L"a", L"~skerry 2"}, {L"c", L"a"}, {L"b", L"c"}, {L"~skerry 2", L"b"}});
+        // An entry that waits for a circle is no part of it, but its name is taken anyway.
+        const auto two = PlanRenaming(Files({L"a", L"b", L"c", L"d"}), {L"b", L"a", L"d", L"c"}, {});
+        Assert::AreEqual(size_t{6}, two.steps.size());
+    }
+
+    TEST_METHOD(ProblemsAreFoundForEachName)
+    {
+        const auto problemsOf = [](const Names& names, const Names& newNames, const Names& others) {
+            const RenamePlan plan = PlanRenaming(Files(names), newNames, others);
+            Assert::IsTrue(plan.steps.empty());
+            return plan.problems;
         };
-        Assert::IsTrue(isRefused({L"a"}, {L"B"}, {L"b"}, slipway::FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a", L"b"}, {L"c", L"C"}, {}, slipway::FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"b"}, {}, slipway::FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a", L"b"}, {L"b", L"a"}, {}, slipway::FileErrorKind::AlreadyExists));
-        Assert::IsTrue(isRefused({L"a"}, {L"a:"}, {}, slipway::FileErrorKind::InvalidName));
+        using Problems = std::vector<std::optional<slipway::FileErrorKind>>;
+        constexpr auto Exists = slipway::FileErrorKind::AlreadyExists;
+        constexpr auto Invalid = slipway::FileErrorKind::InvalidName;
+        Assert::IsTrue(problemsOf({L"a", L"x"}, {L"B", L"y"}, {L"b"}) == Problems{Exists, std::nullopt});
+        Assert::IsTrue(problemsOf({L"a", L"b"}, {L"c", L"C"}, {}) == Problems{Exists, Exists});
+        // The one that keeps its name is not to blame.
+        Assert::IsTrue(problemsOf({L"a", L"b"}, {L"b", L"b"}, {}) == Problems{Exists, std::nullopt});
+        Assert::IsTrue(problemsOf({L"a"}, {L"a:"}, {}) == Problems{Invalid});
+        Assert::IsTrue(problemsOf({L"a.txt"}, {L".txt"}, {}) == Problems{Invalid});
     }
 };
 

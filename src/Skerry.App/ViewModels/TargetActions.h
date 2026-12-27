@@ -4,6 +4,7 @@
 
 #include "Shell/ForeignMenu.h"
 #include "Shell/ShellContextMenu.h"
+#include "ViewModels/EntryProperties.h"
 #include "ViewModels/FolderViewModel.h"
 #include "ViewModels/HubViewModel.h"
 #include "ViewModels/SidebarViewModel.h"
@@ -31,7 +32,8 @@ class TargetActions
 public:
     TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
                   FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
-                  FileLauncher& launcher, ShellContextMenu& classicMenu, ForeignMenu& foreignMenu);
+                  EntryProperties& properties, FileLauncher& launcher, ShellContextMenu& classicMenu,
+                  ForeignMenu& foreignMenu);
 
     [[nodiscard]] bool CanOpen(const ActionTarget& target) const;
     [[nodiscard]] bool CanShowInFolder(const ActionTarget& target) const;
@@ -45,7 +47,8 @@ public:
     [[nodiscard]] bool CanAddToHub(const ActionTarget& target) const;
     [[nodiscard]] bool CanChangeLook(const ActionTarget& target) const;
     [[nodiscard]] bool CanShowClassicMenu(const ActionTarget& target) const;
-    // Windows can show properties and its own menu only for entries of one folder.
+    [[nodiscard]] bool CanShowProperties(const ActionTarget& target) const;
+    // Windows can show its own properties and menu only for entries of one folder.
     [[nodiscard]] bool HasOneFolder(const ActionTarget& target) const;
     [[nodiscard]] bool HasPaths(const ActionTarget& target) const;
 
@@ -80,6 +83,7 @@ private:
     FolderTabs& m_tabs;
     FolderLooks& m_looks;
     winrt::com_ptr<HubViewModel> m_hub;
+    EntryProperties& m_properties;
     FileLauncher& m_launcher;
     ShellContextMenu& m_classicMenu;
     ForeignMenu& m_foreignMenu;

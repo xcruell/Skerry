@@ -22,7 +22,8 @@
   <Import Project="$(RepoRoot)Cpp.Common.props" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(RepoRoot)src\Skerry.Core;$(RepoRoot)src\Skerry.App;$(VCInstallDir)Auxiliary\VS\UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(RepoRoot)src\Skerry.Core;$(RepoRoot)src\Skerry.App;$(RepoRoot)external\miniz;$(VCInstallDir)Auxiliary\VS\UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>MINIZ_NO_STDIO;MINIZ_NO_ZLIB_COMPATIBLE_NAMES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(VCInstallDir)Auxiliary\VS\UnitTest\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
@@ -36,6 +37,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Plain data without WinUI, therefore testable here. -->
+    <ClCompile Include="ArchiveTests.cpp" />
     <ClCompile Include="CloudFoldersTests.cpp" />
     <ClCompile Include="ColorStylesTests.cpp" />
     <ClCompile Include="DirectoryReaderTests.cpp" />
@@ -53,6 +55,7 @@
     <ClCompile Include="LoggerTests.cpp" />
     <ClCompile Include="PlatformCapabilitiesTests.cpp" />
     <ClCompile Include="EmbeddedProgramTests.cpp" />
+    <ClCompile Include="EntryDetailsTests.cpp" />
     <ClCompile Include="ExplorerShortcutTests.cpp" />
     <ClCompile Include="GlassTests.cpp" />
     <ClCompile Include="SettingsStoreTests.cpp" />

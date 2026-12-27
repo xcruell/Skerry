@@ -9,12 +9,15 @@
 #include "Slipway.Core/Language/Language.h"
 #include "Platform/KnownFolders.h"
 #include "Slipway/Themes/ThemeResource.h"
+#include "Slipway/Controls/CommandButton.h"
 #include "Slipway/Controls/CommandSearch.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Settings/Welcome.h"
 #include "Platform/ProgramLayout.h"
 #include "ViewModels/CommandLists.h"
+#include "Views/BulkRenameView.xaml.h"
 #include "Views/FolderLookDialog.h"
+#include "Views/PropertiesDialog.h"
 #include "Views/FolderView.xaml.h"
 #include "Views/HubView.xaml.h"
 #include "Views/SearchView.xaml.h"
@@ -57,15 +60,14 @@ skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& servic
             std::move(start), services.directoryReader, services.thumbnails, services.fileLauncher,
             services.arrangements, services.looks, services.icons, services.errors);
         tab->files = make_self<skerry::FileOperationsViewModel>(
-            tab->folder, services.fileOperations, services.clipboard, services.undo,
+            tab->folder, services.fileOperations, services.archives, services.clipboard, services.undo,
             [&services](const std::wstring& oldPath, const std::wstring& newPath) {
                 services.looks.FollowRename(oldPath, newPath);
                 services.arrangements.FollowRename(oldPath, newPath);
             },
-            [&services](const std::wstring& description, std::function<void()> undo) {
-                const skerry::Texts& texts = skerry::CurrentTexts();
-                services.notices.Show(texts.recycled(description),
-                                      slipway::Notices::Action{texts.undo(), std::move(undo)});
+            [&services](const std::wstring& text, std::function<void()> undo) {
+                services.notices.Show(
+                    text, slipway::Notices::Action{skerry::CurrentTexts().undo(), std::move(undo)});
             },
             skerry::FileOperationsViewModel::Watching{
                 .begin =
@@ -79,8 +81,8 @@ skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& servic
             services.errors);
         tab->commands = std::make_unique<skerry::CommandRegistry>(
             tab->folder, tab->files, services.viewOptions, tabs,
-            skerry::TargetActions{tab->folder, sidebar, tabs, services.looks, hub, services.fileLauncher,
-                                  services.classicMenu, services.foreignMenu},
+            skerry::TargetActions{tab->folder, sidebar, tabs, services.looks, hub, services.properties,
+                                  services.fileLauncher, services.classicMenu, services.foreignMenu},
             services.shortcuts);
         return tab;
     };
@@ -152,7 +154,15 @@ void MainWindow::InitializeComponent()
     TitleBarView().Logo(m_services.icons.Get(skerry::Icon::Skerry));
     ConnectParts();
     ConnectViewButton();
+    ConnectBulkRenameButton();
     AddCommands();
+    m_propertiesAsked = m_services.properties.Asked([weakWindow = get_weak()](const auto& paths) {
+        if (const auto self = weakWindow.get())
+        {
+            skerry::ShowProperties(self->WindowSurface(), paths, self->m_services.properties,
+                                   self->m_services.dialogs, self->m_services.errors);
+        }
+    });
     m_lookAsked = m_services.looks.Asked([weakWindow = get_weak()](const std::wstring& path) {
         if (const auto self = weakWindow.get())
         {
@@ -268,9 +278,17 @@ void MainWindow::Finish()
     // Nothing must change the content of a closed window any more, such as a folder that is still being read.
     m_tabs->Changed(m_tabsChanged);
     m_services.looks.Asked(m_lookAsked);
+    m_services.properties.Asked(m_propertiesAsked);
     m_services.parts.Changed(m_partsChanged);
     m_services.viewOptions.Changed(m_viewOptionsChanged);
     m_commands.reset();
+    for (const auto& [tab, view] : m_views)
+    {
+        view->Disconnect();
+        tab->folder->Pause();
+    }
+    // Shows in the log whether an error belongs to closing.
+    m_services.logger.Write(slipway::LogLevel::Info, L"Main window", L"Window closed");
     if (m_isReplaced)
     {
         return;
@@ -314,6 +332,7 @@ void MainWindow::ShowParts()
     };
     TitleBarView().IsTitleVisible(parts.IsVisible(WindowPart::LogoAndName));
     HubButton().Visibility(visibility(WindowPart::HubButton));
+    BulkRenameButton().Visibility(visibility(WindowPart::BulkRenameButton));
     ViewButton().Visibility(visibility(WindowPart::ViewButton));
     ShowSidebarWidth();
 }
@@ -346,6 +365,21 @@ void MainWindow::ConnectViewButton()
     }));
     ViewFlyout().Closed(m_services.errors.Handler(
         get_weak(), L"View", [](MainWindow& self, auto&&, auto&&) { self.ViewFlyout().Content(nullptr); }));
+}
+
+void MainWindow::ConnectBulkRenameButton()
+{
+    // The page belongs to the active tab. Unlike in the menu, the button also closes it.
+    slipway::Command command = m_tabs->Active()->commands->Find(skerry::CommandId::BulkRename);
+    command.canExecute = [] { return true; };
+    command.execute = [weakWindow = get_weak()] {
+        if (const auto self = weakWindow.get())
+        {
+            self->TogglePage(PageKind::BulkRename);
+        }
+    };
+    slipway::ConnectCommandButton(BulkRenameButton(), std::move(command), m_services.icons,
+                                  m_services.errors)();
 }
 
 void MainWindow::AddCommands()
@@ -464,6 +498,17 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateHub()
                          });
 }
 
+Microsoft::UI::Xaml::Controls::Control MainWindow::CreateBulkRename()
+{
+    return make<BulkRenameView>(m_tabs->Active(), m_services.scrolling, m_services.icons, m_services.errors,
+                                [weakWindow = get_weak()] {
+                                    if (const auto self = weakWindow.get())
+                                    {
+                                        self->ClosePage();
+                                    }
+                                });
+}
+
 com_ptr<HubView> MainWindow::EditedHub()
 {
     const auto page = PageHost().Child().try_as<Skerry::HubView>();
@@ -493,7 +538,9 @@ void MainWindow::ShowPage(PageKind kind)
                       tab->folder->Notice(),
                       tab->folder->State() != skerry::FolderState::Loading};
     ShowTabs();
-    const auto page = kind == PageKind::Hub ? CreateHub() : CreateSettings();
+    const auto page = kind == PageKind::Hub          ? CreateHub()
+                      : kind == PageKind::BulkRename ? CreateBulkRename()
+                                                     : CreateSettings();
     PageHost().Child(page);
     PageHost().Visibility(Microsoft::UI::Xaml::Visibility::Visible);
     PageHost().UpdateLayout();
@@ -625,6 +672,12 @@ com_ptr<FolderView> MainWindow::ViewOf(const skerry::FolderTabs::Tab& tab)
                                                 }
                                             });
     ContentHost().Children().Append(*view);
+    tab->files->BulkRenameRequested([weakWindow = get_weak()] {
+        if (const auto self = weakWindow.get())
+        {
+            self->m_services.errors.Guard(L"Bulk rename", [&] { self->ShowPage(PageKind::BulkRename); });
+        }
+    });
     m_views.emplace_back(tab, view);
     return view;
 }

@@ -39,7 +39,9 @@ Windows may show a blue warning at the first start, because Skerry is not signed
 - **Tabs and split view** that come back at the next start
 - **An address bar with clickable folders**: drop files onto them, or open them in a new tab with the middle mouse button. Network servers show their shares
 - **Copy, move, rename and undo**, with a clipboard shared with the Windows Explorer. Deleted files go to the recycle bin. Where there is none, such as on network drives, Skerry asks first
-- **Rename many files at once** and see the new names before anything happens
+- **Bulk rename** with rules that can be combined: replace text, remove words or characters, add numbers. The new names are visible before anything happens, and one undo brings the old ones back
+- **Pack and unpack zip files** with progress and cancelling. Nothing is ever overwritten
+- **Properties** with the size of whole folders and a SHA-256 checksum to compare
 - **Quick preview** of images, text, videos and music with the space bar
 - **Create files** of every kind that Windows offers, and choose the program that opens a file
 - **Search** in the open folder, with or without its subfolders
@@ -51,14 +53,15 @@ Windows may show a blue warning at the first start, because Skerry is not signed
 - **A glass theme** with a blurred view of what is behind the window. You decide how clear and how blurred it is
 - **A color and symbol of your own for every folder**, and a background image: one of twelve that come with Skerry, or your own
 - **A sidebar** with your quick access as tiles, list or icons, the folders of this PC, drives with their free space and, if you want, the content of your cloud folders
-- **A hub** as your own start page: programs, files, folders, websites, notes, a clock, drives and recent files, on as many pages as you need
+- **A hub** as your own start page: programs, files, folders, websites, notes, a clock, drives, recent files and the load of your PC, on as many pages as you need
 
 ### Everything else
 
 - **Its own context menu** with the entries of other programs such as 7-Zip. You decide what is in it and in which order. The classic Windows menu is one click away
 - **Win+E** can open Skerry instead of the Explorer. Off by default, in the settings under **Mouse and keyboard**
+- **A search for commands** with Ctrl+Shift+P, and shortcuts that you can change
 - **Settings for almost everything**, including which parts of the window and which menu entries are visible
-- **Ten languages**: English, German, French, Spanish, Italian, Brazilian Portuguese, Russian, Simplified Chinese, Japanese and Korean. A new choice takes effect at once. All translations are AI-generated. If you are a native speaker and find something wrong, fixes are very welcome
+- **22 languages**: English, Chinese (simplified), Czech, Dutch, Finnish, French, German, Hungarian, Indonesian, Italian, Japanese, Korean, Norwegian, Polish, Portuguese (Brazil), Romanian, Russian, Spanish, Swedish, Turkish, Ukrainian and Vietnamese. A new choice takes effect at once. All translations are AI-generated. If you are a native speaker and find something wrong, fixes are very welcome
 - **No telemetry**, no account, and [a complete list of every request](#what-skerry-sends)
 
 ## Screenshots
@@ -113,6 +116,9 @@ Icons:
 
 - [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons), © Microsoft Corporation, [MIT License](https://github.com/xcruell/Slipway/blob/main/assets/icons/LICENSE-fluentui-system-icons.txt). Some of them are modified.
 - [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) for file types, © Material Extensions, [MIT License](assets/icons/LICENSE-material-icon-theme.txt).
+- [circle-flags](https://github.com/HatScripts/circle-flags) for the languages, © HatScripts, [MIT License](https://github.com/xcruell/Slipway/blob/main/assets/icons/LICENSE-circle-flags.txt). Modified so that Windows can draw them.
+
+Zip files: [miniz](https://github.com/richgel999/miniz), © RAD Game Tools, Valve Software, Rich Geldreich and Tenacious Software, [MIT License](external/miniz/LICENSE).
 
 The background images were made for Skerry and are under its license.
 

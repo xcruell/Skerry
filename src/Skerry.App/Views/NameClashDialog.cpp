@@ -44,7 +44,7 @@ std::wstring Describe(const wchar_t* side, const NameClash::Entry& entry, const 
                         .size = entry.size,
                         .modified = entry.modified};
     std::wstring text = std::format(L"{}: {}", side, DescribeItem(item, std::nullopt));
-    if (const std::wstring modified = FormatModified(item); !modified.empty())
+    if (const std::wstring modified = FormatTime(item.modified); !modified.empty())
     {
         text += L" · " + modified;
     }

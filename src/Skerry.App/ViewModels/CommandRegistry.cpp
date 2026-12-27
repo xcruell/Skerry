@@ -36,6 +36,9 @@ constexpr std::pair<slipway::CommandName, slipway::IconName> Icons[]{
     {CommandId::Copy, Icon::Copy},
     {CommandId::Paste, Icon::Paste},
     {CommandId::Rename, Icon::Rename},
+    {CommandId::BulkRename, Icon::BulkRename},
+    {CommandId::PackAsZip, Icon::Archive},
+    {CommandId::Unpack, Icon::Archive},
     {CommandId::Preview, Icon::Pictures},
     {CommandId::Delete, Icon::Delete},
     {CommandId::Undo, Icon::Undo},
@@ -219,35 +222,43 @@ void CommandRegistry::AddFileOperations()
     const Texts& texts = CurrentTexts();
     using Model = FileOperationsViewModel;
     const auto add = [this, files = m_files](slipway::CommandName id, const wchar_t* name,
-                                             slipway::Shortcut shortcut, bool (Model::*canExecute)() const,
-                                             void (Model::*execute)()) {
+                                             std::optional<slipway::Shortcut> shortcut,
+                                             bool (Model::*canExecute)() const, void (Model::*execute)()) {
         m_commands.push_back({id, name, std::move(shortcut),
                               [files, canExecute] { return ((*files).*canExecute)(); },
                               [files, execute] { ((*files).*execute)(); }, Never, true});
     };
     constexpr auto Control = VirtualKeyModifiers::Control;
     constexpr auto Shift = VirtualKeyModifiers::Shift;
-    add(CommandId::NewFolder, texts.newFolder(), {VirtualKey::N, Control | Shift}, &Model::CanCreate,
-        &Model::CreateFolder);
-    add(CommandId::Cut, texts.cut(), {VirtualKey::X, Control}, &Model::CanChangeSelection, &Model::Cut);
-    add(CommandId::Copy, texts.copy(), {VirtualKey::C, Control}, &Model::HasSelection, &Model::Copy);
-    add(CommandId::Paste, texts.paste(), {VirtualKey::V, Control}, &Model::CanPaste, &Model::Paste);
-    add(CommandId::Rename, texts.rename(), {VirtualKey::F2, VirtualKeyModifiers::None}, &Model::CanRename,
-        &Model::BeginRename);
+    add(CommandId::NewFolder, texts.newFolder(), slipway::Shortcut{VirtualKey::N, Control | Shift},
+        &Model::CanCreate, &Model::CreateFolder);
+    add(CommandId::Cut, texts.cut(), slipway::Shortcut{VirtualKey::X, Control}, &Model::CanChangeSelection,
+        &Model::Cut);
+    add(CommandId::Copy, texts.copy(), slipway::Shortcut{VirtualKey::C, Control}, &Model::HasSelection,
+        &Model::Copy);
+    add(CommandId::Paste, texts.paste(), slipway::Shortcut{VirtualKey::V, Control}, &Model::CanPaste,
+        &Model::Paste);
+    add(CommandId::Rename, texts.rename(), slipway::Shortcut{VirtualKey::F2, VirtualKeyModifiers::None},
+        &Model::CanRename, &Model::BeginRename);
     // The list handles the space bar, because it also belongs to names that the user types.
     add(CommandId::Preview, texts.preview(),
-        {VirtualKey::None, VirtualKeyModifiers::None, slipway::CurrentTexts().spaceKey()}, &Model::CanPreview,
-        &Model::Preview);
-    add(CommandId::Delete, texts.recycle(), {VirtualKey::Delete, VirtualKeyModifiers::None},
+        slipway::Shortcut{VirtualKey::None, VirtualKeyModifiers::None, slipway::CurrentTexts().spaceKey()},
+        &Model::CanPreview, &Model::Preview);
+    add(CommandId::Delete, texts.recycle(), slipway::Shortcut{VirtualKey::Delete, VirtualKeyModifiers::None},
         &Model::CanChangeSelection, &Model::Recycle);
-    add(CommandId::DeletePermanently, texts.deletePermanently(), {VirtualKey::Delete, Shift},
+    add(CommandId::DeletePermanently, texts.deletePermanently(), slipway::Shortcut{VirtualKey::Delete, Shift},
         &Model::CanChangeSelection, &Model::DeletePermanently);
-    add(CommandId::InvertSelection, texts.invertSelection(), {VirtualKey::A, Control | Shift},
-        &Model::CanSelect, &Model::InvertSelection);
+    add(CommandId::InvertSelection, texts.invertSelection(),
+        slipway::Shortcut{VirtualKey::A, Control | Shift}, &Model::CanSelect, &Model::InvertSelection);
     m_commands.push_back({CommandId::CreateLink, texts.createLink(), std::nullopt,
                           [files = m_files] { return files->HasSelection() && files->CanCreate(); },
                           [files = m_files] { files->CreateLinks(); }, Never, true});
-    add(CommandId::Undo, texts.undo(), {VirtualKey::Z, Control}, &Model::CanUndo, &Model::Undo);
+    add(CommandId::BulkRename, texts.bulkRename(), std::nullopt, &Model::CanBulkRename,
+        &Model::BeginBulkRename);
+    add(CommandId::PackAsZip, texts.packAsZip(), std::nullopt, &Model::CanPack, &Model::Pack);
+    add(CommandId::Unpack, texts.unpack(), std::nullopt, &Model::CanUnpack, &Model::Unpack);
+    add(CommandId::Undo, texts.undo(), slipway::Shortcut{VirtualKey::Z, Control}, &Model::CanUndo,
+        &Model::Undo);
 }
 
 void CommandRegistry::AddTabs(FolderTabs& tabs)
@@ -323,7 +334,7 @@ void CommandRegistry::AddTargetActions()
         {CommandId::CopyPath, texts.copyPath(), slipway::Shortcut{VirtualKey::C, Control | Shift},
          &Actions::HasPaths, &Actions::CopyPath},
         {CommandId::Properties, texts.properties(),
-         slipway::Shortcut{VirtualKey::Enter, VirtualKeyModifiers::Menu}, &Actions::HasOneFolder,
+         slipway::Shortcut{VirtualKey::Enter, VirtualKeyModifiers::Menu}, &Actions::CanShowProperties,
          &Actions::ShowProperties},
         {CommandId::ClassicMenu, texts.classicMenu(), std::nullopt, &Actions::CanShowClassicMenu,
          &Actions::ShowClassicMenu},

@@ -60,7 +60,7 @@ hstring FileItemViewModel::Details() const
 
 hstring FileItemViewModel::Modified() const
 {
-    return hstring{skerry::FormatModified(m_item)};
+    return hstring{skerry::FormatTime(m_item.modified)};
 }
 
 hstring FileItemViewModel::Type() const

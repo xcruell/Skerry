@@ -315,6 +315,27 @@ public:
         Assert::IsFalse(fs::exists(folder.Path() / L"3.txt"));
     }
 
+    TEST_METHOD(NamesCanBeExchanged)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"1.txt", "a");
+        WriteFile(folder.Path() / L"2.txt", "b");
+        Operations operations;
+        const auto outcome =
+            operations.Run(&slipway::FileOperationService::Rename,
+                           std::vector<slipway::Renaming>{{(folder.Path() / L"1.txt").wstring(), L"spare"},
+                                                          {(folder.Path() / L"2.txt").wstring(), L"1.txt"},
+                                                          {(folder.Path() / L"spare").wstring(), L"2.txt"}});
+        AssertSucceeded(outcome);
+        Assert::AreEqual("b", ReadFile(folder.Path() / L"1.txt").c_str());
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"2.txt").c_str());
+        Assert::IsFalse(fs::exists(folder.Path() / L"spare"));
+
+        operations.Undo(outcome);
+        Assert::AreEqual("a", ReadFile(folder.Path() / L"1.txt").c_str());
+        Assert::AreEqual("b", ReadFile(folder.Path() / L"2.txt").c_str());
+    }
+
     TEST_METHOD(NothingIsRenamedIfOneNameIsInvalid)
     {
         const TestFolder folder;

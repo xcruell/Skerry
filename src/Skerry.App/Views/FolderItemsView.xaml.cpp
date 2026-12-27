@@ -12,7 +12,6 @@
 #include "Language/Texts.h"
 #include "Slipway/Themes/ThemeResource.h"
 #include "ViewModels/FileItemViewModel.h"
-#include "Views/BatchRenameDialog.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -280,19 +279,6 @@ void FolderItemsView::ConnectFileOperations()
             self->m_errors.Guard(L"Rename", [&] { self->AskForName(item); });
         }
     });
-    m_files->BatchRenameRequested(
-        [weakSelf = get_weak()](skerry::FileOperationsViewModel::RenameBatch batch) {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(L"Rename", [&] {
-                    const slipway::FolderPath folder = batch.folder;
-                    skerry::AskForNames(*self, std::move(batch), self->m_dialogs, self->m_errors,
-                                        [files = self->m_files, folder](auto renamings) {
-                                            files->Rename(folder, std::move(renamings));
-                                        });
-                });
-            }
-        });
     m_files->PreviewRequested([weakSelf = get_weak()](Skerry::FileItemViewModel const& item) {
         if (const auto self = weakSelf.get())
         {

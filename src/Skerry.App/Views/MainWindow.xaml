@@ -52,6 +52,7 @@
             <slipway:WindowTitleBar.Tools>
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="HubButton" Style="{StaticResource ToolbarButtonStyle}" />
+                    <Button x:Name="BulkRenameButton" Style="{StaticResource ToolbarButtonStyle}" />
                     <Button x:Name="ViewButton" Style="{StaticResource ToolbarButtonStyle}">
                         <Button.Flyout>
                             <Flyout

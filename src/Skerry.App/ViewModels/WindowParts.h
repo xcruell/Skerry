@@ -11,6 +11,7 @@ enum class WindowPart
 {
     LogoAndName,
     HubButton,
+    BulkRenameButton,
     ViewButton,
     QuickAccess,
     ThisPc,

@@ -11,8 +11,12 @@
 namespace skerry
 {
 
-// Local date and time in the format of the user, for example "23.12.2026 14:05".
-[[nodiscard]] std::wstring FormatModified(const FileItem& item);
+// Local date and time in the format of the user, for example "23.12.2026 14:05". time is a FILETIME value in
+// UTC. Empty if it is unknown, or so far away that Windows cannot show it.
+[[nodiscard]] std::wstring FormatTime(uint64_t time);
+
+// With the separators of the user, for example "1.234.567".
+[[nodiscard]] std::wstring FormatCount(uint64_t count);
 
 // "Folder", or the name Windows has for the type of a file, for example "Text Document".
 [[nodiscard]] std::wstring DescribeType(const FileItem& item);

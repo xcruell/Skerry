@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Archives/ArchiveService.h"
+#include "Domain/BatchNames.h"
 #include "Language/Texts.h"
 #include "Slipway.Core/Operations/FileOperationService.h"
 #include "Shell/FileClipboard.h"
@@ -22,22 +24,14 @@ public:
     using Item = winrt::Skerry::FileItemViewModel;
     using ChangedHandler = winrt::delegate<>;
     using ItemHandler = winrt::delegate<Item>;
-    struct RenameBatch
-    {
-        slipway::FolderPath folder;
-        // The selected entries in the order of the view, and the names of all others.
-        std::vector<FileItem> items;
-        std::vector<std::wstring> others;
-    };
-    using RenameBatchHandler = winrt::delegate<RenameBatch>;
     // Receives what will be lost, for example "“Text.txt”", and has to call the function if the user agrees.
     using DeletionHandler = winrt::delegate<std::wstring, std::function<void()>>;
 
     // Runs after an entry got a new name.
     using RenameFollower = std::function<void(const std::wstring& oldPath, const std::wstring& newPath)>;
 
-    // Tells what went into the recycle bin, and how to get it back.
-    using RecycledHandler = std::function<void(const std::wstring& description, std::function<void()> undo)>;
+    // Tells what was done, and how to take it back.
+    using DoneHandler = std::function<void(const std::wstring& text, std::function<void()> undo)>;
 
     // Operations that may take long are shown somewhere, also when this tab is closed.
     struct Watching
@@ -49,9 +43,9 @@ public:
     };
 
     FileOperationsViewModel(winrt::com_ptr<FolderViewModel> folder, slipway::FileOperationService& operations,
-                            FileClipboard& clipboard, std::shared_ptr<UndoHistory> undo,
-                            RenameFollower renamed, RecycledHandler recycled, Watching watching,
-                            slipway::ErrorReporter& errors);
+                            ArchiveService& archives, FileClipboard& clipboard,
+                            std::shared_ptr<UndoHistory> undo, RenameFollower renamed, DoneHandler done,
+                            Watching watching, slipway::ErrorReporter& errors);
     ~FileOperationsViewModel();
 
     void Select(std::vector<Item> items);
@@ -74,11 +68,20 @@ public:
     // Copies or moves files from anywhere into a folder.
     void Transfer(std::vector<std::wstring> paths, std::wstring folder, bool isMove,
                   std::function<void(const slipway::FileOperationOutcome&)> finished = {});
-    // Asks the view for the new name, or for those of all selected entries.
+    // Asks the view for the new name, or opens the page for several entries.
     void BeginRename();
+    // For the selected entries, or for all of the folder.
+    [[nodiscard]] bool CanBulkRename() const;
+    void BeginBulkRename();
+    // Empty unless several entries are selected.
+    [[nodiscard]] std::set<std::wstring> NamesToRename() const;
     void Rename(Item const& item, std::wstring newName);
-    // One after the other, all in folder.
-    void Rename(const slipway::FolderPath& folder, std::vector<slipway::Renaming> renamings);
+    // All in folder. count is the number of entries that get a new name.
+    void Rename(const slipway::FolderPath& folder, const std::vector<RenameStep>& steps, size_t count);
+    [[nodiscard]] bool CanPack() const;
+    [[nodiscard]] bool CanUnpack() const;
+    void Pack();
+    void Unpack();
     [[nodiscard]] bool CanPreview() const;
     // Asks the view to do it.
     void Preview();
@@ -96,7 +99,7 @@ public:
     winrt::event_token Changed(ChangedHandler const& handler);
     void Changed(winrt::event_token const& token) noexcept;
     winrt::event_token RenameRequested(ItemHandler const& handler);
-    winrt::event_token BatchRenameRequested(RenameBatchHandler const& handler);
+    winrt::event_token BulkRenameRequested(ChangedHandler const& handler);
     winrt::event_token PreviewRequested(ItemHandler const& handler);
     winrt::event_token InversionRequested(ChangedHandler const& handler);
     winrt::event_token PermanentDeletionRequested(DeletionHandler const& handler);
@@ -115,11 +118,15 @@ private:
     };
 
     [[nodiscard]] std::vector<std::wstring> SelectedPaths() const;
-    [[nodiscard]] RenameBatch SelectedBatch() const;
+    void Rename(const slipway::FolderPath& folder, std::vector<slipway::Renaming> renamings,
+                std::function<void()> succeeded);
+    [[nodiscard]] ArchiveService::Completion CompleteArchive(slipway::Phrase<1> failure, std::wstring folder,
+                                                             Watching::Control control);
     void WriteClipboard(bool isCut);
     void ReadClipboard();
     void Undo(const UndoEntry& entry);
-    void TellRecycled(const std::vector<std::wstring>& paths);
+    // Offers to undo the operation that has just ended.
+    void TellDone(const std::wstring& text);
     void ShowClipboard(const slipway::Result<ClipboardFiles>& files);
     void MarkCutItems();
     // Whatever belongs to the old paths, such as the color of a folder, moves along.
@@ -133,6 +140,7 @@ private:
 
     winrt::com_ptr<FolderViewModel> m_folder;
     slipway::FileOperationService& m_operations;
+    ArchiveService& m_archives;
     FileClipboard& m_clipboard;
     slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
@@ -145,14 +153,14 @@ private:
     FolderViewModel::ItemList m_markedItems{nullptr};
     std::shared_ptr<UndoHistory> m_undo;
     RenameFollower m_renamed;
-    RecycledHandler m_recycled;
+    DoneHandler m_done;
     Watching m_watching;
 
     winrt::event_token m_folderChanged;
     winrt::event_token m_clipboardChanged;
     winrt::event<ChangedHandler> m_changed;
     winrt::event<ItemHandler> m_renameRequested;
-    winrt::event<RenameBatchHandler> m_batchRenameRequested;
+    winrt::event<ChangedHandler> m_bulkRenameRequested;
     winrt::event<ItemHandler> m_previewRequested;
     winrt::event<ChangedHandler> m_inversionRequested;
     winrt::event<DeletionHandler> m_permanentDeletionRequested;

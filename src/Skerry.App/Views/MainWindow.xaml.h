@@ -44,6 +44,7 @@ private:
     {
         Settings,
         Hub,
+        BulkRename,
     };
 
     [[nodiscard]] static skerry::FolderTabs::CreateTab TabCreator(skerry::AppServices& services,
@@ -58,6 +59,7 @@ private:
     void ShowParts();
     void ShowSidebarWidth();
     void ConnectViewButton();
+    void ConnectBulkRenameButton();
     void AddCommands();
     // Those of the window and of the active tab.
     [[nodiscard]] std::vector<slipway::Command> AllCommands() const;
@@ -68,6 +70,7 @@ private:
     void ShowPage(PageKind kind);
     void ClosePage();
     [[nodiscard]] Microsoft::UI::Xaml::Controls::Control CreateSettings();
+    [[nodiscard]] Microsoft::UI::Xaml::Controls::Control CreateBulkRename();
     [[nodiscard]] Microsoft::UI::Xaml::Controls::Control CreateHub();
     // The hub while the user is editing it. Null at all other times.
     [[nodiscard]] com_ptr<HubView> EditedHub();
@@ -95,6 +98,7 @@ private:
     com_ptr<skerry::FolderTabs> m_tabs;
     event_token m_tabsChanged;
     event_token m_lookAsked;
+    event_token m_propertiesAsked;
     event_token m_partsChanged;
     event_token m_viewOptionsChanged;
     std::vector<std::pair<skerry::FolderTabs::Tab, com_ptr<FolderView>>> m_views;

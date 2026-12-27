@@ -4,6 +4,7 @@
 #include "Slipway/Composition/UiThread.h"
 #include "Domain/DropAction.h"
 #include "Domain/FileTypes.h"
+#include "Slipway.Core/Domain/FileName.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Domain/FileItemFormatter.h"
 #include "Language/Texts.h"
@@ -31,12 +32,13 @@ std::wstring Describe(const std::vector<std::wstring>& paths)
 
 FileOperationsViewModel::FileOperationsViewModel(winrt::com_ptr<FolderViewModel> folder,
                                                  slipway::FileOperationService& operations,
-                                                 FileClipboard& clipboard, std::shared_ptr<UndoHistory> undo,
-                                                 RenameFollower renamed, RecycledHandler recycled,
-                                                 Watching watching, slipway::ErrorReporter& errors)
-    : m_folder{std::move(folder)}, m_operations{operations}, m_clipboard{clipboard}, m_errors{errors},
-      m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_undo{std::move(undo)},
-      m_renamed{std::move(renamed)}, m_recycled{std::move(recycled)}, m_watching{std::move(watching)}
+                                                 ArchiveService& archives, FileClipboard& clipboard,
+                                                 std::shared_ptr<UndoHistory> undo, RenameFollower renamed,
+                                                 DoneHandler done, Watching watching,
+                                                 slipway::ErrorReporter& errors)
+    : m_folder{std::move(folder)}, m_operations{operations}, m_archives{archives}, m_clipboard{clipboard},
+      m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_undo{std::move(undo)},
+      m_renamed{std::move(renamed)}, m_done{std::move(done)}, m_watching{std::move(watching)}
 {
     m_folderChanged = m_folder->Changed([this] { m_errors.Guard(ErrorContext, [&] { OnFolderChanged(); }); });
     // Weak, because this event outlives every window. It may come from another thread.
@@ -273,30 +275,99 @@ void FileOperationsViewModel::BeginRename()
     }
     else
     {
-        m_batchRenameRequested(SelectedBatch());
+        BeginBulkRename();
     }
 }
 
-FileOperationsViewModel::RenameBatch FileOperationsViewModel::SelectedBatch() const
+bool FileOperationsViewModel::CanBulkRename() const
 {
-    std::set<std::wstring> selected;
-    for (const Item& item : m_selection)
+    // While the search looks into subfolders, the view does not show the folder itself.
+    return m_selection.size() > 1 && HasSelection()
+               ? CanRename()
+               : CanCreate() && CanSelect() && !m_folder->LooksIntoSubfolders();
+}
+
+void FileOperationsViewModel::BeginBulkRename()
+{
+    if (CanBulkRename())
     {
-        selected.insert(winrt::get_self<ItemImplementation>(item)->Item().name);
+        m_bulkRenameRequested();
     }
-    RenameBatch batch{m_folder->Folder(), {}, {}};
-    for (FileItem& entry : m_folder->AllEntries())
+}
+
+std::set<std::wstring> FileOperationsViewModel::NamesToRename() const
+{
+    std::set<std::wstring> names;
+    if (HasSelection() && m_selection.size() > 1)
     {
-        if (selected.contains(entry.name))
+        for (const Item& item : m_selection)
         {
-            batch.items.push_back(std::move(entry));
-        }
-        else
-        {
-            batch.others.push_back(std::move(entry.name));
+            names.insert(winrt::get_self<ItemImplementation>(item)->Item().name);
         }
     }
-    return batch;
+    return names;
+}
+
+bool FileOperationsViewModel::CanPack() const
+{
+    return CanChangeSelection() && CanCreate();
+}
+
+bool FileOperationsViewModel::CanUnpack() const
+{
+    return HasSelection() && m_selection.size() == 1 && !m_selection.front().IsFolder() &&
+           HasExtension(m_selection.front().Name(), L".zip");
+}
+
+void FileOperationsViewModel::Pack()
+{
+    auto paths = SelectedPaths();
+    const std::wstring folder = m_folder->Folder().Text();
+    // Drives have names that cannot be used for a file.
+    std::wstring name = m_folder->Folder().Name();
+    if (paths.size() == 1 || !slipway::IsValidFileName(name))
+    {
+        const Item& first = m_selection.front();
+        name = first.Name();
+        name.resize(slipway::LengthWithoutExtension(name, first.IsFolder()));
+    }
+    const auto control = m_watching.begin(CurrentTexts().packing(Describe(paths)), {});
+    m_archives.Pack(std::move(paths), folder, name + L".zip",
+                    CompleteArchive(CurrentTexts().cannotPack, folder, control), control);
+}
+
+void FileOperationsViewModel::Unpack()
+{
+    const auto paths = SelectedPaths();
+    // Beside the archive, which may lie in a subfolder if it was found by the search.
+    const std::wstring folder =
+        m_folder->FolderOf(winrt::get_self<ItemImplementation>(m_selection.front())->Item()).Text();
+    const auto control = m_watching.begin(CurrentTexts().unpacking(Describe(paths)), {});
+    m_archives.Unpack(paths.front(), folder, CompleteArchive(CurrentTexts().cannotUnpack, folder, control),
+                      control);
+}
+
+ArchiveService::Completion FileOperationsViewModel::CompleteArchive(slipway::Phrase<1> failure,
+                                                                    std::wstring folder,
+                                                                    Watching::Control control)
+{
+    // Written by the thread of the operation before it posts the result to this one.
+    const auto rest = std::make_shared<ArchiveOutcome>();
+    const auto finished = [this, rest](const slipway::FileOperationOutcome&) {
+        if (!rest->incomplete.empty())
+        {
+            AskForPermanentDeletion({rest->incomplete});
+        }
+        if (rest->skippedLinks > 0)
+        {
+            m_folder->ShowNotice(CurrentTexts().linksLeftOut(rest->skippedLinks));
+        }
+    };
+    return [rest, complete = Complete({failure, std::move(folder), false, finished}, true,
+                                      std::move(control))](ArchiveOutcome outcome) {
+        *rest = outcome;
+        complete(std::move(outcome.operation));
+    };
 }
 
 bool FileOperationsViewModel::CanPreview() const
@@ -320,20 +391,37 @@ void FileOperationsViewModel::Rename(Item const& item, std::wstring newName)
     const FileItem& file = winrt::get_self<ItemImplementation>(item)->Item();
     if (newName != file.name)
     {
-        Rename(m_folder->FolderOf(file), {{m_folder->PathOf(file), std::move(newName)}});
+        Rename(m_folder->FolderOf(file), {{m_folder->PathOf(file), std::move(newName)}}, [] {});
     }
 }
 
-void FileOperationsViewModel::Rename(const slipway::FolderPath& folder,
-                                     std::vector<slipway::Renaming> renamings)
+void FileOperationsViewModel::Rename(const slipway::FolderPath& folder, const std::vector<RenameStep>& steps,
+                                     size_t count)
 {
-    const auto follow = [this, renamings](const slipway::FileOperationOutcome& outcome) {
+    std::vector<slipway::Renaming> renamings;
+    for (const RenameStep& step : steps)
+    {
+        renamings.push_back({folder.PathOf(step.oldName), step.newName});
+    }
+    Rename(folder, std::move(renamings), [this, count] { TellDone(CurrentTexts().wereRenamed(count)); });
+}
+
+void FileOperationsViewModel::Rename(const slipway::FolderPath& folder,
+                                     std::vector<slipway::Renaming> renamings,
+                                     std::function<void()> succeeded)
+{
+    const auto follow = [this, renamings,
+                         succeeded = std::move(succeeded)](const slipway::FileOperationOutcome& outcome) {
         // Without an error, every entry has its new name, in the same order.
         for (size_t index = 0;
              !outcome.error && outcome.created.size() == renamings.size() && index < renamings.size();
              ++index)
         {
             m_renamed(renamings[index].path, outcome.created[index]);
+        }
+        if (!outcome.error && !outcome.undo.empty())
+        {
+            succeeded();
         }
     };
     std::vector<std::wstring> oldPaths;
@@ -386,7 +474,7 @@ void FileOperationsViewModel::Recycle()
                                        }
                                        else if (!outcome.error && !outcome.undo.empty())
                                        {
-                                           TellRecycled(paths);
+                                           TellDone(CurrentTexts().recycled(Describe(paths)));
                                        }
                                    },
                                    paths},
@@ -418,10 +506,10 @@ void FileOperationsViewModel::Undo()
     Undo(UndoEntry{m_undo->back()});
 }
 
-void FileOperationsViewModel::TellRecycled(const std::vector<std::wstring>& paths)
+void FileOperationsViewModel::TellDone(const std::wstring& text)
 {
     // Not the latest step in general, because the user may do something else before clicking.
-    m_recycled(Describe(paths), [self = get_strong(), entry = m_undo->back()] {
+    m_done(text, [self = get_strong(), entry = m_undo->back()] {
         if (std::ranges::find(*self->m_undo, entry) != self->m_undo->end())
         {
             self->Undo(entry);
@@ -532,9 +620,9 @@ winrt::event_token FileOperationsViewModel::RenameRequested(ItemHandler const& h
     return m_renameRequested.add(handler);
 }
 
-winrt::event_token FileOperationsViewModel::BatchRenameRequested(RenameBatchHandler const& handler)
+winrt::event_token FileOperationsViewModel::BulkRenameRequested(ChangedHandler const& handler)
 {
-    return m_batchRenameRequested.add(handler);
+    return m_bulkRenameRequested.add(handler);
 }
 
 winrt::event_token FileOperationsViewModel::PreviewRequested(ItemHandler const& handler)

@@ -116,4 +116,16 @@ std::optional<slipway::Result<std::vector<FileItem>>> DirectoryReader::Read(cons
     return items;
 }
 
+slipway::Result<FileItem> DirectoryReader::ReadEntry(const std::wstring& path) const
+{
+    WIN32_FIND_DATAW data{};
+    const wil::unique_hfind search{FindFirstFileExW(slipway::ToExtendedPath(path).c_str(), FindExInfoBasic,
+                                                    &data, FindExSearchNameMatch, nullptr, 0)};
+    if (!search)
+    {
+        return slipway::FileError::FromWin32(GetLastError(), path);
+    }
+    return ToFileItem(data);
+}
+
 } // namespace skerry
