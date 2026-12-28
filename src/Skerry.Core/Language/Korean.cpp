@@ -86,6 +86,8 @@ constexpr Texts Korean{
     .openBeside = L"나란히 열기",
     .showInFolder = L"폴더에서 보기",
     .openWith = L"연결 프로그램",
+    .openInCalloo = L"Calloo로 열기",
+    .editInTystie = L"Tystie로 편집",
     .newEntry = L"새로 만들기",
     .newFile = L"새 파일",
     .chooseProgram = L"다른 프로그램 선택…",
@@ -361,8 +363,6 @@ constexpr Texts Korean{
     .winETaken = L"다른 프로그램이 이미 Win+E를 사용하고 있습니다. 먼저 해당 프로그램에서 끄세요: {0}",
     .anyLetter = L"글자",
     .typeToFind = L"입력하면 해당 항목으로 이동",
-    .programMissing = L"Skerry를 시작할 수 없습니다. {0} 파일이 없습니다. zip 파일의 압축을 모두 풀고 "
-                      L"Skerry.exe를 “app” 폴더와 같은 위치에 두세요.",
     .notAnImage = L"Skerry가 표시할 수 없는 이미지입니다.",
 };
 

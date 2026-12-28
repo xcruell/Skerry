@@ -1,0 +1,66 @@
+#include <CppUnitTest.h>
+
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include <Windows.h>
+#include <shellapi.h>
+#include <wil/resource.h>
+
+#include "Shell/SiblingPrograms.h"
+#include "Slipway.Core/Platform/ProgramRegistration.h"
+#include "TestFolder.h"
+
+using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
+
+namespace skerry::tests
+{
+
+TEST_CLASS(SiblingProgramTests)
+{
+public:
+    TEST_METHOD(EachProgramTakesItsOwnFiles)
+    {
+        Assert::IsTrue(Calloo.takes(LR"(C:\Musik\Lied.MID)"));
+        Assert::IsTrue(Calloo.takes(LR"(C:\Musik\Lied.midi)"));
+        Assert::IsFalse(Calloo.takes(LR"(C:\Musik\Lied.mp3)"));
+        Assert::IsFalse(Calloo.takes(LR"(C:\Musik.mid\Lied)"));
+        for (const wchar_t* text : {L"a.txt", L"a.JAVA", L".gitignore", L"Dockerfile", LR"(C:\x y\README)"})
+        {
+            Assert::IsTrue(Tystie.takes(text), text);
+        }
+        for (const wchar_t* other : {L"a.png", L"a.zip", L"a.mid", L"a", L"a.exe"})
+        {
+            Assert::IsFalse(Tystie.takes(other), other);
+        }
+    }
+
+    TEST_METHOD(IsFoundOnlyWhileItsFileExists)
+    {
+        const TestFolder test;
+        // A name that no real program has.
+        const SiblingProgram program{{L"SkerryTest-Sibling", L""}, &IsTextFile};
+        const auto cleanUp = wil::scope_exit([&] { slipway::Unregister(program.identity); });
+        Assert::IsFalse(Find(program).has_value());
+        const auto file = test.Path() / L"SkerryTest-Sibling.exe";
+        slipway::Register(program.identity, file);
+        Assert::IsFalse(Find(program).has_value());
+        std::ofstream{file} << "program";
+        Assert::IsTrue(Find(program) == file);
+    }
+
+    TEST_METHOD(EveryFileArrivesAsOneArgument)
+    {
+        const std::vector<std::wstring> paths{LR"(C:\zwei Wörter\a b.mid)", LR"(\\server\x\--line.mid)"};
+        const std::wstring commandLine = L"Calloo.exe " + ArgumentsFor(paths);
+        int count = 0;
+        const wil::unique_hlocal_ptr<PWSTR[]> arguments{CommandLineToArgvW(commandLine.c_str(), &count)};
+        Assert::AreEqual(4, count);
+        Assert::AreEqual(L"--", arguments[1]);
+        Assert::AreEqual(paths[0].c_str(), arguments[2]);
+        Assert::AreEqual(paths[1].c_str(), arguments[3]);
+    }
+};
+
+} // namespace skerry::tests

@@ -86,6 +86,8 @@ constexpr Texts Romanian{
     .openBeside = L"Deschide alăturat",
     .showInFolder = L"Arată în folderul său",
     .openWith = L"Deschide cu",
+    .openInCalloo = L"Deschide cu Calloo",
+    .editInTystie = L"Editează cu Tystie",
     .newEntry = L"Nou",
     .newFile = L"Fișier nou",
     .chooseProgram = L"Alege alt program …",
@@ -364,8 +366,6 @@ constexpr Texts Romanian{
     .winETaken = L"Alt program a preluat deja Win+E. Dezactivează mai întâi acolo: {0}",
     .anyLetter = L"Litere",
     .typeToFind = L"Tastarea sare la intrarea potrivită",
-    .programMissing = L"Skerry nu poate porni: lipsește {0}. Extrage tot fișierul zip și păstrează "
-                      L"Skerry.exe lângă folderul „app”.",
     .notAnImage = L"Aceasta nu este o imagine pe care Skerry o poate afișa.",
 };
 

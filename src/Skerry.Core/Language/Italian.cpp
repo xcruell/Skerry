@@ -86,6 +86,8 @@ constexpr Texts Italian{
     .openBeside = L"Apri affiancato",
     .showInFolder = L"Mostra nella sua cartella",
     .openWith = L"Apri con",
+    .openInCalloo = L"Apri con Calloo",
+    .editInTystie = L"Modifica con Tystie",
     .newEntry = L"Nuovo",
     .newFile = L"Nuovo file",
     .chooseProgram = L"Scegli un altro programma…",
@@ -366,8 +368,6 @@ constexpr Texts Italian{
     .winETaken = L"Un altro programma usa già Win+E. Disattivalo prima lì: {0}",
     .anyLetter = L"Lettere",
     .typeToFind = L"Digitando si passa alla voce",
-    .programMissing = L"Skerry non può avviarsi: manca {0}. Estrai tutto il file zip e lascia Skerry.exe "
-                      L"accanto alla cartella «app».",
     .notAnImage = L"Questa non è un’immagine che Skerry può mostrare.",
 };
 

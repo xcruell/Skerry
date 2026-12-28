@@ -49,6 +49,7 @@
     <ClCompile Include="HubTests.cpp" />
     <ClCompile Include="IconContentTests.cpp" />
     <ClCompile Include="IconOutlineTests.cpp" />
+    <ClCompile Include="SiblingProgramTests.cpp" />
     <ClCompile Include="SystemMonitorTests.cpp" />
     <ClCompile Include="TransferSpeedTests.cpp" />
     <ClCompile Include="LanguageTests.cpp" />

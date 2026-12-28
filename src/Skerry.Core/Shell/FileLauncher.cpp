@@ -9,6 +9,8 @@
 #include <wil/result.h>
 
 #include "Shell/LinkTarget.h"
+#include "Shell/SiblingPrograms.h"
+#include "Slipway.Core/Platform/ProgramStart.h"
 #include "Slipway.Core/Shell/ShellItems.h"
 
 namespace skerry
@@ -95,6 +97,17 @@ void FileLauncher::OpenWith(std::wstring path, std::wstring programId, FailureHa
                 onFailure(*error);
             }
         });
+}
+
+void FileLauncher::OpenIn(std::filesystem::path program, std::vector<std::wstring> paths,
+                          FailureHandler onFailure)
+{
+    m_thread.Post([program = std::move(program), paths = std::move(paths), onFailure = std::move(onFailure)] {
+        if (const auto error = slipway::StartProgram(program, ArgumentsFor(paths)))
+        {
+            onFailure(*error);
+        }
+    });
 }
 
 void FileLauncher::FindPrograms(std::wstring path, int iconSize,

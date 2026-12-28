@@ -261,6 +261,8 @@
   <ItemGroup>
     <!-- Only the icons that IconProvider uses, and their licenses. -->
     <CopyFileToFolders Include="$(RepoRoot)assets\icons\app\skerry.svg"><DestinationFolders>$(OutDir)icons\app</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\app\calloo.svg"><DestinationFolders>$(OutDir)icons\app</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(RepoRoot)assets\icons\app\tystie.svg"><DestinationFolders>$(OutDir)icons\app</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-left.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-right.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-up.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>

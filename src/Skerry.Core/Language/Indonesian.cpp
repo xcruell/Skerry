@@ -86,6 +86,8 @@ constexpr Texts Indonesian{
     .openBeside = L"Buka berdampingan",
     .showInFolder = L"Tampilkan di foldernya",
     .openWith = L"Buka dengan",
+    .openInCalloo = L"Buka dengan Calloo",
+    .editInTystie = L"Edit dengan Tystie",
     .newEntry = L"Baru",
     .newFile = L"File baru",
     .chooseProgram = L"Pilih program lain …",
@@ -365,8 +367,6 @@ constexpr Texts Indonesian{
     .winETaken = L"Program lain sudah mengambil alih Win+E. Matikan dulu di sana: {0}",
     .anyLetter = L"Huruf",
     .typeToFind = L"Mengetik melompat ke entri yang cocok",
-    .programMissing = L"Skerry tidak dapat dimulai: {0} tidak ada. Ekstrak seluruh file zip dan simpan "
-                      L"Skerry.exe di samping folder “app”.",
     .notAnImage = L"Ini bukan gambar yang dapat ditampilkan Skerry.",
 };
 

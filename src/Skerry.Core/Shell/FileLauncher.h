@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <vector>
@@ -26,6 +27,8 @@ public:
     void OpenWith(std::wstring path, FailureHandler onFailure);
     // Opens the file with one of its programs.
     void OpenWith(std::wstring path, std::wstring programId, FailureHandler onFailure);
+    // Starts a program with all of the files at once.
+    void OpenIn(std::filesystem::path program, std::vector<std::wstring> paths, FailureHandler onFailure);
     // found runs on the shell thread, too.
     void FindPrograms(std::wstring path, int iconSize, std::function<void(std::vector<ProgramChoice>)> found);
     // Where a shortcut leads to. found runs on the shell thread, too.

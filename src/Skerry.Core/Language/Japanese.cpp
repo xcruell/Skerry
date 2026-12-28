@@ -86,6 +86,8 @@ constexpr Texts Japanese{
     .openBeside = L"横に並べて開く",
     .showInFolder = L"フォルダー内で表示",
     .openWith = L"プログラムから開く",
+    .openInCalloo = L"Calloo で開く",
+    .editInTystie = L"Tystie で編集",
     .newEntry = L"新規作成",
     .newFile = L"新しいファイル",
     .chooseProgram = L"別のプログラムを選択…",
@@ -367,8 +369,6 @@ constexpr Texts Japanese{
     .winETaken = L"別のプログラムがすでに Win+E を使用しています。先にそちらでオフにしてください：{0}",
     .anyLetter = L"文字キー",
     .typeToFind = L"入力すると一致する項目へ移動",
-    .programMissing = L"Skerry を起動できません: {0} が見つかりません。zip "
-                      L"ファイルをすべて展開し、Skerry.exe を「app」フォルダーと同じ場所に置いてください。",
     .notAnImage = L"Skerry で表示できない画像です。",
 };
 

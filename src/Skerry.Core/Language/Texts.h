@@ -95,6 +95,8 @@ struct Texts
     Phrase<> openBeside;
     Phrase<> showInFolder;
     Phrase<> openWith;
+    Phrase<> openInCalloo;
+    Phrase<> editInTystie;
     Phrase<> newEntry;
     Phrase<> newFile;
     Phrase<> chooseProgram;
@@ -372,7 +374,6 @@ struct Texts
     // Updates
 
     // Errors
-    Phrase<1> programMissing;
     Phrase<> notAnImage;
 };
 

@@ -19,6 +19,8 @@ enum class MenuEntry
     OpenBeside,
     OpenWith,
     ShowTarget,
+    OpenInCalloo,
+    EditInTystie,
     RunAsAdministrator,
     OpenTerminal,
     CreateLink,

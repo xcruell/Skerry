@@ -73,6 +73,7 @@
     <ClInclude Include="Shell\IconStore.h" />
     <ClInclude Include="Shell\QuickAccessService.h" />
     <ClInclude Include="Shell\ShellContextMenu.h" />
+    <ClInclude Include="Shell\SiblingPrograms.h" />
     <ClInclude Include="Shell\ForeignEntry.h" />
     <ClInclude Include="Shell\ForeignMenu.h" />
     <ClInclude Include="Shell\MenuHost.h" />
@@ -159,6 +160,7 @@
     <ClCompile Include="Shell\IconStore.cpp" />
     <ClCompile Include="Shell\QuickAccessService.cpp" />
     <ClCompile Include="Shell\ShellContextMenu.cpp" />
+    <ClCompile Include="Shell\SiblingPrograms.cpp" />
     <ClCompile Include="Shell\ForeignEntry.cpp" />
     <ClCompile Include="Shell\ForeignMenu.cpp" />
     <ClCompile Include="Shell\MenuHost.cpp" />

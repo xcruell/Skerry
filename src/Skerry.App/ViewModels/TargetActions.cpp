@@ -63,6 +63,22 @@ bool TargetActions::CanOpenWith(const ActionTarget& target) const
     return target.paths.size() == 1 && !target.isFolder;
 }
 
+bool TargetActions::CanOpenInCalloo(const ActionTarget& target) const
+{
+    return CanOpenIn(Calloo, target);
+}
+
+bool TargetActions::CanEditInTystie(const ActionTarget& target) const
+{
+    return CanOpenIn(Tystie, target);
+}
+
+bool TargetActions::CanOpenIn(const SiblingProgram& program, const ActionTarget& target) const
+{
+    return HasPaths(target) && !target.isFolder && !target.isBackground &&
+           std::ranges::all_of(target.paths, program.takes) && Find(program).has_value();
+}
+
 bool TargetActions::CanPin(const ActionTarget& target) const
 {
     return target.isFolder && !m_sidebar->IsPinned(target.paths.front());
@@ -138,6 +154,27 @@ void TargetActions::RunAsAdministrator(const ActionTarget& target) const
     const std::wstring& path = target.paths.front();
     m_launcher.RunAsAdministrator(
         path, m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(path))));
+}
+
+void TargetActions::OpenInCalloo(const ActionTarget& target) const
+{
+    OpenIn(Calloo, target);
+}
+
+void TargetActions::EditInTystie(const ActionTarget& target) const
+{
+    OpenIn(Tystie, target);
+}
+
+void TargetActions::OpenIn(const SiblingProgram& program, const ActionTarget& target) const
+{
+    // May be gone since the menu was opened.
+    if (auto file = Find(program))
+    {
+        m_launcher.OpenIn(
+            std::move(*file), target.paths,
+            m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(target.paths.front()))));
+    }
 }
 
 void TargetActions::OpenTerminal(const ActionTarget& target) const

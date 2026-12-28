@@ -86,6 +86,8 @@ constexpr Texts Finnish{
     .openBeside = L"Avaa rinnakkain",
     .showInFolder = L"Näytä kansiossaan",
     .openWith = L"Avaa ohjelmassa",
+    .openInCalloo = L"Avaa Calloolla",
+    .editInTystie = L"Muokkaa Tystiellä",
     .newEntry = L"Uusi",
     .newFile = L"Uusi tiedosto",
     .chooseProgram = L"Valitse toinen ohjelma …",
@@ -364,8 +366,6 @@ constexpr Texts Finnish{
     .winETaken = L"Toinen ohjelma on jo ottanut Win+E:n käyttöönsä. Poista se ensin käytöstä siellä: {0}",
     .anyLetter = L"Kirjaimet",
     .typeToFind = L"Kirjoittaminen siirtyy sopivaan kohteeseen",
-    .programMissing = L"Skerry ei voi käynnistyä: {0} puuttuu. Pura koko zip-tiedosto ja pidä Skerry.exe "
-                      L"kansion ”app” vieressä.",
     .notAnImage = L"Tämä ei ole kuva, jonka Skerry voi näyttää.",
 };
 

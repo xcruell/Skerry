@@ -85,6 +85,8 @@ constexpr Texts Vietnamese{
     .openBeside = L"Mở cạnh nhau",
     .showInFolder = L"Hiện trong thư mục",
     .openWith = L"Mở bằng",
+    .openInCalloo = L"Mở bằng Calloo",
+    .editInTystie = L"Chỉnh sửa bằng Tystie",
     .newEntry = L"Mới",
     .newFile = L"Tệp mới",
     .chooseProgram = L"Chọn chương trình khác …",
@@ -363,8 +365,6 @@ constexpr Texts Vietnamese{
     .winETaken = L"Một chương trình khác đã dùng Win+E. Hãy tắt ở đó trước: {0}",
     .anyLetter = L"Chữ cái",
     .typeToFind = L"Gõ phím sẽ nhảy đến mục phù hợp",
-    .programMissing = L"Skerry không thể khởi động: thiếu {0}. Hãy giải nén toàn bộ tệp zip và giữ "
-                      L"Skerry.exe bên cạnh thư mục “app”.",
     .notAnImage = L"Đây không phải là ảnh mà Skerry có thể hiện.",
 };
 

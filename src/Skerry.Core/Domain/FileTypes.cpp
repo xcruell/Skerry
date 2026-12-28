@@ -79,6 +79,17 @@ bool IsSvgFile(std::wstring_view path)
     return HasExtension(path, L".svg");
 }
 
+bool IsTextFile(std::wstring_view path)
+{
+    const std::wstring_view extension = ExtensionOf(path);
+    return extension.empty() ? Contains(TextNames, NameOf(path)) : Contains(Texts, extension);
+}
+
+bool IsMidiFile(std::wstring_view path)
+{
+    return HasExtension(path, L".mid") || HasExtension(path, L".midi");
+}
+
 PreviewKind PreviewKindOf(const FileItem& item)
 {
     if (item.isFolder)
@@ -98,8 +109,7 @@ PreviewKind PreviewKindOf(const FileItem& item)
     {
         return PreviewKind::Audio;
     }
-    const bool isText = extension.empty() ? Contains(TextNames, item.name) : Contains(Texts, extension);
-    return isText ? PreviewKind::Text : PreviewKind::None;
+    return IsTextFile(item.name) ? PreviewKind::Text : PreviewKind::None;
 }
 
 } // namespace skerry

@@ -28,33 +28,20 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
         slipway::ApplyLanguage({});
         m_services = std::make_unique<skerry::AppServices>();
         const auto options = slipway::StartOptions::Parse(GetCommandLineW());
-        if (options.installation)
+        if (slipway::ContinueUpdate({skerry::Identity,
+                                     m_services->internetThread,
+                                     m_services->fileOperations,
+                                     m_services->errors,
+                                     {skerry::MenuHostName}},
+                                    options, m_services->updates,
+                                    [strong = get_strong()] { strong->Exit(); }))
         {
-            const auto dispatcher = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
-            slipway::InstallThisVersion({skerry::Identity,
-                                         m_services->internetThread,
-                                         m_services->fileOperations,
-                                         m_services->errors,
-                                         {skerry::MenuHostName}},
-                                        options, [strong = get_strong(), dispatcher] {
-                                            WI_VERIFY(dispatcher.TryEnqueue([strong] { strong->Exit(); }));
-                                        });
-            return;
-        }
-        if (options.finishedInstaller && !options.opensWindow)
-        {
-            m_services->updates.RemoveDownload(*options.finishedInstaller,
-                                               [strong = get_strong()] { strong->Exit(); });
             return;
         }
         OpenWindow(std::nullopt);
         m_services->logger.Write(
             slipway::LogLevel::Info, L"Startup",
             std::format(L"Skerry started on Windows build {}", m_services->platform.WindowsBuild()));
-        if (options.finishedInstaller)
-        {
-            m_services->updates.RemoveDownload(*options.finishedInstaller, [] {});
-        }
     }
     catch (...)
     {

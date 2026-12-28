@@ -86,6 +86,8 @@ constexpr Texts Dutch{
     .openBeside = L"Naast elkaar openen",
     .showInFolder = L"In de map tonen",
     .openWith = L"Openen met",
+    .openInCalloo = L"Openen met Calloo",
+    .editInTystie = L"Bewerken met Tystie",
     .newEntry = L"Nieuw",
     .newFile = L"Nieuw bestand",
     .chooseProgram = L"Een ander programma kiezen …",
@@ -366,8 +368,6 @@ constexpr Texts Dutch{
     .winETaken = L"Een ander programma heeft Win+E al overgenomen. Zet het daar eerst uit: {0}",
     .anyLetter = L"Letters",
     .typeToFind = L"Typen springt naar het passende item",
-    .programMissing = L"Skerry kan niet starten: {0} ontbreekt. Pak het hele zipbestand uit en houd "
-                      L"Skerry.exe naast de map “app”.",
     .notAnImage = L"Dit is geen afbeelding die Skerry kan tonen.",
 };
 

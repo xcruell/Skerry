@@ -86,6 +86,8 @@ constexpr Texts Swedish{
     .openBeside = L"Öppna sida vid sida",
     .showInFolder = L"Visa i mappen",
     .openWith = L"Öppna med",
+    .openInCalloo = L"Öppna med Calloo",
+    .editInTystie = L"Redigera med Tystie",
     .newEntry = L"Nytt",
     .newFile = L"Ny fil",
     .chooseProgram = L"Välj ett annat program …",
@@ -364,8 +366,6 @@ constexpr Texts Swedish{
     .winETaken = L"Ett annat program har redan tagit över Win+E. Stäng av det där först: {0}",
     .anyLetter = L"Bokstäver",
     .typeToFind = L"Att skriva hoppar till den matchande posten",
-    .programMissing = L"Skerry kan inte starta: {0} saknas. Packa upp hela zip-filen och behåll Skerry.exe "
-                      L"bredvid mappen ”app”.",
     .notAnImage = L"Det här är ingen bild som Skerry kan visa.",
 };
 

@@ -51,6 +51,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Shell/LinkTarget` | Finds the file a shortcut leads to, without searching for targets that were moved. |
 | `Shell/ShellMenu` | The menu of Windows for files, a folder or the empty area: shows it, reads its entries and runs one of them. |
 | `Shell/ShellContextMenu` | The classic Windows menu behind "More options", based on `ShellMenu`. |
+| `Shell/SiblingPrograms` | Finding Calloo and Tystie, and which files they take. |
 | `Shell/ForeignEntry` | A menu entry of another program, with an identifier to recognize it again. |
 | `Shell/ForeignMenu` | Fetches and runs foreign entries through the helper process, see [Foreign menu entries](#foreign-menu-entries). |
 | `Shell/MenuHost` | The other side of `ForeignMenu`, runs in the helper process. |
@@ -293,7 +294,7 @@ The shell supplies colors that are not multiplied by their opacity (measured on 
 
 ## Skerry.Launcher (`src/Skerry.Launcher`)
 
-The small `Skerry.exe` next to `app` in the finished program folder. It starts `app\Skerry.exe` and ends. If the folder is missing, it explains that the zip must be unpacked completely. It compiles the few files it needs from Core itself, because it has to do without the C++ runtime. It is not needed during development, `run.ps1` starts Skerry directly.
+Only a project file, the code comes from `Slipway.Launcher`. It becomes the small `Skerry.exe` next to `app` in the finished program folder. It starts `app\Skerry.exe` and ends. If the folder is missing, it explains that the zip must be unpacked completely. It compiles the few files it needs itself, because it has to do without the C++ runtime. It is not needed during development, `run.ps1` starts Skerry directly.
 
 The same program is also the single `.exe`: `package.ps1` puts the whole program folder into it as a compressed resource. At the first start it unpacks it to `%LOCALAPPDATA%\Skerry\program`, each version into a folder of its own, and starts it from there. The last file written is `unpacked.txt`. If it is missing, unpacking was interrupted and begins again. Updates replace the unpacked folder; the single `.exe` itself stays as it is and starts the new version afterwards. Skerry does not remove folders of older single `.exe` files.
 
@@ -310,8 +311,7 @@ CppUnitTest from Visual Studio, built with AddressSanitizer.
 | File | Purpose |
 |---|---|
 | `build.ps1`, `test.ps1`, `run.ps1` | Build, test, start. |
-| `package.ps1` | Builds from scratch and puts the finished program folder, a zip and the single `.exe` into `build/Package`. They include the Visual C++ runtime and all license texts. Of the language folders of WinUI only those of Skerry's languages stay. |
-| `scripts/SingleProgram.ps1` | Packs the program folder into the single `.exe`. |
+| `package.ps1` | Builds from scratch with `ProgramPackage.ps1` of Slipway and puts the finished program folder, a zip and the single `.exe` into `build/Package`. They include the Visual C++ runtime and all license texts. Of the language folders of WinUI only those of Skerry's languages stay. |
 | `scripts/Slipway.ps1` | Finds Slipway, fetches it if necessary and offers its build functions. |
 | `scripts/UpdateSlipway.ps1` | Sets the submodule to the newest version on GitHub. |
 | `Directory.Build.props` | Output folder, packages and Windows SDK for all projects. |

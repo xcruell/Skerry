@@ -85,6 +85,8 @@ constexpr Texts Czech{
     .openBeside = L"Otevřít vedle sebe",
     .showInFolder = L"Zobrazit ve složce",
     .openWith = L"Otevřít v programu",
+    .openInCalloo = L"Otevřít v Calloo",
+    .editInTystie = L"Upravit v Tystie",
     .newEntry = L"Nový",
     .newFile = L"Nový soubor",
     .chooseProgram = L"Vybrat jiný program …",
@@ -363,8 +365,6 @@ constexpr Texts Czech{
     .winETaken = L"Win+E už převzal jiný program. Nejprve to vypněte tam: {0}",
     .anyLetter = L"Písmena",
     .typeToFind = L"Psaní přeskočí na odpovídající položku",
-    .programMissing = L"Skerry se nemůže spustit: chybí {0}. Rozbalte celý soubor zip a ponechte Skerry.exe "
-                      L"vedle složky „app“.",
     .notAnImage = L"Toto není obrázek, který Skerry dokáže zobrazit.",
 };
 

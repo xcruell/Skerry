@@ -85,6 +85,8 @@ constexpr Texts Turkish{
     .openBeside = L"Yan yana aç",
     .showInFolder = L"Klasöründe göster",
     .openWith = L"Birlikte aç",
+    .openInCalloo = L"Calloo ile aç",
+    .editInTystie = L"Tystie ile düzenle",
     .newEntry = L"Yeni",
     .newFile = L"Yeni dosya",
     .chooseProgram = L"Başka bir program seç …",
@@ -363,8 +365,6 @@ constexpr Texts Turkish{
     .winETaken = L"Win+E’yi başka bir program zaten devralmış. Önce orada kapatın: {0}",
     .anyLetter = L"Harfler",
     .typeToFind = L"Yazmak eşleşen öğeye atlar",
-    .programMissing = L"Skerry başlatılamıyor: {0} eksik. Zip dosyasının tamamını çıkartın ve Skerry.exe’yi "
-                      L"“app” klasörünün yanında tutun.",
     .notAnImage = L"Bu, Skerry’nin gösterebileceği bir resim değil.",
 };
 

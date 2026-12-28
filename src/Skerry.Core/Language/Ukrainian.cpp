@@ -86,6 +86,8 @@ constexpr Texts Ukrainian{
     .openBeside = L"Відкрити поруч",
     .showInFolder = L"Показати в папці",
     .openWith = L"Відкрити за допомогою",
+    .openInCalloo = L"Відкрити в Calloo",
+    .editInTystie = L"Редагувати в Tystie",
     .newEntry = L"Створити",
     .newFile = L"Новий файл",
     .chooseProgram = L"Вибрати іншу програму …",
@@ -366,8 +368,6 @@ constexpr Texts Ukrainian{
     .winETaken = L"Інша програма вже перехопила Win+E. Спершу вимкніть це там: {0}",
     .anyLetter = L"Літери",
     .typeToFind = L"Введення тексту переходить до відповідного елемента",
-    .programMissing = L"Skerry не може запуститися: бракує {0}. Розпакуйте весь zip-файл і тримайте "
-                      L"Skerry.exe поруч із папкою «app».",
     .notAnImage = L"Це не зображення, яке може показати Skerry.",
 };
 

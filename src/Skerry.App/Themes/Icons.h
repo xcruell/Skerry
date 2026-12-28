@@ -8,6 +8,8 @@ namespace skerry::Icon
 using namespace slipway::Icon;
 
 inline constexpr slipway::IconName Skerry{L"app/skerry"};
+inline constexpr slipway::IconName Calloo{L"app/calloo"};
+inline constexpr slipway::IconName Tystie{L"app/tystie"};
 inline constexpr slipway::IconName Back{L"custom/arrow-left"};
 inline constexpr slipway::IconName Forward{L"custom/arrow-right"};
 inline constexpr slipway::IconName Up{L"custom/arrow-up"};

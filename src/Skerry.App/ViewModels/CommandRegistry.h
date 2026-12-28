@@ -56,6 +56,8 @@ inline constexpr slipway::CommandName Open{L"open"};
 inline constexpr slipway::CommandName ShowInFolder{L"showInFolder"};
 inline constexpr slipway::CommandName ShowTarget{L"showTarget"};
 inline constexpr slipway::CommandName RunAsAdministrator{L"runAsAdministrator"};
+inline constexpr slipway::CommandName OpenInCalloo{L"openInCalloo"};
+inline constexpr slipway::CommandName EditInTystie{L"editInTystie"};
 inline constexpr slipway::CommandName OpenTerminal{L"openTerminal"};
 inline constexpr slipway::CommandName CreateLink{L"createLink"};
 inline constexpr slipway::CommandName OpenInNewTab{L"openInNewTab"};

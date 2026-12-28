@@ -86,6 +86,8 @@ constexpr Texts Russian{
     .openBeside = L"Открыть рядом",
     .showInFolder = L"Показать в папке",
     .openWith = L"Открыть с помощью",
+    .openInCalloo = L"Открыть в Calloo",
+    .editInTystie = L"Изменить в Tystie",
     .newEntry = L"Создать",
     .newFile = L"Новый файл",
     .chooseProgram = L"Выбрать другую программу…",
@@ -364,8 +366,6 @@ constexpr Texts Russian{
     .winETaken = L"Другая программа уже использует Win+E. Сначала отключите это в ней: {0}",
     .anyLetter = L"Буквы",
     .typeToFind = L"Ввод текста переходит к элементу",
-    .programMissing = L"Не удаётся запустить Skerry: отсутствует {0}. Распакуйте zip-файл целиком и оставьте "
-                      L"Skerry.exe рядом с папкой «app».",
     .notAnImage = L"Skerry не может показать это изображение.",
 };
 

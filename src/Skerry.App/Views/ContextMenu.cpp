@@ -225,6 +225,8 @@ private:
              {std::pair{MenuEntry::Open, CommandId::Open},
               std::pair{MenuEntry::OpenInNewTab, CommandId::OpenInNewTab},
               std::pair{MenuEntry::OpenBeside, CommandId::OpenBeside},
+              std::pair{MenuEntry::OpenInCalloo, CommandId::OpenInCalloo},
+              std::pair{MenuEntry::EditInTystie, CommandId::EditInTystie},
               std::pair{MenuEntry::RunAsAdministrator, CommandId::RunAsAdministrator},
               std::pair{MenuEntry::ShowTarget, CommandId::ShowTarget},
               std::pair{MenuEntry::OpenTerminal, CommandId::OpenTerminal},

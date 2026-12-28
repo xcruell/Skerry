@@ -14,6 +14,8 @@ namespace skerry
 // programs can take seconds.
 [[nodiscard]] bool IsImageFile(std::wstring_view path);
 [[nodiscard]] bool IsSvgFile(std::wstring_view path);
+[[nodiscard]] bool IsTextFile(std::wstring_view path);
+[[nodiscard]] bool IsMidiFile(std::wstring_view path);
 
 enum class PreviewKind
 {

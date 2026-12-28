@@ -85,6 +85,8 @@ constexpr Texts Chinese{
     .openBeside = L"并排打开",
     .showInFolder = L"在所在文件夹中显示",
     .openWith = L"打开方式",
+    .openInCalloo = L"使用 Calloo 打开",
+    .editInTystie = L"使用 Tystie 编辑",
     .newEntry = L"新建",
     .newFile = L"新建文件",
     .chooseProgram = L"选择其他程序…",
@@ -355,8 +357,6 @@ constexpr Texts Chinese{
     .winETaken = L"其他程序已占用 Win+E。请先在该程序中将其关闭：{0}",
     .anyLetter = L"字母",
     .typeToFind = L"输入文字可跳到匹配项",
-    .programMissing =
-        L"Skerry 无法启动：缺少 {0}。请完整解压 zip 文件，并将 Skerry.exe 与“app”文件夹放在一起。",
     .notAnImage = L"Skerry 无法显示此图片。",
 };
 

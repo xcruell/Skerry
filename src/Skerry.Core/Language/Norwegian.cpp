@@ -86,6 +86,8 @@ constexpr Texts Norwegian{
     .openBeside = L"Åpne side om side",
     .showInFolder = L"Vis i mappen",
     .openWith = L"Åpne med",
+    .openInCalloo = L"Åpne med Calloo",
+    .editInTystie = L"Rediger med Tystie",
     .newEntry = L"Ny",
     .newFile = L"Ny fil",
     .chooseProgram = L"Velg et annet program …",
@@ -365,8 +367,6 @@ constexpr Texts Norwegian{
     .winETaken = L"Et annet program har allerede overtatt Win+E. Slå det av der først: {0}",
     .anyLetter = L"Bokstaver",
     .typeToFind = L"Skriving hopper til oppføringen som passer",
-    .programMissing = L"Skerry kan ikke starte: {0} mangler. Pakk ut hele zip-filen og behold Skerry.exe ved "
-                      L"siden av mappen «app».",
     .notAnImage = L"Dette er ikke et bilde som Skerry kan vise.",
 };
 

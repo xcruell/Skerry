@@ -24,6 +24,8 @@ constexpr MenuOptions::Description Entries[]{
     {MenuEntry::OpenInNewTab, L"openInNewTab", 2, &Texts::openInNewTab},
     {MenuEntry::OpenBeside, L"openBeside", 2, &Texts::openBeside},
     {MenuEntry::OpenWith, L"openWith", 2, &Texts::openWith},
+    {MenuEntry::OpenInCalloo, L"openInCalloo", 2, &Texts::openInCalloo},
+    {MenuEntry::EditInTystie, L"editInTystie", 2, &Texts::editInTystie},
     {MenuEntry::RunAsAdministrator, L"runAsAdministrator", 2, &Texts::runAsAdministrator},
     {MenuEntry::ShowTarget, L"showTarget", 2, &Texts::openTargetLocation},
     {MenuEntry::OpenTerminal, L"openTerminal", 2, &Texts::openTerminal},

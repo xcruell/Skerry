@@ -86,6 +86,8 @@ constexpr Texts Hungarian{
     .openBeside = L"Megnyitás egymás mellett",
     .showInFolder = L"Megjelenítés a mappájában",
     .openWith = L"Megnyitás ezzel",
+    .openInCalloo = L"Megnyitás ezzel: Calloo",
+    .editInTystie = L"Szerkesztés ezzel: Tystie",
     .newEntry = L"Új",
     .newFile = L"Új fájl",
     .chooseProgram = L"Másik program választása …",
@@ -366,8 +368,6 @@ constexpr Texts Hungarian{
     .winETaken = L"A Win+E billentyűt már egy másik program használja. Előbb ott kapcsold ki: {0}",
     .anyLetter = L"Betűk",
     .typeToFind = L"A gépelés a megfelelő elemre ugrik",
-    .programMissing = L"A Skerry nem tud elindulni: hiányzik a következő: {0}. Csomagold ki a teljes "
-                      L"zip-fájlt, és tartsd a Skerry.exe fájlt az „app” mappa mellett.",
     .notAnImage = L"Ez nem olyan kép, amelyet a Skerry meg tud jeleníteni.",
 };
 

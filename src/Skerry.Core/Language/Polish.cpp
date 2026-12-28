@@ -85,6 +85,8 @@ constexpr Texts Polish{
     .openBeside = L"Otwórz obok siebie",
     .showInFolder = L"Pokaż w folderze",
     .openWith = L"Otwórz za pomocą",
+    .openInCalloo = L"Otwórz w Calloo",
+    .editInTystie = L"Edytuj w Tystie",
     .newEntry = L"Nowy",
     .newFile = L"Nowy plik",
     .chooseProgram = L"Wybierz inny program …",
@@ -366,8 +368,6 @@ constexpr Texts Polish{
     .winETaken = L"Inny program przejął już Win+E. Najpierw wyłącz to tam: {0}",
     .anyLetter = L"Litery",
     .typeToFind = L"Pisanie przechodzi do pasującego wpisu",
-    .programMissing = L"Skerry nie może się uruchomić: brakuje {0}. Wypakuj cały plik ZIP i trzymaj "
-                      L"Skerry.exe obok folderu „app”.",
     .notAnImage = L"To nie jest obraz, który Skerry może pokazać.",
 };
 

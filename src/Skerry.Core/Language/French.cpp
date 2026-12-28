@@ -86,6 +86,8 @@ constexpr Texts French{
     .openBeside = L"Ouvrir à côté",
     .showInFolder = L"Afficher dans son dossier",
     .openWith = L"Ouvrir avec",
+    .openInCalloo = L"Ouvrir avec Calloo",
+    .editInTystie = L"Modifier avec Tystie",
     .newEntry = L"Nouveau",
     .newFile = L"Nouveau fichier",
     .chooseProgram = L"Choisir un autre programme…",
@@ -370,8 +372,6 @@ constexpr Texts French{
     .winETaken = L"Un autre programme utilise déjà Win+E. Désactivez-le d’abord dans celui-ci : {0}",
     .anyLetter = L"Lettres",
     .typeToFind = L"La saisie mène à l’élément correspondant",
-    .programMissing = L"Skerry ne peut pas démarrer : {0} est introuvable. Extrayez tout le fichier zip et "
-                      L"laissez Skerry.exe à côté du dossier « app ».",
     .notAnImage = L"Ce n’est pas une image que Skerry peut afficher.",
 };
 

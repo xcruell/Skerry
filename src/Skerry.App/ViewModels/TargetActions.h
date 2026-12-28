@@ -4,6 +4,7 @@
 
 #include "Shell/ForeignMenu.h"
 #include "Shell/ShellContextMenu.h"
+#include "Shell/SiblingPrograms.h"
 #include "ViewModels/EntryProperties.h"
 #include "ViewModels/FolderViewModel.h"
 #include "ViewModels/HubViewModel.h"
@@ -42,6 +43,9 @@ public:
     [[nodiscard]] bool CanOpenTerminal(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenInNewTab(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenWith(const ActionTarget& target) const;
+    // Only if the program is there.
+    [[nodiscard]] bool CanOpenInCalloo(const ActionTarget& target) const;
+    [[nodiscard]] bool CanEditInTystie(const ActionTarget& target) const;
     [[nodiscard]] bool CanPin(const ActionTarget& target) const;
     [[nodiscard]] bool CanUnpin(const ActionTarget& target) const;
     [[nodiscard]] bool CanAddToHub(const ActionTarget& target) const;
@@ -57,6 +61,8 @@ public:
     // Shows the file that a shortcut leads to, in its folder.
     void ShowTarget(const ActionTarget& target) const;
     void RunAsAdministrator(const ActionTarget& target) const;
+    void OpenInCalloo(const ActionTarget& target) const;
+    void EditInTystie(const ActionTarget& target) const;
     void OpenTerminal(const ActionTarget& target) const;
     void OpenInNewTab(const ActionTarget& target) const;
     void OpenBeside(const ActionTarget& target) const;
@@ -78,6 +84,9 @@ public:
     void ShowClassicMenu(const ActionTarget& target) const;
 
 private:
+    [[nodiscard]] bool CanOpenIn(const SiblingProgram& program, const ActionTarget& target) const;
+    void OpenIn(const SiblingProgram& program, const ActionTarget& target) const;
+
     winrt::com_ptr<FolderViewModel> m_folder;
     winrt::com_ptr<SidebarViewModel> m_sidebar;
     FolderTabs& m_tabs;
