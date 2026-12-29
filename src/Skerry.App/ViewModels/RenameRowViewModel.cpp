@@ -4,13 +4,17 @@
 #include "RenameRowViewModel.g.cpp"
 #endif
 
+#include "Slipway.Core/Domain/FileTime.h"
+
 namespace winrt::Skerry::implementation
 {
 
 using namespace Microsoft::UI::Xaml;
 
-RenameRowViewModel::RenameRowViewModel(const skerry::BulkRenaming::Entry& entry, Media::ImageSource icon)
-    : m_icon{std::move(icon)}, m_oldName{entry.item.name}, m_newName{entry.newName}, m_problem{entry.problem},
+RenameRowViewModel::RenameRowViewModel(const skerry::BulkRenaming::Entry& entry, Media::ImageSource icon,
+                                       bool showsModified)
+    : m_icon{std::move(icon)}, m_oldName{entry.item.name}, m_modified{entry.item.modified},
+      m_showsModified{showsModified}, m_newName{entry.newName}, m_problem{entry.problem},
       m_isChosen{entry.isChosen}
 {
 }
@@ -47,6 +51,16 @@ Windows::Foundation::IReference<bool> RenameRowViewModel::IsChosen() const
 hstring RenameRowViewModel::OldName() const
 {
     return hstring{m_oldName};
+}
+
+hstring RenameRowViewModel::Modified() const
+{
+    return hstring{slipway::FormatTime(m_modified, slipway::TimePrecision::Seconds)};
+}
+
+bool RenameRowViewModel::ShowsModified() const noexcept
+{
+    return m_showsModified;
 }
 
 hstring RenameRowViewModel::ChangedName() const

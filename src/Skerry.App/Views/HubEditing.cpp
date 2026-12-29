@@ -94,11 +94,17 @@ Thumb HubEditing::CreateMover(const Tile& tile)
                              {
                                  Select({});
                              }
-                             ShowMoved(group, distance);
+                             ShowMoved(group, distance, GroupBelow(target, distance));
                          },
                      .dropped =
                          [this](const Tile& target, Drag distance) {
                              const auto group = GroupOf(target);
+                             if (const auto below = GroupBelow(target, distance))
+                             {
+                                 const Tile into = m_hub->Tiles()[*below];
+                                 m_hub->PutInto(into, group);
+                                 return;
+                             }
                              m_hub->MoveBy(group, OffsetAfter(group, distance), m_layout->Grid());
                          },
                      .clicked =
@@ -222,13 +228,41 @@ std::vector<HubEditing::Tile> HubEditing::GroupOf(const Tile& tile) const
     return group;
 }
 
-void HubEditing::ShowMoved(std::span<const Tile> group, Drag distance)
+std::optional<size_t> HubEditing::GroupBelow(const Tile& tile, Drag distance) const
+{
+    const auto index = IndexOf(tile);
+    if (!index || !CanBeInGroup(tile->kind))
+    {
+        return std::nullopt;
+    }
+    const auto& place = m_layout->Grid().places[*index];
+    const double x = (place.left + place.right) / 2 + distance.x;
+    const double y = (place.top + place.bottom) / 2 + distance.y;
+    const auto& tiles = m_hub->Tiles();
+    for (const size_t below : m_layout->Grid().TilesIn({x, y, x, y}))
+    {
+        if (below < tiles.size() && tiles[below]->kind == HubItemKind::Group)
+        {
+            return below;
+        }
+    }
+    return std::nullopt;
+}
+
+void HubEditing::ShowMoved(std::span<const Tile> group, Drag distance, std::optional<size_t> groupBelow)
 {
     const HubOffset offset = OffsetAfter(group, distance);
     m_outlines.Children().Clear();
-    for (const Tile& tile : group)
+    if (groupBelow)
     {
-        ShowOutline(tile, offset, tile->span);
+        AddOutline(m_layout->Grid().places[*groupBelow]);
+    }
+    else
+    {
+        for (const Tile& tile : group)
+        {
+            ShowOutline(tile, offset, tile->span);
+        }
     }
     for (const Frame& frame : m_frames)
     {

@@ -207,15 +207,18 @@ public:
 
     TEST_METHOD(ModifiedUsesTheLocalTimeZone)
     {
-        SYSTEMTIME local{.wYear = 2026, .wMonth = 7, .wDay = 4, .wHour = 13, .wMinute = 5};
+        SYSTEMTIME local{.wYear = 2026, .wMonth = 7, .wDay = 4, .wHour = 13, .wMinute = 5, .wSecond = 47};
         SYSTEMTIME utc{};
         Assert::IsTrue(TzSpecificLocalTimeToSystemTime(nullptr, &local, &utc));
         FILETIME time{};
         Assert::IsTrue(SystemTimeToFileTime(&utc, &time));
-        const std::wstring text =
-            slipway::FormatTime(ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart);
+        const uint64_t ticks = ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart;
+        const std::wstring text = slipway::FormatTime(ticks);
         Assert::IsTrue(text.find(L"2026") != std::wstring::npos, text.c_str());
         Assert::IsTrue(text.find(L":05") != std::wstring::npos, text.c_str());
+        Assert::IsTrue(text.find(L":47") == std::wstring::npos, text.c_str());
+        const std::wstring exact = slipway::FormatTime(ticks, slipway::TimePrecision::Seconds);
+        Assert::IsTrue(exact.find(L":05:47") != std::wstring::npos, exact.c_str());
     }
 
     TEST_METHOD(ImpossibleTimesAreUnknown)
@@ -581,6 +584,19 @@ public:
         Assert::IsTrue(problemsOf({L"a", L"b"}, {L"b", L"b"}, {}) == Problems{Exists, std::nullopt});
         Assert::IsTrue(problemsOf({L"a"}, {L"a:"}, {}) == Problems{Invalid});
         Assert::IsTrue(problemsOf({L"a.txt"}, {L".txt"}, {}) == Problems{Invalid});
+    }
+
+    TEST_METHOD(StepBelowLeadsBackToWhereTheUserWas)
+    {
+        const auto path = [](const wchar_t* text) { return slipway::FolderPath::Parse(text).Value(); };
+        const auto deep = path(L"C:\\one\\two\\three");
+        Assert::AreEqual(L"C:\\one", deep.StepBelow(path(L"c:\\"))->Text().c_str());
+        Assert::AreEqual(L"C:\\one\\two\\three", deep.StepBelow(path(L"C:\\ONE\\two"))->Text().c_str());
+        Assert::IsFalse(deep.StepBelow(deep).has_value());
+        Assert::IsFalse(deep.StepBelow(path(L"C:\\on")).has_value());
+        Assert::IsFalse(path(L"C:\\one").StepBelow(deep).has_value());
+        Assert::AreEqual(L"share",
+                         path(L"\\\\server\\share\\a").StepBelow(path(L"\\\\server"))->Name().c_str());
     }
 };
 

@@ -9,8 +9,8 @@ namespace winrt::Skerry::implementation
 
 struct RenameRowViewModel : RenameRowViewModelT<RenameRowViewModel>
 {
-    RenameRowViewModel(const skerry::BulkRenaming::Entry& entry,
-                       Microsoft::UI::Xaml::Media::ImageSource icon);
+    RenameRowViewModel(const skerry::BulkRenaming::Entry& entry, Microsoft::UI::Xaml::Media::ImageSource icon,
+                       bool showsModified);
 
     // The new name of the same entry.
     void Update(const skerry::BulkRenaming::Entry& entry);
@@ -18,6 +18,8 @@ struct RenameRowViewModel : RenameRowViewModelT<RenameRowViewModel>
     Microsoft::UI::Xaml::Media::ImageSource Icon() const;
     Windows::Foundation::IReference<bool> IsChosen() const;
     hstring OldName() const;
+    hstring Modified() const;
+    bool ShowsModified() const noexcept;
     hstring ChangedName() const;
     hstring SameName() const;
     hstring Problem() const;
@@ -29,6 +31,8 @@ struct RenameRowViewModel : RenameRowViewModelT<RenameRowViewModel>
 private:
     Microsoft::UI::Xaml::Media::ImageSource m_icon;
     std::wstring m_oldName;
+    uint64_t m_modified;
+    bool m_showsModified;
     std::wstring m_newName;
     std::optional<slipway::FileErrorKind> m_problem;
     Windows::Foundation::IReference<bool> m_isChosen;

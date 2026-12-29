@@ -6,8 +6,13 @@
 - Search also looks into text files, if you want it to.
 - Show and hide hidden files with Ctrl+H, eject USB drives, connect network drives.
 - The context menu is yours: groups, separators, presets, and the row of icons at the top.
-- Bulk rename: profiles, picking files, adding words, and blocks that you can drag into another order.
+- Bulk rename: profiles, picking and sorting files, their dates, adding words, and blocks that you can drag into another order.
+- Hub folders: several tiles in one, which opens with a click.
+- Files that Tystie, Calloo or Mirrie open by default show their icons.
+- The properties window of Windows no longer freezes when you choose a default program.
+- Going up selects the folder you came from.
 - Every second column has a soft background, and lines between the entries can be turned on.
+- Every section of the sidebar can look different: tiles, a list or only icons.
 - This PC, quick access and cloud folders as pages, and lists behind the arrows of the address.
 - Nothing waits for a large copy any more.
 - Choosing a file or folder happens in Skerry's own window.

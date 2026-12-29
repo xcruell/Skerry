@@ -3,6 +3,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <vector>
@@ -74,6 +75,10 @@ public:
     [[nodiscard]] std::vector<File> LargestFiles() const;
     [[nodiscard]] slipway::FolderPath PathOf(size_t folder) const;
 
+    // Leaves out a file or folder that does not exist any more. Only once everything is measured. Returns
+    // false if the path is unknown. Small files are, because nobody has noted their names.
+    bool Forget(const std::wstring& path);
+
 private:
     struct Node
     {
@@ -93,6 +98,11 @@ private:
     [[nodiscard]] Folder Describe(size_t folder) const;
     void Add(size_t folder, const slipway::Result<std::vector<slipway::OccupiedEntry>>& entries);
     void Remember(const File& file);
+    // The child of a folder with this name.
+    [[nodiscard]] std::optional<size_t> FindChild(size_t folder, std::wstring_view name) const;
+    void Subtract(size_t folder, uint64_t bytes, size_t files);
+    // Everything that is not a sum of its own folder.
+    void CountAgain();
 
     slipway::FolderPath m_root;
     mutable std::mutex m_lock;
@@ -103,6 +113,8 @@ private:
     // Threads that are reading a folder.
     size_t m_reading{};
     size_t m_unreadable{};
+    // Without the measured one, and without those that are forgotten.
+    size_t m_folders{};
     // A heap with the smallest one in front.
     std::vector<File> m_largest;
 };

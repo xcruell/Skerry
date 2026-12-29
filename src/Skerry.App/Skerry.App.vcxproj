@@ -176,6 +176,7 @@
     <ClInclude Include="Themes\FolderTemplates.xaml.h"><DependentUpon>Themes\FolderTemplates.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\HubView.xaml.h"><DependentUpon>Views\HubView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\FieldText.h" />
+    <ClInclude Include="Views\HubGroupPanel.h" />
     <ClInclude Include="Views\HubItemDialog.h" />
     <ClInclude Include="Views\NetworkDriveDialog.h" />
     <ClInclude Include="ViewModels\FilePreview.h" />
@@ -202,6 +203,7 @@
     <ClInclude Include="Views\PreviewDialog.h" />
     <ClInclude Include="Views\HubTiles.h" />
     <ClInclude Include="Views\FixedShortcuts.h" />
+    <ClInclude Include="Views\SidebarLayouts.h" />
     <ClInclude Include="Views\SidebarSections.h" />
     <ClInclude Include="Views\SettingsView.xaml.h"><DependentUpon>Views\SettingsView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\SidebarView.xaml.h"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClInclude>
@@ -267,6 +269,7 @@
     <ClCompile Include="Themes\FolderTemplates.xaml.cpp"><DependentUpon>Themes\FolderTemplates.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\HubView.xaml.cpp"><DependentUpon>Views\HubView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\FieldText.cpp" />
+    <ClCompile Include="Views\HubGroupPanel.cpp" />
     <ClCompile Include="Views\HubItemDialog.cpp" />
     <ClCompile Include="Views\NetworkDriveDialog.cpp" />
     <ClCompile Include="ViewModels\FilePreview.cpp" />
@@ -292,6 +295,7 @@
     <ClCompile Include="Views\PreviewDialog.cpp" />
     <ClCompile Include="Views\HubTiles.cpp" />
     <ClCompile Include="Views\FixedShortcuts.cpp" />
+    <ClCompile Include="Views\SidebarLayouts.cpp" />
     <ClCompile Include="Views\SidebarSections.cpp" />
     <ClCompile Include="Views\SettingsView.xaml.cpp"><DependentUpon>Views\SettingsView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\SidebarView.xaml.cpp"><DependentUpon>Views\SidebarView.xaml</DependentUpon></ClCompile>
@@ -309,6 +313,7 @@
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrow-right.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\apps-list-detail.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\eject.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
+    <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\arrange.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\custom\rename.svg"><DestinationFolders>$(OutDir)icons\custom</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\premium.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>
     <CopyFileToFolders Include="$(SlipwayAssets)icons\fluent-color\bookmark.svg"><DestinationFolders>$(OutDir)icons\fluent-color</DestinationFolders></CopyFileToFolders>

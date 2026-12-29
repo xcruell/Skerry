@@ -17,6 +17,7 @@ inline constexpr slipway::IconName FileContents{L"fluent-color/document-text"};
 inline constexpr slipway::IconName View{L"fluent-color/apps-list-detail"};
 inline constexpr slipway::IconName Rename{L"custom/rename"};
 inline constexpr slipway::IconName BulkRename{L"fluent-color/text-edit-style"};
+inline constexpr slipway::IconName Arrange{L"custom/arrange"};
 inline constexpr slipway::IconName RenameProfile{L"fluent-color/bookmark"};
 inline constexpr slipway::IconName Numbering{L"fluent-color/number-symbol-square"};
 inline constexpr slipway::IconName Archive{L"custom/folder-zip"};

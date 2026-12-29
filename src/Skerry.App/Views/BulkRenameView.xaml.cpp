@@ -72,6 +72,20 @@ void BulkRenameView::InitializeComponent()
     PageHeading().Text(texts.bulkRename());
     OldHeading().Text(texts.oldName());
     NewHeading().Text(texts.changedName());
+    SortHeading().Text(texts.sortBy());
+    TimeHeading().Text(slipway::CurrentTexts().modified());
+    TimesIcon().Source(m_icons.Get(skerry::Icon::Clock));
+    Automation::AutomationProperties::SetName(TimesButton(), texts.showDates());
+    ToolTipService::SetToolTip(TimesButton(), box_value(hstring{texts.showDates()}));
+    TimesButton().IsChecked(m_settings.Current().showsRenameTimes);
+    TimesButton().Click(Guarded([](BulkRenameView& self, auto&&, auto&&) {
+        const bool isOn = self.TimesButton().IsChecked().GetBoolean();
+        self.m_settings.Change([isOn](skerry::Settings& settings) { settings.showsRenameTimes = isOn; });
+        self.RecreateRows();
+        self.UpdateRows();
+    }));
+    ConnectOrder(NameOrder(), slipway::SortKey::Name);
+    ConnectOrder(ModifiedOrder(), slipway::SortKey::Modified);
     ApplyButton().Content(box_value(hstring{texts.rename()}));
     ProfileIcon().Source(m_icons.Get(skerry::Icon::RenameProfile));
     SaveProfileIcon().Source(m_icons.Get(skerry::Icon::Save));
@@ -81,6 +95,15 @@ void BulkRenameView::InitializeComponent()
     ProfileButton().Click(Guarded([](BulkRenameView& self, auto&&, auto&&) { self.OpenProfileMenu(); }));
     SaveProfileButton().Click(
         Guarded([](BulkRenameView& self, auto&&, auto&&) { self.AskForProfileName(); }));
+    ArrangeIcon().Source(m_icons.Get(skerry::Icon::Arrange));
+    Automation::AutomationProperties::SetName(ArrangeButton(), texts.arrangeBlocks());
+    ToolTipService::SetToolTip(ArrangeButton(), box_value(hstring{texts.arrangeBlocks()}));
+    ArrangeButton().IsChecked(m_settings.Current().arrangesRenameBlocks);
+    ArrangeButton().Click(Guarded([](BulkRenameView& self, auto&&, auto&&) {
+        const bool isOn = self.ArrangeButton().IsChecked().GetBoolean();
+        self.m_settings.Change([isOn](skerry::Settings& settings) { settings.arrangesRenameBlocks = isOn; });
+        self.ShowArranging();
+    }));
     ShowProfile();
     slipway::EnablePageClosing(*this, CloseButton(), m_errors, m_closePage);
     m_scrolling.Enable(RulesScroller());
@@ -250,6 +273,7 @@ void BulkRenameView::AskToDeleteProfile()
 
 void BulkRenameView::ShowBlocks(const RenameRules& rules)
 {
+    m_handleParts.clear();
     m_order = rules.order;
     m_newBlocks.clear();
     for (const RenameRules::Kind kind : rules.order)
@@ -273,6 +297,7 @@ void BulkRenameView::ShowBlocks(const RenameRules& rules)
             break;
         }
     }
+    ShowArranging();
     m_blocks.Children().Clear();
     slipway::AddDraggableRows(
         m_blocks, std::exchange(m_newBlocks, {}), m_errors,
@@ -285,10 +310,18 @@ void BulkRenameView::ShowBlocks(const RenameRules& rules)
             }
         },
         // The fields need the mouse themselves.
-        [](UIElement const& element) {
+        [&settings = m_settings](UIElement const& element) {
             const auto part = element.try_as<FrameworkElement>();
-            return part && part.Name() == BlockContentName;
+            return !settings.Current().arrangesRenameBlocks || (part && part.Name() == BlockContentName);
         });
+}
+
+void BulkRenameView::ShowArranging()
+{
+    for (const Panel& part : m_handleParts)
+    {
+        slipway::ShowDragHandle(part, m_settings.Current().arrangesRenameBlocks);
+    }
 }
 
 void BulkRenameView::AddCard(Panel const& panel, UIElement const& content)
@@ -344,6 +377,7 @@ BulkRenameView::Panel BulkRenameView::AddBlock(const wchar_t* name, slipway::Ico
                          }
                      }));
     panel.Children().Append(content);
+    m_handleParts.push_back(panel);
     Grid block;
     block.Children().Append(panel);
     block.Children().Append(bar);
@@ -604,13 +638,43 @@ void BulkRenameView::UpdateRules()
     ShowSummary(rules.has_value());
 }
 
+void BulkRenameView::ConnectOrder(Controls::Button const& button, slipway::SortKey key)
+{
+    button.Click(Guarded([key](BulkRenameView& self, auto&&, auto&&) {
+        self.m_renaming.SortBy(key);
+        self.RecreateRows();
+        self.UpdateRules();
+    }));
+}
+
+void BulkRenameView::ShowOrder()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const slipway::SortOrder order = m_renaming.Order();
+    for (const auto& [button, key, name] :
+         {std::tuple{NameOrder(), slipway::SortKey::Name, slipway::CurrentTexts().name()},
+          std::tuple{ModifiedOrder(), slipway::SortKey::Modified, slipway::CurrentTexts().modified()}})
+    {
+        const bool isUsed = order.key == key;
+        const wchar_t* const arrow = !isUsed ? L"" : order.isDescending ? L"  ↓" : L"  ↑";
+        const wchar_t* const direction = order.isDescending ? texts.descending() : texts.ascending();
+        button.Content(box_value(hstring{std::wstring{name} + arrow}));
+        // The arrow alone says nothing to a screen reader.
+        Automation::AutomationProperties::SetName(button, isUsed ? std::format(L"{}, {}", name, direction)
+                                                                 : std::wstring{name});
+    }
+}
+
 void BulkRenameView::RecreateRows()
 {
+    ShowOrder();
+    const bool showsTimes = m_settings.Current().showsRenameTimes;
+    TimeHeading().Visibility(VisibleIf(showsTimes));
     m_rows.clear();
     std::vector<Windows::Foundation::IInspectable> rows;
     for (const skerry::BulkRenaming::Entry& entry : m_renaming.Entries())
     {
-        const auto row = make_self<RenameRowViewModel>(entry, m_icons.ForEntry(entry.item));
+        const auto row = make_self<RenameRowViewModel>(entry, m_icons.ForEntry(entry.item), showsTimes);
         rows.push_back(*row);
         m_rows.push_back(row);
     }

@@ -4,10 +4,8 @@
 #include "QuickAccessView.g.cpp"
 #endif
 
-#include "Slipway/Controls/ChoiceButton.h"
 #include "Slipway/Controls/TileReordering.h"
 #include "Language/Texts.h"
-#include "Slipway/Themes/ThemeResource.h"
 #include "ViewModels/PinnedFolderViewModel.h"
 
 namespace winrt::Skerry::implementation
@@ -39,31 +37,12 @@ void QuickAccessView::InitializeComponent()
     const skerry::Texts& texts = skerry::CurrentTexts();
     TidyUpButton().Content(box_value(hstring{texts.tidyUp()}));
     ImportButton().Content(box_value(hstring{texts.importFromWindows()}));
-    AddLayouts();
     ConnectRows();
     TidyUpButton().Click(
         Guarded([](QuickAccessView& self, auto&&, auto&&) { self.ToggleList(List::TidyUp); }));
     ImportButton().Click(
         Guarded([](QuickAccessView& self, auto&&, auto&&) { self.ToggleList(List::Import); }));
     ApplyButton().Click(Guarded([](QuickAccessView& self, auto&&, auto&&) { self.ApplyMarked(); }));
-}
-
-void QuickAccessView::AddLayouts()
-{
-    using skerry::QuickAccessLayout;
-    const skerry::Texts& texts = skerry::CurrentTexts();
-    for (const auto& [layout, name] : {std::pair{QuickAccessLayout::SmallTiles, texts.smallTiles()},
-                                       std::pair{QuickAccessLayout::Tiles, texts.tiles()},
-                                       std::pair{QuickAccessLayout::LargeTiles, texts.largeTiles()},
-                                       std::pair{QuickAccessLayout::List, texts.list()},
-                                       std::pair{QuickAccessLayout::Icons, texts.iconsOnly()}})
-    {
-        const auto choice =
-            slipway::CreateChoiceButton(name, box_value(hstring{name}), layout == m_sidebar->Layout(),
-                                        m_errors, [sidebar = m_sidebar, layout] { sidebar->Layout(layout); });
-        choice.Width(slipway::ThemeResource<double>(L"WideChoiceWidth"));
-        LayoutChoices().Children().Append(choice);
-    }
 }
 
 void QuickAccessView::ConnectRows()

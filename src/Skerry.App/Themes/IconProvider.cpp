@@ -2,17 +2,17 @@
 #include "Themes/IconProvider.h"
 
 #include "Domain/FileTypes.h"
+#include "Shell/SiblingPrograms.h"
 
 #include <array>
 #include <fstream>
 #include <iterator>
 
 #include <WinInet.h>
-#include <Shlwapi.h>
-#include <shcore.h>
 
 #include "Slipway.Core/Domain/FileAddress.h"
 #include "Slipway/Composition/UiThread.h"
+#include "Slipway/Themes/PictureBitmap.h"
 #include "Slipway.Core/Platform/ImageFile.h"
 #include "Slipway.Core/Platform/PngImage.h"
 #include "Domain/FolderDrawing.h"
@@ -86,18 +86,6 @@ std::string ReadDrawing(const std::wstring& path)
     return drawing;
 }
 
-winrt::Windows::Storage::Streams::IRandomAccessStream StreamOf(std::span<const char> content)
-{
-    winrt::com_ptr<IStream> bytes;
-    bytes.attach(
-        SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size())));
-    THROW_IF_NULL_ALLOC(bytes);
-    winrt::Windows::Storage::Streams::IRandomAccessStream stream{nullptr};
-    THROW_IF_FAILED(CreateRandomAccessStreamOverStream(
-        bytes.get(), BSOS_DEFAULT, winrt::guid_of<decltype(stream)>(), winrt::put_abi(stream)));
-    return stream;
-}
-
 // Not on the UI thread, because every picture takes some milliseconds, and the sidebar can have many of them.
 // If the file cannot be read as a picture, image shows it as it is.
 winrt::fire_and_forget DrawOutline(BitmapImage image, std::wstring path, IconOutline outline,
@@ -131,7 +119,7 @@ winrt::fire_and_forget DrawOutline(BitmapImage image, std::wstring path, IconOut
             }
             if (drawn)
             {
-                static_cast<void>(image.SetSourceAsync(StreamOf(*drawn)));
+                static_cast<void>(image.SetSourceAsync(slipway::StreamOf(*drawn)));
             }
             else
             {
@@ -155,12 +143,32 @@ IconProvider::ImageSource IconProvider::ForFile(const slipway::FileItem& file)
     {
         return nullptr;
     }
-    std::wstring extension = L" " + file.name.substr(dot) + L" ";
+    std::wstring extension = file.name.substr(dot);
     CharLowerW(extension.data());
+    const auto [sibling, isNew] = m_ofSiblings.try_emplace(extension, nullptr);
+    if (isNew)
+    {
+        if (const auto icon = FindSiblingIcon(extension))
+        {
+            const winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage image;
+            static_cast<void>(image.SetSourceAsync(slipway::StreamOf(*icon)));
+            sibling->second = image;
+        }
+    }
+    if (sibling->second)
+    {
+        return sibling->second;
+    }
+    extension = L" " + extension + L" ";
     const auto type = std::ranges::find_if(FileTypes, [&](const FileType& candidate) {
         return candidate.extensions.find(extension) != std::wstring_view::npos;
     });
     return type == FileTypes.end() ? nullptr : Load(std::wstring{type->icon});
+}
+
+void IconProvider::AskForSiblingsAgain()
+{
+    m_ofSiblings.clear();
 }
 
 IconProvider::ImageSource IconProvider::ForEntry(const slipway::FileItem& entry)
@@ -253,7 +261,7 @@ IconProvider::ImageSource IconProvider::Draw(const FolderLook& look)
     // anyway.
     slipway::PostToUiThread(
         winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread(),
-        [source, drawing] { static_cast<void>(source.SetSourceAsync(StreamOf(drawing))); });
+        [source, drawing] { static_cast<void>(source.SetSourceAsync(slipway::StreamOf(drawing))); });
     return source;
 }
 

@@ -19,51 +19,16 @@ namespace skerry
 namespace
 {
 
-constexpr unsigned long Success = 200;
 constexpr size_t MostPageBytes = 512 * 1024;
 constexpr size_t MostIconBytes = 2 * 1024 * 1024;
 // If none of these works, the others will not either.
 constexpr size_t MostAttempts = 3;
 
-struct Download
-{
-    std::vector<char> bytes;
-    bool isComplete{};
-};
-
-// Stops after the given number of bytes.
-slipway::Result<Download> Fetch(const std::wstring& url, size_t mostBytes, std::stop_token stop)
-{
-    Download download;
-    std::stop_source enough;
-    const std::stop_callback forward{stop, [&enough] { enough.request_stop(); }};
-    const auto status =
-        slipway::HttpsGet(Identity, url, enough.get_token(), [&](std::span<const char> bytes) {
-            const size_t count = std::min(bytes.size(), mostBytes - download.bytes.size());
-            download.bytes.insert(download.bytes.end(), bytes.begin(), bytes.begin() + count);
-            if (download.bytes.size() == mostBytes)
-            {
-                enough.request_stop();
-            }
-        });
-    if (!status.HasValue())
-    {
-        const bool isCutOff = !stop.stop_requested() && download.bytes.size() == mostBytes;
-        return isCutOff ? slipway::Result{std::move(download)} : status.Error();
-    }
-    if (status.Value() != Success)
-    {
-        return slipway::FileError::FromWin32(ERROR_WINHTTP_INVALID_SERVER_RESPONSE, url);
-    }
-    download.isComplete = true;
-    return download;
-}
-
 slipway::Result<std::wstring> FetchIcon(const WebAddress& address, const slipway::IconStore& store,
                                         std::stop_token stop)
 {
     std::vector<WebAddress> candidates;
-    const auto page = Fetch(address.url, MostPageBytes, stop);
+    const auto page = slipway::HttpsRead(Identity, address.url, MostPageBytes, stop);
     if (page.HasValue())
     {
         const auto& html = page.Value().bytes;
@@ -85,7 +50,7 @@ slipway::Result<std::wstring> FetchIcon(const WebAddress& address, const slipway
     std::optional<slipway::FileError> error;
     for (const WebAddress& candidate : candidates)
     {
-        const auto image = Fetch(candidate.url, MostIconBytes, stop);
+        const auto image = slipway::HttpsRead(Identity, candidate.url, MostIconBytes, stop);
         if (image.HasValue() && image.Value().isComplete)
         {
             auto name = store.Keep(image.Value().bytes);
@@ -111,7 +76,7 @@ slipway::Result<std::wstring> FetchIcon(const WebAddress& address, const slipway
 slipway::Result<std::wstring> FetchName(const WebAddress& address, std::stop_token stop)
 {
     constexpr size_t LongestName = 80;
-    const auto page = Fetch(address.url, MostPageBytes, stop);
+    const auto page = slipway::HttpsRead(Identity, address.url, MostPageBytes, stop);
     if (!page.HasValue())
     {
         return page.Error();

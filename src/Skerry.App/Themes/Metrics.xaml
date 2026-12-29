@@ -125,6 +125,8 @@
     <!-- In the padding of the card. -->
     <Thickness x:Key="RenameBlockBarMargin">-9,2,0,2</Thickness>
     <Thickness x:Key="BulkRenameFooterMargin">24,12,24,16</Thickness>
+    <!-- For a date with the seconds. -->
+    <x:Double x:Key="RenameTimeWidth">150</x:Double>
     <Thickness x:Key="RenameRowPadding">4,5,14,5</Thickness>
     <x:Double x:Key="PropertiesWidth">460</x:Double>
     <GridLength x:Key="PropertiesNameWidth">130</GridLength>
@@ -142,6 +144,19 @@
     <!-- Below these heights, a tile has no space for its name, or only for one line. -->
     <x:Double x:Key="HubNameMinHeight">72</x:Double>
     <x:Double x:Key="HubTwoLinesMinHeight">104</x:Double>
+    <!-- What is in a group is this large, compared to a tile of the hub. -->
+    <x:Double x:Key="HubGroupShare">0.5</x:Double>
+    <x:Double x:Key="HubGroupIconShare">0.6</x:Double>
+    <x:Double x:Key="HubGroupIconSpacing">6</x:Double>
+    <x:Double x:Key="HubGroupNameHeight">26</x:Double>
+    <x:Double x:Key="HubEmptyGroupIconSize">32</x:Double>
+    <x:Double x:Key="HubGroupEntryExtraWidth">28</x:Double>
+    <x:Double x:Key="HubGroupEntryNameHeight">28</x:Double>
+    <x:Double x:Key="HubGroupSpacing">6</x:Double>
+    <x:Double x:Key="HubGroupMargin">12</x:Double>
+    <Thickness x:Key="HubGroupPadding">12</Thickness>
+    <Thickness x:Key="HubGroupNameMargin">6,0,44,0</Thickness>
+    <Thickness x:Key="HubGroupEntryPadding">4</Thickness>
     <x:Double x:Key="HubGripSize">26</x:Double>
     <x:Double x:Key="HubGripThickness">4</x:Double>
     <Thickness x:Key="HubGripMargin">0,0,3,3</Thickness>

@@ -1,6 +1,7 @@
 #include "MenuHost.h"
 
 #include <chrono>
+#include <future>
 #include <optional>
 
 #include <ShlObj.h>
@@ -51,6 +52,39 @@ bool HasVisibleWindow()
     return isVisible;
 }
 
+void AnswerMessages()
+{
+    MSG message{};
+    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+    {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+}
+
+// Windows tells every window some news, such as another standard program for a type of files, and waits for
+// each answer. The menu has windows on this thread, so reading the pipe here would make other programs hang
+// until the next request.
+std::optional<MenuHostRequest> WaitForRequest(HANDLE requests)
+{
+    const wil::unique_event hasEnded{wil::EventOptions::ManualReset};
+    auto request = std::async(std::launch::async, [&] {
+        const auto end = hasEnded.SetEvent_scope_exit();
+        return ReceiveRequest(requests);
+    });
+    const HANDLE end = hasEnded.get();
+    for (;;)
+    {
+        const DWORD result = MsgWaitForMultipleObjectsEx(1, &end, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        THROW_LAST_ERROR_IF(result == WAIT_FAILED);
+        if (result == WAIT_OBJECT_0)
+        {
+            return request.get();
+        }
+        AnswerMessages();
+    }
+}
+
 // Some programs start their work on a thread and do not tell anybody. They get this time to begin.
 void WaitForProgram(ProcessReference& reference)
 {
@@ -62,12 +96,7 @@ void WaitForProgram(ProcessReference& reference)
     {
         THROW_LAST_ERROR_IF(MsgWaitForMultipleObjectsEx(0, nullptr, Interval, QS_ALLINPUT,
                                                         MWMO_INPUTAVAILABLE) == WAIT_FAILED);
-        MSG message{};
-        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
-        {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
+        AnswerMessages();
     }
 }
 
@@ -82,7 +111,7 @@ HRESULT RunMenuHost(HANDLE requests, HANDLE replies)
     SHSetInstanceExplorer(reference.Get());
 
     std::optional<ShellMenu> menu;
-    while (const auto request = ReceiveRequest(requests))
+    while (const auto request = WaitForRequest(requests))
     {
         if (!request->menu)
         {

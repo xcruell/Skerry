@@ -52,6 +52,17 @@ bool BulkRenaming::CanApply() const noexcept
     return !m_steps.empty();
 }
 
+slipway::SortOrder BulkRenaming::Order() const
+{
+    return m_order.value_or(m_folder->Arrangement().order);
+}
+
+void BulkRenaming::SortBy(slipway::SortKey key)
+{
+    m_order = Order().AfterClickOn(key);
+    Refresh();
+}
+
 void BulkRenaming::Refresh()
 {
     m_entries.clear();
@@ -72,6 +83,9 @@ void BulkRenaming::Refresh()
                 m_others.push_back(std::move(item.name));
             }
         }
+        std::ranges::sort(m_entries, [order = Order()](const Entry& left, const Entry& right) {
+            return slipway::ComesBefore(left.item, right.item, order);
+        });
     }
     Plan();
 }

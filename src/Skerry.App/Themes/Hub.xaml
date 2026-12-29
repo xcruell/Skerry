@@ -212,6 +212,26 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
+    <!-- The area with everything that is in a group. -->
+    <Style x:Key="HubGroupPanelStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource PopupGlass}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource SurfaceHover}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource HubTileRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Padding" Value="{StaticResource HubGroupPadding}" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <Style x:Key="HubGroupEntryStyle" BasedOn="{StaticResource HubLineStyle}" TargetType="Button">
+        <Setter Property="Padding" Value="{StaticResource HubGroupEntryPadding}" />
+    </Style>
+
+    <Style x:Key="HubGroupEntryNameStyle" BasedOn="{StaticResource HubTextStyle}" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource CaptionFontSize}" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+
     <Style x:Key="HubHintStyle" BasedOn="{StaticResource HubTextStyle}" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
         <Setter Property="TextAlignment" Value="Center" />

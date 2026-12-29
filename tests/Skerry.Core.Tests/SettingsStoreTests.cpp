@@ -207,7 +207,13 @@ public:
                         .usesFahrenheit = true,
                         .graphicsCard = L"GPU"}},
             {.kind = HubItemKind::System, .span = {2, 1}, .system = {.values = {}}},
-            {.kind = HubItemKind::Note, .span = {2, 5}, .name = L"first line\r\nsecond \"line\""}};
+            {.kind = HubItemKind::Note, .span = {2, 5}, .name = L"first line\r\nsecond \"line\""},
+            {.kind = HubItemKind::Group,
+             .span = {2, 1},
+             .name = L"Games",
+             .content = {{.name = L"One", .target = L"C:\\one.exe"},
+                         {.kind = HubItemKind::Website, .name = L"Two", .target = L"https://example.org/"}}},
+            {.kind = HubItemKind::Group, .name = L"Empty"}};
         Assert::IsFalse(store.Save({.hub = items, .hubPages = 4}).has_value());
         Assert::IsTrue(store.Load().Value().hub == items);
         Assert::AreEqual(size_t{4}, store.Load().Value().hubPages);
@@ -229,6 +235,13 @@ public:
         const SystemOptions system = store.Load().Value().hub.value().front().system;
         Assert::AreEqual(SystemOptions::Fastest, system.interval);
         Assert::IsTrue(system.values == std::vector{SystemValue::Memory});
+
+        // Only tiles that open something can be in a group.
+        WriteAll(
+            path,
+            R"({"hub":[{"kind":"group","content":[{"kind":"clock"},{"kind":"group"},{"kind":"file"},7]}]})");
+        Assert::IsTrue(store.Load().Value().hub ==
+                       std::vector{HubItem{.kind = HubItemKind::Group, .content = {HubItem{}}}});
 
         // A kind from a newer version.
         WriteAll(path, R"({"hub":[{"kind":"weather"},{"kind":"clock"}]})");
@@ -259,10 +272,19 @@ public:
                                          .subtext = 0xABCDEF};
         Assert::IsFalse(store
                             .Save({.shared = {.collapsedSections = {L"drives"}, .customDarkColors = dark},
-                                   .quickAccessLayout = QuickAccessLayout::Icons})
+                                   .quickAccessLayout = SidebarLayout::Icons,
+                                   .computerLayout = SidebarLayout::SmallTiles})
                             .has_value());
         const Settings loaded = store.Load().Value();
-        Assert::IsTrue(loaded.quickAccessLayout == QuickAccessLayout::Icons);
+        Assert::IsTrue(loaded.quickAccessLayout == SidebarLayout::Icons);
+        Assert::IsTrue(loaded.computerLayout == SidebarLayout::SmallTiles && !loaded.driveLayout);
+        // Back to the usual form, the entry has to disappear.
+        Settings changed = loaded;
+        changed.driveLayout = SidebarLayout::List;
+        Assert::IsFalse(store.Save(changed, &loaded).has_value());
+        Assert::IsTrue(store.Load().Value().driveLayout == SidebarLayout::List);
+        Assert::IsFalse(store.Save(loaded, &changed).has_value());
+        Assert::IsFalse(store.Load().Value().driveLayout.has_value());
         Assert::IsTrue(loaded.shared.collapsedSections == std::vector<std::wstring>{L"drives"});
         Assert::IsTrue(loaded.shared.customDarkColors == dark);
         Assert::IsFalse(loaded.shared.customLightColors.has_value());
@@ -286,7 +308,7 @@ public:
         Assert::IsFalse(standard.shared.usesRandomColorStyle);
         Assert::IsTrue(standard.searchesSubfolders);
         Assert::IsFalse(standard.searchesContents || standard.showsHiddenFiles);
-        Assert::IsTrue(standard.tintsColumns && !standard.showsEntryLines);
+        Assert::IsTrue(standard.tintsColumns && !standard.showsEntryLines && !standard.arrangesRenameBlocks);
 
         Assert::IsFalse(store
                             .Save({.shared = {.theme = L"glass",
@@ -299,14 +321,17 @@ public:
                                    .rowSpacing = 4,
                                    .tintsColumns = false,
                                    .showsEntryLines = true,
-                                   .sidebarScale = 0.8})
+                                   .sidebarScale = 0.8,
+                                   .arrangesRenameBlocks = true,
+                                   .showsRenameTimes = true})
                             .has_value());
         const Settings loaded = store.Load().Value();
         Assert::AreEqual(L"glass", loaded.shared.theme.c_str());
         Assert::IsTrue(loaded.shared.usesRandomColorStyle);
         Assert::IsFalse(loaded.searchesSubfolders);
         Assert::IsTrue(loaded.searchesContents && loaded.showsHiddenFiles);
-        Assert::IsTrue(!loaded.tintsColumns && loaded.showsEntryLines);
+        Assert::IsTrue(!standard.showsRenameTimes && loaded.showsRenameTimes);
+        Assert::IsTrue(!loaded.tintsColumns && loaded.showsEntryLines && loaded.arrangesRenameBlocks);
         Assert::AreEqual(1.25, loaded.rowScale.value());
         Assert::AreEqual(4.0, loaded.rowSpacing.value());
         Assert::AreEqual(0.8, loaded.sidebarScale.value());

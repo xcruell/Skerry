@@ -77,6 +77,8 @@ struct Texts
     Phrase<2> bulkRenameOf;
     Phrase<> includeFolders;
     Phrase<> ruleOrderHint;
+    Phrase<> arrangeBlocks;
+    Phrase<> showDates;
     Phrase<> chooseAll;
     Phrase<> matchCase;
     Phrase<> removeWords;
@@ -228,6 +230,7 @@ struct Texts
     Phrase<> smallTiles;
     Phrase<> largeTiles;
     Phrase<> iconsOnly;
+    Phrase<> withDriveUsage;
 
     // Folder
     Phrase<> cannotPlay;
@@ -320,6 +323,12 @@ struct Texts
     Phrase<> hubHint;
     Phrase<> edit;
     Phrase<> remove;
+    Phrase<> hubFolder;
+    Phrase<> newHubFolder;
+    Phrase<> putIntoHubFolder;
+    Phrase<> takeOutOfHubFolder;
+    Phrase<> dissolveHubFolder;
+    Phrase<> emptyHubFolder;
     Phrase<> smallTile;
     Phrase<> wideTile;
     Phrase<> largeTile;

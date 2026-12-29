@@ -55,9 +55,9 @@ private:
         const wchar_t* iconSize;
         const wchar_t* fontSize;
     };
-    [[nodiscard]] static const Arrangement& ArrangementOf(skerry::QuickAccessLayout layout);
-    [[nodiscard]] double EntryHeight(skerry::QuickAccessLayout layout) const;
-    [[nodiscard]] skerry::GridMeasures MeasuresOf(skerry::QuickAccessLayout layout) const;
+    [[nodiscard]] static const Arrangement& ArrangementOf(skerry::SidebarLayout layout);
+    [[nodiscard]] double EntryHeight(skerry::SidebarLayout layout) const;
+    [[nodiscard]] skerry::GridMeasures MeasuresOf(skerry::SidebarLayout layout) const;
     // Everybody can collapse the section with its arrow, and open a page with its name.
     void ConnectSection(Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& heading,
                         Microsoft::UI::Xaml::Controls::Button const& name,
@@ -69,14 +69,16 @@ private:
     void ConnectParts();
     void ShowParts();
     void ArrangeSections();
-    // Shows the folders in the chosen form.
+    // Shows every section in its chosen form.
     void ApplyLayout();
     void ObserveScale();
     // Gives everything the chosen size.
     void ApplySize();
-    void ScaleTile(Microsoft::UI::Xaml::FrameworkElement const& tile, skerry::QuickAccessLayout layout) const;
-    // The cloud section always is a list.
-    [[nodiscard]] skerry::QuickAccessLayout LayoutOf(
+    void ScaleTile(Microsoft::UI::Xaml::FrameworkElement const& tile,
+                   std::optional<skerry::SidebarLayout> layout) const;
+    // Empty for drives with their usage. The cloud section always is a list, because its folders can be
+    // opened there.
+    [[nodiscard]] std::optional<skerry::SidebarLayout> LayoutOf(
         Microsoft::UI::Xaml::Controls::ItemsRepeater const& tiles);
     // position is relative to the tile, and empty if a key was used.
     void ShowMenu(Microsoft::UI::Xaml::FrameworkElement const& tile,
@@ -107,6 +109,7 @@ private:
     // That fails while several lists change at once, so each one has its own.
     const Skerry::FolderTemplates m_folderTemplates;
     const Skerry::FolderTemplates m_computerTemplates;
+    const Skerry::FolderTemplates m_driveFolderTemplates;
     const Skerry::DriveTemplates m_driveTemplates;
     const Skerry::DriveTemplates m_computerDriveTemplates;
     const com_ptr<skerry::EntryGridLayout> m_folderLayout{make_self<skerry::EntryGridLayout>()};

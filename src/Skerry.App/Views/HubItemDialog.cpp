@@ -88,7 +88,11 @@ void AskForHubItem(FrameworkElement const& owner, HubItem item, winrt::com_ptr<H
         SuggestName(address, name, std::move(hub), errors);
     }
 
-    const auto dialog = slipway::BuildDialog(owner, isWebsite ? texts.website() : texts.edit(), content);
+    const auto dialog = slipway::BuildDialog(owner,
+                                             isWebsite                         ? texts.website()
+                                             : item.kind == HubItemKind::Group ? texts.hubFolder()
+                                                                               : texts.edit(),
+                                             content);
     dialog.PrimaryButtonText(texts.save());
     dialog.CloseButtonText(slipway::CurrentTexts().cancel());
     const auto edited = std::make_shared<HubItem>(std::move(item));

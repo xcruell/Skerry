@@ -8,6 +8,9 @@ namespace Skerry
         // Whether it gets a new name.
         Windows.Foundation.IReference<Boolean> IsChosen { get; };
         String OldName { get; };
+        // When the file was changed, to the second.
+        String Modified { get; };
+        Boolean ShowsModified { get; };
         // Only one of them is filled.
         String ChangedName { get; };
         String SameName { get; };

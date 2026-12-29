@@ -38,6 +38,9 @@ private:
     [[nodiscard]] std::vector<Row> ReadLargestFiles() const;
     [[nodiscard]] Row Describe(const skerry::SpaceTree::File& file, uint64_t around) const;
     void OnRowClicked(int32_t index);
+    // Into the recycle bin. Not while the numbers still grow, because they would not fit any more.
+    [[nodiscard]] slipway::Command DeleteCommand(const std::wstring& path);
+    void OnDeleted(const std::wstring& path, const slipway::FileOperationOutcome& outcome);
     void ShowMenu(int32_t index, Microsoft::UI::Xaml::FrameworkElement const& owner,
                   std::optional<Windows::Foundation::Point> position);
 

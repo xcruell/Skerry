@@ -24,7 +24,6 @@ private:
         Import,
     };
 
-    void AddLayouts();
     void ConnectRows();
     void ToggleList(List list);
     void ShowList(List list, skerry::SidebarViewModel::ItemList folders);

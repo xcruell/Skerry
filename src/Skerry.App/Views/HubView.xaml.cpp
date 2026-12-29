@@ -5,7 +5,6 @@
 #endif
 
 #include "Slipway/Composition/UiThread.h"
-#include "Slipway/Controls/CommandMenu.h"
 #include "Controls/HubLayout.h"
 #include "Slipway/Controls/PageClosing.h"
 #include "Slipway/Controls/TileReordering.h"
@@ -28,7 +27,6 @@ using skerry::HubPlacement;
 using skerry::HubSpan;
 using slipway::Command;
 namespace Icon = skerry::Icon;
-using Tile = skerry::HubViewModel::Tile;
 
 namespace
 {
@@ -67,7 +65,8 @@ skerry::HubTiles::Actions HubView::TileActions()
     return {
         .open =
             [weakSelf = get_weak()](const HubItem& item) {
-                if (const auto self = weakSelf.get())
+                // While editing, only what is in a group can still be clicked, and nothing opens by accident.
+                if (const auto self = weakSelf.get(); self && !self->m_hub->IsEditing())
                 {
                     self->Open(item);
                 }
@@ -80,7 +79,14 @@ skerry::HubTiles::Actions HubView::TileActions()
                     self->ShowTileMenu(tile, owner, position);
                 }
             },
-        .openInBackground = [tabs = m_tabs](const std::wstring& folder) { tabs->OpenInBackground(folder); }};
+        .openInBackground = [tabs = m_tabs](const std::wstring& folder) { tabs->OpenInBackground(folder); },
+        .openGroup =
+            [weakSelf = get_weak()](const Tile& group) {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_groups->Open(group);
+                }
+            }};
 }
 
 void HubView::InitializeComponent()
@@ -94,6 +100,7 @@ void HubView::InitializeComponent()
     m_services.tiles.scrolling.Enable(PageScroller());
     ConnectTiles();
     ConnectSelection();
+    ConnectGroups();
 
     const auto guarded = [this](void (HubView::*action)()) {
         return [weakSelf = get_weak(), action] {
@@ -175,7 +182,12 @@ void HubView::ConnectSelection()
 {
     skerry::EnableHubRectangle(
         Root(), PageScroller(), Tiles(), SelectionFrame(), m_errors,
-        {.isWanted = [hub = m_hub] { return hub->IsEditing() && hub->Placement() == HubPlacement::Free; },
+        {.isWanted =
+             [weakSelf = get_weak()] {
+                 const auto self = weakSelf.get();
+                 return self && !self->m_groups->Group() && self->m_hub->IsEditing() &&
+                        self->m_hub->Placement() == HubPlacement::Free;
+             },
          .begin = [editing = m_editing](bool keepsSelection) { editing->BeginSelection(keepsSelection); },
          .select = [editing = m_editing](
                        const skerry::EntryGrid::Rectangle& rectangle) { editing->SelectIn(rectangle); }});
@@ -185,6 +197,8 @@ void HubView::FollowSize()
 {
     if (m_scale != 0 && m_cellScale != m_services.options.Size(skerry::SizeKind::Hub))
     {
+        // Everything in it has another size now.
+        m_groups->Close();
         RecreateAll();
     }
 }
@@ -284,7 +298,8 @@ void HubView::ConnectTiles()
                 return std::nullopt;
             }
             return skerry::DropOffer{*operation, skerry::CurrentTexts().addToHub(), self->Root(),
-                                     [hub = self->m_hub, paths = files.paths] { hub->AddPaths(paths); }};
+                                     [hub = self->m_hub, paths = files.paths,
+                                      group = self->m_groups->Group()] { hub->AddPaths(paths, group); }};
         });
 }
 
@@ -398,6 +413,164 @@ void HubView::Update()
     m_shown = std::move(shown);
     Tiles().InvalidateMeasure();
     HintText().Visibility(m_shown.empty() ? Visibility::Visible : Visibility::Collapsed);
+    if (m_groups->Group())
+    {
+        // The tile of the group may lie elsewhere now.
+        Tiles().UpdateLayout();
+        m_groups->Follow();
+    }
+}
+
+void HubView::ConnectGroups()
+{
+    const auto guarded = [weakSelf = get_weak()](auto action) {
+        return [weakSelf, action](auto&&... values) {
+            if (const auto self = weakSelf.get())
+            {
+                action(*self, std::forward<decltype(values)>(values)...);
+            }
+        };
+    };
+    m_groups.emplace(
+        GroupLayer(), m_tiles, m_hub, m_services.tiles.icons, m_services.tiles.scrolling, m_errors,
+        skerry::HubGroupPanel::Actions{
+            .placeOf = [weakSelf =
+                            get_weak()](const Tile& group) -> std::optional<Windows::Foundation::Rect> {
+                const auto self = weakSelf.get();
+                return self ? self->PlaceInLayer(group) : std::nullopt;
+            },
+            .showAddMenu = guarded([](HubView& self, const Tile& group, FrameworkElement const& owner) {
+                self.ShowGroupAddMenu(group, owner);
+            }),
+            .showMenu =
+                guarded([](HubView& self, const Tile& group, size_t index, FrameworkElement const& owner,
+                           std::optional<Windows::Foundation::Point> position) {
+                    self.ShowGroupEntryMenu(group, index, owner, position);
+                }),
+            // Its tile shows the first ones.
+            .arranged = guarded([](HubView& self) { self.Update(); }),
+            .closed = guarded([](HubView& self, const Tile& group) {
+                const auto shown = std::ranges::find(self.m_shown, group, &ShownTile::tile);
+                if (shown == self.m_shown.end())
+                {
+                    return;
+                }
+                if (const auto first = Input::FocusManager::FindFirstFocusableElement(shown->element)
+                                           .try_as<Controls::Control>();
+                    first || (shown->element.try_as<Controls::Control>()))
+                {
+                    (first ? first : shown->element.as<Controls::Control>()).Focus(FocusState::Programmatic);
+                }
+            })});
+}
+
+std::optional<Windows::Foundation::Rect> HubView::PlaceInLayer(const Tile& tile)
+{
+    const auto& tiles = m_hub->Tiles();
+    const auto index = static_cast<size_t>(std::ranges::find(tiles, tile) - tiles.begin());
+    const auto& places = m_layout->Grid().places;
+    if (index >= tiles.size() || index >= places.size())
+    {
+        return std::nullopt;
+    }
+    const auto& place = places[index];
+    return Tiles()
+        .TransformToVisual(GroupLayer())
+        .TransformBounds({static_cast<float>(place.left), static_cast<float>(place.top),
+                          static_cast<float>(place.right - place.left),
+                          static_cast<float>(place.bottom - place.top)});
+}
+
+std::vector<HubView::Tile> HubView::Meant(const Tile& tile) const
+{
+    return m_hub->IsEditing() ? m_editing->GroupOf(tile) : std::vector{tile};
+}
+
+void HubView::ShowGroupAddMenu(const Tile& group, FrameworkElement const& owner)
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    slipway::CommandMenu menu{m_services.tiles.icons, m_errors};
+    menu.Add(Action(texts.addFile(), Icon::File, [group](HubView& self) { self.ChooseFile(group); }));
+    menu.Add(Action(texts.addFolder(), Icon::Folder, [group](HubView& self) { self.ChooseFolder(group); }));
+    menu.Add(Action(texts.addWebsite(), Icon::Website, [group](HubView& self) {
+        skerry::AskForHubItem(
+            self, {.kind = HubItemKind::Website}, self.m_hub, self.m_services.dialogs, self.m_errors,
+            [hub = self.m_hub, group](HubItem item) { hub->AddInside(group, std::move(item)); });
+    }));
+    menu.Show(owner, std::nullopt);
+}
+
+void HubView::ShowGroupEntryMenu(const Tile& group, size_t index, FrameworkElement const& owner,
+                                 std::optional<Windows::Foundation::Point> position)
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const HubItem item = group->content.at(index);
+    slipway::CommandMenu menu{m_services.tiles.icons, m_errors};
+    AddOpening(menu, item);
+    menu.AddSeparator();
+    menu.Add(Action(texts.edit(), Icon::Rename, [group, index, item](HubView& self) {
+        skerry::AskForHubItem(self, item, self.m_hub, self.m_services.dialogs, self.m_errors,
+                              [hub = self.m_hub, group, index](const HubItem& changed) {
+                                  // Its icon may have arrived while the user was typing.
+                                  HubItem result = changed;
+                                  result.icon = group->content.at(index).icon;
+                                  hub->EditInside(group, index, result);
+                              });
+    }));
+    menu.Add(Action(texts.takeOutOfHubFolder(), Icon::Open,
+                    [group, index](HubView& self) { self.m_hub->TakeOut(group, index); }));
+    menu.AddSeparator();
+    // Only the entry, never what it opens.
+    menu.Add(Action(texts.remove(), Icon::Unpin,
+                    [group, index](HubView& self) { self.m_hub->RemoveInside(group, index); }));
+    menu.Show(owner, position);
+}
+
+void HubView::AddOpening(slipway::CommandMenu& menu, const HubItem& item)
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    menu.Add(Action(texts.open(), Icon::Open, [item](HubView& self) { self.Open(item); }));
+    if (item.kind == HubItemKind::Folder)
+    {
+        menu.Add(Action(texts.openInNewTab(), Icon::NewTab,
+                        [item](HubView& self) { self.m_tabs->OpenInBackground(item.target); }));
+        menu.Add(Action(texts.openBeside(), Icon::Split, [folder = item.target](HubView& self) {
+            const auto tabs = self.m_tabs;
+            const std::wstring target = folder;
+            self.m_closePage();
+            tabs->OpenBeside(target);
+        }));
+        menu.Add(Action(texts.changeLook(), Icon::Look,
+                        [item](HubView& self) { self.m_services.tiles.looks.Ask(item.target); }));
+    }
+    if (item.kind == HubItemKind::Website)
+    {
+        menu.Add(Action(texts.reloadIcon(), Icon::Refresh,
+                        [item](HubView& self) { self.m_hub->ReloadIcon(item.target); }));
+    }
+}
+
+void HubView::AddGrouping(slipway::CommandMenu& menu, const Tile& tile)
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    std::vector<slipway::Command> groups;
+    for (const Tile& group : m_hub->Tiles())
+    {
+        if (group->kind == HubItemKind::Group)
+        {
+            groups.push_back(Action(group->name, Icon::Tiles, [tile, group](HubView& self) {
+                self.m_hub->PutInto(group, self.Meant(tile));
+            }));
+        }
+    }
+    groups.push_back(Action(texts.newHubFolder(), Icon::Add, [tile](HubView& self) {
+        skerry::AskForHubItem(self, {.kind = HubItemKind::Group, .name = skerry::CurrentTexts().hubFolder()},
+                              self.m_hub, self.m_services.dialogs, self.m_errors,
+                              [hub = self.m_hub, tiles = self.Meant(tile)](HubItem group) {
+                                  hub->CreateGroup(std::move(group), tiles);
+                              });
+    }));
+    menu.AddOptions(texts.putIntoHubFolder(), Icon::Tiles, {groups});
 }
 
 void HubView::Open(const HubItem& item)
@@ -470,6 +643,7 @@ void HubView::ShowAddMenu()
     add(texts.addFolder(), Icon::Folder, [](HubView& self) { self.ChooseFolder(); });
     add(texts.addWebsite(), Icon::Website, [](HubView& self) { self.AddWithDialog(HubItemKind::Website); });
     add(texts.addDesktop(), Icon::Desktop, [](HubView& self) { self.m_hub->AddDesktop(); });
+    add(texts.newHubFolder(), Icon::Tiles, [](HubView& self) { self.AddWithDialog(HubItemKind::Group); });
     menu.AddSeparator();
     add(texts.heading(), Icon::Heading, [](HubView& self) { self.AddWithDialog(HubItemKind::Heading); });
     addWidget(texts.note(), Icon::Note, HubItemKind::Note, {2, 1});
@@ -486,21 +660,15 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     const skerry::Texts& texts = skerry::CurrentTexts();
     slipway::CommandMenu menu{m_services.tiles.icons, m_errors};
     const HubItemKind kind = tile->kind;
-    if (kind == HubItemKind::File || kind == HubItemKind::Folder || kind == HubItemKind::Website)
+    if (skerry::CanBeInGroup(kind))
     {
-        menu.Add(
-            Action(skerry::CurrentTexts().open(), Icon::Open, [tile](HubView& self) { self.Open(*tile); }));
+        AddOpening(menu, *tile);
     }
-    if (kind == HubItemKind::Folder)
+    if (kind == HubItemKind::Group)
     {
-        menu.Add(Action(texts.openInNewTab(), Icon::NewTab,
-                        [tile](HubView& self) { self.m_tabs->OpenInBackground(tile->target); }));
-        menu.Add(Action(texts.openBeside(), Icon::Split, [tile](HubView& self) {
-            const auto tabs = self.m_tabs;
-            const std::wstring folder = tile->target;
-            self.m_closePage();
-            tabs->OpenBeside(folder);
-        }));
+        menu.Add(Action(texts.open(), Icon::Open, [tile](HubView& self) { self.m_groups->Open(tile); }));
+        menu.Add(Action(texts.dissolveHubFolder(), Icon::Discard,
+                        [tile](HubView& self) { self.m_hub->Dissolve(tile); }));
     }
     menu.AddSeparator();
     if (kind != HubItemKind::Heading)
@@ -526,15 +694,9 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     {
         menu.Add(Action(texts.edit(), Icon::Rename, [tile](HubView& self) { self.Edit(tile); }));
     }
-    if (kind == HubItemKind::Folder)
+    if (skerry::CanBeInGroup(kind))
     {
-        menu.Add(Action(texts.changeLook(), Icon::Look,
-                        [tile](HubView& self) { self.m_services.tiles.looks.Ask(tile->target); }));
-    }
-    if (kind == HubItemKind::Website)
-    {
-        menu.Add(Action(texts.reloadIcon(), Icon::Refresh,
-                        [tile](HubView& self) { self.m_hub->ReloadIcon(tile); }));
+        AddGrouping(menu, tile);
     }
     if (m_hub->IsEditing() && m_hub->PageCount() > 1)
     {
@@ -543,7 +705,7 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
         {
             slipway::Command command =
                 Action(texts.pageNumber(page + 1), Icon::Note, [tile, page](HubView& self) {
-                    self.m_hub->MoveToPage(self.m_editing->GroupOf(tile), page, self.m_layout->Grid());
+                    self.m_hub->MoveToPage(self.Meant(tile), page, self.m_layout->Grid());
                 });
             command.isChecked = [isCurrent = page == m_hub->Page()] { return isCurrent; };
             pages.push_back(std::move(command));
@@ -552,32 +714,31 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     }
     menu.AddSeparator();
     // Only the tile, never what it opens.
-    menu.Add(Action(texts.remove(), Icon::Unpin, [tile](HubView& self) {
-        self.m_hub->Remove(self.m_hub->IsEditing() ? self.m_editing->GroupOf(tile) : std::vector{tile});
-    }));
+    menu.Add(
+        Action(texts.remove(), Icon::Unpin, [tile](HubView& self) { self.m_hub->Remove(self.Meant(tile)); }));
     menu.Show(owner, position);
 }
 
-void HubView::ChooseFile()
+void HubView::ChooseFile(const Tile& group)
 {
     // A shortcut may have an icon and parameters that its target lacks.
     m_services.chooser.ChooseFile(
         {},
-        [hub = make_weak(m_hub)](const std::wstring& path) {
+        [hub = make_weak(m_hub), group](const std::wstring& path) {
             if (const auto target = hub.get())
             {
-                target->AddPaths({path});
+                target->AddPaths({path}, group);
             }
         },
         slipway::ShortcutChoice::Itself);
 }
 
-void HubView::ChooseFolder()
+void HubView::ChooseFolder(const Tile& group)
 {
-    m_services.chooser.ChooseFolder([hub = make_weak(m_hub)](const std::wstring& path) {
+    m_services.chooser.ChooseFolder([hub = make_weak(m_hub), group](const std::wstring& path) {
         if (const auto target = hub.get())
         {
-            target->AddPaths({path});
+            target->AddPaths({path}, group);
         }
     });
 }
@@ -630,6 +791,7 @@ void HubView::Edit(const Tile& tile)
                               // Its icon may have arrived while the user was typing.
                               HubItem result = changed;
                               result.icon = tile->icon;
+                              result.content = tile->content;
                               hub->Edit(tile, result);
                           });
 }

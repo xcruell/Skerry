@@ -63,12 +63,17 @@ private:
     void AddInsertion(const std::optional<skerry::RenameRules::Insertion>& rule);
     void AddNumbering(const std::optional<skerry::RenameRules::Numbering>& rule);
 
+    // Shows or hides the handles of the blocks.
+    void ShowArranging();
     // Beside or below each other.
     void Arrange(double width);
     void OnFolderChanged();
     void UpdateRules();
     // Also tells the user about fields that make no sense. Empty then.
     [[nodiscard]] std::optional<skerry::RenameRules> ReadRules();
+    // Sorts the list with a click.
+    void ConnectOrder(Microsoft::UI::Xaml::Controls::Button const& button, slipway::SortKey key);
+    void ShowOrder();
     void RecreateRows();
     void UpdateRows();
     // Whether all, none or some are chosen.
@@ -100,6 +105,8 @@ private:
     std::vector<skerry::RenameRules::Kind> m_order;
     // While they are being created.
     std::vector<Panel> m_newBlocks;
+    // The part of each block with the handle.
+    std::vector<Panel> m_handleParts;
 
     bool m_isReplacing{};
     TextBox m_searchedText{nullptr};

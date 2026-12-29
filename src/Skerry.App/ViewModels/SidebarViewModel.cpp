@@ -42,7 +42,8 @@ SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconP
       m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()},
       m_pinnedFolders{winrt::single_threaded_observable_vector<IInspectable>()},
       m_computerFolders{winrt::single_threaded_observable_vector<IInspectable>()},
-      m_drives{winrt::single_threaded_observable_vector<IInspectable>()}
+      m_drives{winrt::single_threaded_observable_vector<IInspectable>()},
+      m_driveFolders{winrt::single_threaded_observable_vector<IInspectable>()}
 {
     if (const auto& folders = m_settings.Current().pinnedFolders)
     {
@@ -85,6 +86,11 @@ SidebarViewModel::ItemList SidebarViewModel::PinnedFolders() const
 SidebarViewModel::ItemList SidebarViewModel::ComputerFolders() const
 {
     return m_computerFolders;
+}
+
+SidebarViewModel::ItemList SidebarViewModel::DriveFolders() const
+{
+    return m_driveFolders;
 }
 
 winrt::Windows::Foundation::Collections::IVector<IInspectable> SidebarViewModel::UserFolders() const
@@ -209,14 +215,35 @@ void SidebarViewModel::ReadFromWindows(std::function<void(const std::vector<Pinn
         });
 }
 
-QuickAccessLayout SidebarViewModel::Layout() const noexcept
+std::optional<SidebarLayout> SidebarViewModel::LayoutOf(WindowPart section) const
 {
-    return m_settings.Current().quickAccessLayout;
+    const Settings& settings = m_settings.Current();
+    switch (section)
+    {
+    case WindowPart::QuickAccess:
+        return settings.quickAccessLayout;
+    case WindowPart::ThisPc:
+        return settings.computerLayout.value_or(settings.quickAccessLayout);
+    case WindowPart::Drives:
+        return settings.driveLayout;
+    default:
+        FAIL_FAST();
+    }
 }
 
-void SidebarViewModel::Layout(QuickAccessLayout layout)
+void SidebarViewModel::Arrange(WindowPart section, std::optional<SidebarLayout> layout)
 {
-    m_settings.Change([layout](Settings& settings) { settings.quickAccessLayout = layout; });
+    m_settings.Change([&](Settings& settings) {
+        if (section == WindowPart::Drives)
+        {
+            settings.driveLayout = layout;
+            return;
+        }
+        // From now on, both are independent.
+        settings.computerLayout = settings.computerLayout.value_or(settings.quickAccessLayout);
+        (section == WindowPart::ThisPc ? *settings.computerLayout : settings.quickAccessLayout) =
+            layout.value();
+    });
     m_layoutChanged();
 }
 
@@ -233,7 +260,7 @@ void SidebarViewModel::LayoutChanged(winrt::event_token const& token) noexcept
 void SidebarViewModel::ShowCurrentFolder(const std::wstring& path)
 {
     m_currentPath = path;
-    for (const ItemList& folders : {m_pinnedFolders, m_computerFolders})
+    for (const ItemList& folders : {m_pinnedFolders, m_computerFolders, m_driveFolders})
     {
         for (const auto& entry : folders)
         {
@@ -333,37 +360,44 @@ void SidebarViewModel::ListDrivesAsFolders(bool isWanted)
 void SidebarViewModel::UpdateDriveFolders()
 {
     std::vector<winrt::Skerry::DriveViewModel> drives;
-    if (m_listsDrivesAsFolders)
+    std::ranges::transform(m_drives, std::back_inserter(drives), [](const IInspectable& entry) {
+        return entry.as<winrt::Skerry::DriveViewModel>();
+    });
+    FollowDrives(m_driveFolders, 0, drives);
+    if (!m_listsDrivesAsFolders)
     {
-        std::ranges::transform(m_drives, std::back_inserter(drives), [](const IInspectable& entry) {
-            return entry.as<winrt::Skerry::DriveViewModel>();
-        });
+        drives.clear();
     }
+    FollowDrives(m_computerFolders, m_computerFolderCount, drives);
+    ShowCurrentFolder(m_currentPath);
+}
+
+void SidebarViewModel::FollowDrives(const ItemList& folders, uint32_t first,
+                                    const std::vector<winrt::Skerry::DriveViewModel>& drives)
+{
     // Entries that stay are not replaced, so that they keep the focus.
-    bool isSame = m_computerFolders.Size() == m_computerFolderCount + drives.size();
+    bool isSame = folders.Size() == first + drives.size();
     for (uint32_t index = 0; isSame && index < drives.size(); ++index)
     {
-        isSame =
-            FolderOf(m_computerFolders.GetAt(m_computerFolderCount + index)).path == drives[index].Path();
+        isSame = FolderOf(folders.GetAt(first + index)).path == drives[index].Path();
     }
-    while (!isSame && m_computerFolders.Size() > m_computerFolderCount)
+    while (!isSame && folders.Size() > first)
     {
-        m_computerFolders.RemoveAtEnd();
+        folders.RemoveAtEnd();
     }
     for (uint32_t index = 0; index < drives.size(); ++index)
     {
         std::wstring name = winrt::get_self<DriveImplementation>(drives[index])->ShortName();
         if (isSame)
         {
-            ImplementationOf(m_computerFolders.GetAt(m_computerFolderCount + index))->Name(std::move(name));
+            ImplementationOf(folders.GetAt(first + index))->Name(std::move(name));
         }
         else
         {
-            m_computerFolders.Append(winrt::make<FolderImplementation>(
+            folders.Append(winrt::make<FolderImplementation>(
                 PinnedFolder{std::move(name), std::wstring{drives[index].Path()}}, drives[index].Icon()));
         }
     }
-    ShowCurrentFolder(m_currentPath);
 }
 
 } // namespace skerry

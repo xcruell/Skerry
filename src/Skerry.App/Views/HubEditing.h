@@ -65,8 +65,10 @@ private:
 
     void Select(std::vector<Tile> tiles);
     // While the mouse is down, tiles only look moved.
-    void ShowMoved(std::span<const Tile> group, Drag distance);
+    void ShowMoved(std::span<const Tile> group, Drag distance, std::optional<size_t> groupBelow);
     void ResetFrames();
+    // The group below the middle of a tile that is being dragged, if the tile can go into it.
+    [[nodiscard]] std::optional<size_t> GroupBelow(const Tile& tile, Drag distance) const;
 
     [[nodiscard]] HubOffset PermittedOffset(std::span<const Tile> group, HubOffset wanted) const;
     [[nodiscard]] HubOffset OffsetAfter(std::span<const Tile> group, Drag distance) const;

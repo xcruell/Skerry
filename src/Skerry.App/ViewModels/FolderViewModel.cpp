@@ -142,10 +142,12 @@ bool FolderViewModel::HasReturned() const noexcept
 
 void FolderViewModel::GoBack()
 {
+    const slipway::FolderPath previous = Folder();
     m_hasReturned = true;
     m_history.GoBack();
     ClearSearch();
     Load();
+    SelectWayBack(previous);
 }
 
 void FolderViewModel::GoForward()
@@ -535,10 +537,20 @@ void FolderViewModel::FollowArrangement()
 
 void FolderViewModel::Visit(slipway::FolderPath folder)
 {
-    m_hasReturned = slipway::IsInside(Folder().Text(), folder.Text());
+    const slipway::FolderPath previous = Folder();
+    m_hasReturned = slipway::IsInside(previous.Text(), folder.Text());
     m_history.Visit(std::move(folder));
     ClearSearch();
     Load();
+    SelectWayBack(previous);
+}
+
+void FolderViewModel::SelectWayBack(const slipway::FolderPath& previous)
+{
+    if (const auto child = previous.StepBelow(Folder()))
+    {
+        m_selectionRequest = {{child->Name()}, false};
+    }
 }
 
 void FolderViewModel::Load()
@@ -550,6 +562,7 @@ void FolderViewModel::Load()
     m_foundHere.clear();
     m_arrangement = m_arrangements.Of(Folder());
     m_state = FolderState::Loading;
+    m_icons.AskForSiblingsAgain();
     // The old entries must not stay clickable, because they belong to another folder.
     m_items = winrt::single_threaded_observable_vector<IInspectable>();
     m_status.clear();

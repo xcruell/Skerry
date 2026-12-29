@@ -19,6 +19,7 @@
 #include "Views/FixedShortcuts.h"
 #include "Views/MenuCard.h"
 #include "Views/QuickActionsCard.h"
+#include "Views/SidebarLayouts.h"
 #include "Views/SidebarSections.h"
 
 namespace winrt::Skerry::implementation
@@ -175,6 +176,9 @@ void SettingsView::ShowSidebar()
     const auto folders =
         slipway::AddCard(m_page->Page(), sections, texts.quickAccess(), L"settings.quickAccess");
     folders.Children().Append(make<QuickAccessView>(m_services.sidebar, m_services.errors));
+
+    const auto layouts = slipway::AddCard(m_page->Page(), sections, texts.view(), L"settings.sidebarLayouts");
+    skerry::AddSidebarLayouts(layouts, m_services.sidebar, m_services.errors);
 
     const auto sizes = slipway::AddCard(m_page->Page(), sections, texts.sizes(), L"settings.sidebarSizes");
     slipway::AddHint(sizes, texts.sizesHint());

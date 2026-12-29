@@ -50,6 +50,7 @@ constexpr const wchar_t* ActiveTabName = L"active";
 constexpr const wchar_t* BesideTabName = L"beside";
 constexpr const wchar_t* ActiveOnRightName = L"activeOnRight";
 constexpr const wchar_t* HubName = L"hub";
+constexpr const wchar_t* GroupContentName = L"content";
 constexpr const wchar_t* InsideDropName = L"insideDrop";
 constexpr const wchar_t* OutsideDropName = L"outsideDrop";
 constexpr const wchar_t* KindName = L"kind";
@@ -68,6 +69,10 @@ constexpr const wchar_t* DisplayName = L"display";
 constexpr const wchar_t* IntervalName = L"interval";
 constexpr const wchar_t* GraphicsCardName = L"graphicsCard";
 constexpr const wchar_t* QuickAccessLayoutName = L"quickAccessLayout";
+constexpr std::pair<std::optional<SidebarLayout> Settings::*, const wchar_t*> OptionalLayoutNames[]{
+    {&Settings::computerLayout, L"computerLayout"},
+    {&Settings::driveLayout, L"driveLayout"},
+};
 
 constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
     {&Settings::remembersArrangements, L"rememberFolderViews"},
@@ -80,6 +85,8 @@ constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
     {&Settings::searchesContents, L"searchContents"},
     {&Settings::showsHiddenFiles, L"hiddenFiles"},
     {&Settings::tintsColumns, L"tintColumns"},
+    {&Settings::arrangesRenameBlocks, L"arrangeRenameBlocks"},
+    {&Settings::showsRenameTimes, L"renameTimes"},
     {&Settings::showsEntryLines, L"entryLines"},
     {&Settings::showsDrivesInThisPc, L"drivesInThisPc"},
     {&Settings::showsCloudFolders, L"cloudFolders"},
@@ -101,10 +108,10 @@ constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNam
     {&Settings::hubScale, L"hubScale"},
     {&Settings::previewVolume, L"previewVolume"},
 };
-constexpr std::pair<QuickAccessLayout, const wchar_t*> QuickAccessLayoutNames[]{
-    {QuickAccessLayout::SmallTiles, L"smallTiles"}, {QuickAccessLayout::Tiles, L"tiles"},
-    {QuickAccessLayout::LargeTiles, L"largeTiles"}, {QuickAccessLayout::List, L"list"},
-    {QuickAccessLayout::Icons, L"icons"},
+constexpr std::pair<SidebarLayout, const wchar_t*> SidebarLayoutNames[]{
+    {SidebarLayout::SmallTiles, L"smallTiles"}, {SidebarLayout::Tiles, L"tiles"},
+    {SidebarLayout::LargeTiles, L"largeTiles"}, {SidebarLayout::List, L"list"},
+    {SidebarLayout::Icons, L"icons"},
 };
 
 constexpr std::pair<DropHabit, const wchar_t*> InsideDropNames[]{
@@ -133,6 +140,7 @@ constexpr std::pair<HubItemKind, const wchar_t*> HubItemKindNames[]{
     {HubItemKind::File, L"file"},       {HubItemKind::Folder, L"folder"}, {HubItemKind::Website, L"website"},
     {HubItemKind::Heading, L"heading"}, {HubItemKind::Note, L"note"},     {HubItemKind::Clock, L"clock"},
     {HubItemKind::Drives, L"drives"},   {HubItemKind::Recent, L"recent"}, {HubItemKind::System, L"system"},
+    {HubItemKind::Group, L"group"},
 };
 constexpr std::pair<SystemValue, const wchar_t*> SystemValueNames[]{
     {SystemValue::Processor, L"processor"},
@@ -357,6 +365,44 @@ void WriteSystemOptions(IJsonObject* object, const SystemOptions& options)
     WriteChild(object, SystemName, entry);
 }
 
+// Without the content of a group. Empty if the kind is from a newer version of Skerry.
+std::optional<HubItem> ReadHubItem(const JsonObject& entry)
+{
+    const std::wstring kind = ReadText(entry.get(), KindName);
+    if (std::ranges::find(HubItemKindNames, kind, &std::pair<HubItemKind, const wchar_t*>::second) ==
+        std::end(HubItemKindNames))
+    {
+        return std::nullopt;
+    }
+    HubItem item{.name = ReadText(entry.get(), FolderNameName),
+                 .target = ReadText(entry.get(), TargetName),
+                 .icon = ReadText(entry.get(), IconName)};
+    ReadChoice(entry.get(), KindName, HubItemKindNames, item.kind);
+    const auto number = [&](const wchar_t* name) { return ReadIndex(entry.get(), name, LastHubRow + 1); };
+    const auto columns = number(ColumnsName);
+    const auto rows = number(RowsName);
+    item.span =
+        PermittedSpan(item.kind, {static_cast<int>(columns.value_or(1)), static_cast<int>(rows.value_or(1))});
+    // Older versions of Skerry only knew three sizes.
+    const std::wstring size = ReadText(entry.get(), L"size");
+    if (!columns && !size.empty())
+    {
+        item.span = PermittedSpan(item.kind, {size == L"small" ? 1 : 2, size == L"large" ? 2 : 1});
+    }
+    const auto column = number(ColumnName);
+    const auto row = number(RowName);
+    if (column && row)
+    {
+        item.place = HubPlace{static_cast<int>(*column), static_cast<int>(*row)};
+    }
+    item.page = static_cast<int>(ReadIndex(entry.get(), PageName, MostHubPages).value_or(0));
+    if (item.kind == HubItemKind::System)
+    {
+        item.system = ReadSystemOptions(entry.get());
+    }
+    return item;
+}
+
 // Empty if the hub was never opened. A hub without tiles is a choice of the user.
 std::optional<std::vector<HubItem>> ReadHub(IJsonObject* object)
 {
@@ -367,64 +413,48 @@ std::optional<std::vector<HubItem>> ReadHub(IJsonObject* object)
     std::vector<HubItem> items;
     for (const JsonObject& entry : ReadObjects(object, HubName))
     {
-        const std::wstring kind = ReadText(entry.get(), KindName);
-        // From a newer version of Skerry.
-        if (std::ranges::find(HubItemKindNames, kind, &std::pair<HubItemKind, const wchar_t*>::second) ==
-            std::end(HubItemKindNames))
+        auto item = ReadHubItem(entry);
+        if (!item)
         {
             continue;
         }
-        HubItem item{.name = ReadText(entry.get(), FolderNameName),
-                     .target = ReadText(entry.get(), TargetName),
-                     .icon = ReadText(entry.get(), IconName)};
-        ReadChoice(entry.get(), KindName, HubItemKindNames, item.kind);
-        const auto number = [&](const wchar_t* name) { return ReadIndex(entry.get(), name, LastHubRow + 1); };
-        const auto columns = number(ColumnsName);
-        const auto rows = number(RowsName);
-        item.span = PermittedSpan(
-            item.kind, {static_cast<int>(columns.value_or(1)), static_cast<int>(rows.value_or(1))});
-        // Older versions of Skerry only knew three sizes.
-        const std::wstring size = ReadText(entry.get(), L"size");
-        if (!columns && !size.empty())
+        if (item->kind == HubItemKind::Group)
         {
-            item.span = PermittedSpan(item.kind, {size == L"small" ? 1 : 2, size == L"large" ? 2 : 1});
+            for (const JsonObject& inside : ReadObjects(entry.get(), GroupContentName))
+            {
+                if (auto child = ReadHubItem(inside); child && CanBeInGroup(child->kind))
+                {
+                    item->content.push_back(std::move(*child));
+                }
+            }
         }
-        const auto column = number(ColumnName);
-        const auto row = number(RowName);
-        if (column && row)
-        {
-            item.place = HubPlace{static_cast<int>(*column), static_cast<int>(*row)};
-        }
-        item.page = static_cast<int>(ReadIndex(entry.get(), PageName, MostHubPages).value_or(0));
-        if (item.kind == HubItemKind::System)
-        {
-            item.system = ReadSystemOptions(entry.get());
-        }
-        items.push_back(std::move(item));
+        items.push_back(std::move(*item));
     }
     return items;
 }
 
-void WriteHub(IJsonObject* object, const std::vector<HubItem>& items)
+void WriteHubItem(IJsonObject* entry, const HubItem& item)
 {
-    WriteObjects(object, HubName, items, [](IJsonObject* entry, const HubItem& item) {
-        WriteChoice(entry, KindName, HubItemKindNames, item.kind);
-        WriteNumber(entry, ColumnsName, item.span.columns);
-        WriteNumber(entry, RowsName, item.span.rows);
-        if (item.place)
-        {
-            WriteNumber(entry, ColumnName, item.place->column);
-            WriteNumber(entry, RowName, item.place->row);
-        }
-        WriteNumber(entry, PageName, item.page);
-        WriteText(entry, FolderNameName, item.name);
-        WriteText(entry, TargetName, item.target);
-        WriteText(entry, IconName, item.icon);
-        if (item.kind == HubItemKind::System)
-        {
-            WriteSystemOptions(entry, item.system);
-        }
-    });
+    WriteChoice(entry, KindName, HubItemKindNames, item.kind);
+    WriteNumber(entry, ColumnsName, item.span.columns);
+    WriteNumber(entry, RowsName, item.span.rows);
+    if (item.place)
+    {
+        WriteNumber(entry, ColumnName, item.place->column);
+        WriteNumber(entry, RowName, item.place->row);
+    }
+    WriteNumber(entry, PageName, item.page);
+    WriteText(entry, FolderNameName, item.name);
+    WriteText(entry, TargetName, item.target);
+    WriteText(entry, IconName, item.icon);
+    if (item.kind == HubItemKind::System)
+    {
+        WriteSystemOptions(entry, item.system);
+    }
+    if (item.kind == HubItemKind::Group)
+    {
+        WriteObjects(entry, GroupContentName, item.content, WriteHubItem);
+    }
 }
 
 // Every setting that has a value.
@@ -444,7 +474,7 @@ JsonObject CreateEntries(const Settings& settings)
     WriteChoice(object.get(), OutsideDropName, OutsideDropNames, settings.outsideDrop);
     if (settings.hub)
     {
-        WriteHub(object.get(), *settings.hub);
+        WriteObjects(object.get(), HubName, *settings.hub, WriteHubItem);
     }
     WriteNumber(object.get(), HubPagesName, static_cast<double>(settings.hubPages));
     for (const auto& [number, name] : NumberNames)
@@ -482,7 +512,14 @@ JsonObject CreateEntries(const Settings& settings)
     {
         WriteFolders(object.get(), *settings.pinnedFolders);
     }
-    WriteChoice(object.get(), QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
+    WriteChoice(object.get(), QuickAccessLayoutName, SidebarLayoutNames, settings.quickAccessLayout);
+    for (const auto& [layout, name] : OptionalLayoutNames)
+    {
+        if (settings.*layout)
+        {
+            WriteChoice(object.get(), name, SidebarLayoutNames, *(settings.*layout));
+        }
+    }
     return object;
 }
 
@@ -560,7 +597,16 @@ slipway::Result<Settings> SettingsStore::Load() const
     settings.sidebarSections = slipway::ReadTexts(values, SidebarSectionsName);
     settings.hiddenCloudFolders = slipway::ReadTexts(values, HiddenCloudFoldersName);
     settings.pinnedFolders = ReadFolders(values);
-    ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
+    ReadChoice(values, QuickAccessLayoutName, SidebarLayoutNames, settings.quickAccessLayout);
+    for (const auto& [layout, name] : OptionalLayoutNames)
+    {
+        if (HasEntry(values, name))
+        {
+            SidebarLayout chosen{SidebarLayout::Tiles};
+            ReadChoice(values, name, SidebarLayoutNames, chosen);
+            settings.*layout = chosen;
+        }
+    }
     return settings;
 }
 

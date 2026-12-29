@@ -10,6 +10,7 @@
 #include "Settings/SettingsStore.h"
 #include "Platform/ProgramLayout.h"
 #include "Shell/ForeignMenu.h"
+#include "Shell/MenuHost.h"
 #include "Shell/MenuMessages.h"
 #include "Shell/NewFileTypes.h"
 #include "TestFolder.h"
@@ -127,6 +128,29 @@ public:
                 [result](const slipway::FileError& error) { result->set_value(error.code); });
             Assert::AreEqual(DWORD{ERROR_BROKEN_PIPE}, result->get_future().get());
         }
+    }
+
+    TEST_METHOD(TheHostAnswersWindowsWhileItWaits)
+    {
+        Pipe requests;
+        const Pipe replies;
+        std::promise<HWND> created;
+        std::future<HRESULT> result = std::async(std::launch::async, [&] {
+            // Stands for the windows of the menu and of other programs, which belong to the same thread.
+            const wil::unique_hwnd window{CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 0, 0, nullptr,
+                                                          nullptr, GetModuleHandleW(nullptr), nullptr)};
+            created.set_value(window.get());
+            return RunMenuHost(requests.readEnd.get(), replies.writeEnd.get());
+        });
+        const HWND window = created.get_future().get();
+        // Windows does the same after the user has chosen another standard program, but without a limit.
+        constexpr UINT Limit = 3000;
+        DWORD_PTR answer = 0;
+        const bool hasAnswered =
+            window && SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_NORMAL, Limit, &answer) != 0;
+        requests.writeEnd.reset();
+        Assert::AreEqual(S_OK, result.get());
+        Assert::IsTrue(hasAnswered);
     }
 
     TEST_METHOD(TextFilesCanAlwaysBeCreated)

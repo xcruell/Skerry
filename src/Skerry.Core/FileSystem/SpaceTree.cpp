@@ -4,6 +4,7 @@
 
 #include <Windows.h>
 #include <wil/resource.h>
+#include <wil/result.h>
 
 namespace skerry
 {
@@ -76,6 +77,7 @@ void SpaceTree::Add(size_t folder, const slipway::Result<std::vector<slipway::Oc
             const size_t child = m_nodes.size();
             m_nodes.push_back({.name = entry.name, .parent = folder});
             m_nodes[folder].children.push_back(child);
+            ++m_folders;
             if (entry.canBeRead)
             {
                 m_open.push_back(child);
@@ -122,10 +124,96 @@ void SpaceTree::Remember(const File& file)
     std::ranges::push_heap(m_largest, IsLarger<File>);
 }
 
+bool SpaceTree::Forget(const std::wstring& path)
+{
+    const std::scoped_lock lock{m_lock};
+    WI_ASSERT(m_open.empty() && m_reading == 0);
+    if (!slipway::IsInside(path, m_root.Text()))
+    {
+        return false;
+    }
+    std::wstring_view rest = std::wstring_view{path}.substr(m_root.Text().size());
+    size_t folder = Root;
+    while (true)
+    {
+        // A drive ends with a backslash, other folders do not.
+        rest.remove_prefix(std::min(rest.find_first_not_of(L'\\'), rest.size()));
+        const size_t end = rest.find(L'\\');
+        const std::wstring_view name = rest.substr(0, end);
+        const auto child = FindChild(folder, name);
+        if (end == std::wstring_view::npos)
+        {
+            Node& node = m_nodes[folder];
+            const auto file = std::ranges::find_if(
+                node.largeFiles, [&](const File& known) { return slipway::IsSamePath(known.name, name); });
+            if (child)
+            {
+                Subtract(folder, m_nodes[*child].bytes, m_nodes[*child].files);
+                std::erase(node.children, *child);
+            }
+            else if (file != node.largeFiles.end())
+            {
+                Subtract(folder, file->bytes, 1);
+                node.largeFiles.erase(file);
+            }
+            else
+            {
+                return false;
+            }
+            CountAgain();
+            return true;
+        }
+        if (!child)
+        {
+            return false;
+        }
+        folder = *child;
+        rest.remove_prefix(end);
+    }
+}
+
+std::optional<size_t> SpaceTree::FindChild(size_t folder, std::wstring_view name) const
+{
+    const auto& children = m_nodes[folder].children;
+    const auto child = std::ranges::find_if(
+        children, [&](size_t place) { return slipway::IsSamePath(m_nodes[place].name, name); });
+    return child == children.end() ? std::nullopt : std::optional{*child};
+}
+
+void SpaceTree::Subtract(size_t folder, uint64_t bytes, size_t files)
+{
+    for (size_t place = folder;; place = m_nodes[place].parent)
+    {
+        m_nodes[place].bytes -= bytes;
+        m_nodes[place].files -= files;
+        if (place == Root)
+        {
+            break;
+        }
+    }
+}
+
+void SpaceTree::CountAgain()
+{
+    m_largest.clear();
+    m_folders = 0;
+    m_unreadable = 0;
+    std::vector<size_t> waiting{Root};
+    while (!waiting.empty())
+    {
+        const Node& node = m_nodes[waiting.back()];
+        waiting.pop_back();
+        m_folders += node.children.size();
+        m_unreadable += node.isUnreadable ? 1 : 0;
+        std::ranges::for_each(node.largeFiles, [this](const File& file) { Remember(file); });
+        waiting.insert(waiting.end(), node.children.begin(), node.children.end());
+    }
+}
+
 SpaceTree::Totals SpaceTree::Sum() const
 {
     const std::scoped_lock lock{m_lock};
-    return {m_nodes[Root].bytes, m_nodes[Root].files, m_nodes.size() - 1, m_unreadable,
+    return {m_nodes[Root].bytes, m_nodes[Root].files, m_folders, m_unreadable,
             m_open.empty() && m_reading == 0};
 }
 

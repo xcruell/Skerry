@@ -21,8 +21,8 @@
 namespace skerry
 {
 
-// How the sidebar shows the quick access.
-enum class QuickAccessLayout
+// How the sidebar shows the entries of a section.
+enum class SidebarLayout
 {
     SmallTiles,
     Tiles,
@@ -140,6 +140,10 @@ struct Settings
     // Entries of other programs that have appeared in the context menu.
     std::vector<KnownMenuEntry> foreignMenuEntries;
     std::vector<RenameProfile> renameProfiles;
+    // Whether dragging changes the order of the blocks there.
+    bool arrangesRenameBlocks{};
+    // Beside the names there.
+    bool showsRenameTimes{};
     // Ids of parts of the window that the user has hidden.
     std::vector<std::wstring> hiddenParts;
     // Ids of the sections of the sidebar from top to bottom. Empty: the usual order.
@@ -153,7 +157,11 @@ struct Settings
     bool showsNetworkDrives{};
     // The quick access of Skerry. Empty until the folders pinned in Windows were taken over once.
     std::optional<std::vector<PinnedFolder>> pinnedFolders;
-    QuickAccessLayout quickAccessLayout{QuickAccessLayout::Tiles};
+    SidebarLayout quickAccessLayout{SidebarLayout::Tiles};
+    // Of "This PC". Empty: like the quick access, until the user chooses one for either of them.
+    std::optional<SidebarLayout> computerLayout;
+    // Empty: one below the other, with their usage.
+    std::optional<SidebarLayout> driveLayout;
 };
 
 // Reads and writes the settings file. Entries of the file it does not know, for example from a newer version

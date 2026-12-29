@@ -8,6 +8,7 @@
 #include "Shell/QuickAccessService.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/FolderLooks.h"
+#include "ViewModels/WindowParts.h"
 
 namespace skerry
 {
@@ -28,6 +29,8 @@ public:
     [[nodiscard]] ItemList PinnedFolders() const;
     [[nodiscard]] ItemList ComputerFolders() const;
     [[nodiscard]] ItemList Drives() const;
+    // The same drives, but they look like folders.
+    [[nodiscard]] ItemList DriveFolders() const;
     // The folders of this PC without the drives. They never change.
     [[nodiscard]] winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::IInspectable>
     UserFolders() const;
@@ -52,8 +55,9 @@ public:
     // Folders that are pinned in Windows, but not in Skerry. found runs later, and not at all if that fails.
     void FindImportableFolders(std::function<void(ItemList folders)> found);
 
-    [[nodiscard]] QuickAccessLayout Layout() const noexcept;
-    void Layout(QuickAccessLayout layout);
+    // Of the quick access, "This PC" or the drives. Empty: drives with their usage.
+    [[nodiscard]] std::optional<SidebarLayout> LayoutOf(WindowPart section) const;
+    void Arrange(WindowPart section, std::optional<SidebarLayout> layout);
     winrt::event_token LayoutChanged(ChangedHandler const& handler);
     void LayoutChanged(winrt::event_token const& token) noexcept;
 
@@ -64,6 +68,9 @@ private:
 
     void RefreshDrives();
     void UpdateDriveFolders();
+    // Lets the entries after the first ones show the drives.
+    static void FollowDrives(const ItemList& folders, uint32_t first,
+                             const std::vector<winrt::Skerry::DriveViewModel>& drives);
     static winrt::fire_and_forget ReadSpaceInBackground(
         winrt::weak_ref<SidebarViewModel> weakSelf,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, slipway::Drive drive);
@@ -83,6 +90,7 @@ private:
     uint32_t m_computerFolderCount{};
     bool m_listsDrivesAsFolders{};
     ItemList m_drives;
+    ItemList m_driveFolders;
     std::vector<slipway::Drive> m_shownDrives;
     bool m_isDriveErrorReported{};
     std::wstring m_currentPath;

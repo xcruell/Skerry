@@ -88,6 +88,8 @@ FrameworkElement HubTiles::Create(const Tile& tile)
     case HubItemKind::Folder:
     case HubItemKind::Website:
         return CreateShortcut(tile);
+    case HubItemKind::Group:
+        return CreateGroup(tile);
     case HubItemKind::Heading:
         return CreateHeading(tile);
     case HubItemKind::Note:
@@ -153,6 +155,105 @@ FrameworkElement HubTiles::CreateShortcut(const Tile& tile)
         button.Content(content);
     }
     OpenOnClick(button, *tile);
+    return button;
+}
+
+FrameworkElement HubTiles::CreateGroup(const Tile& tile)
+{
+    Button button;
+    button.Style(slipway::ThemeResource<Style>(L"HubTileStyle"));
+    Automation::AutomationProperties::SetName(button, tile->name);
+    ToolTipService::SetToolTip(button, winrt::box_value(tile->name));
+    button.Click([weakTile = std::weak_ptr{tile}, open = m_actions.openGroup,
+                  &errors = m_services.errors](auto&&, auto&&) {
+        errors.Guard(ErrorContext, [&] {
+            if (const auto target = weakTile.lock())
+            {
+                open(target);
+            }
+        });
+    });
+
+    // Half as large as the icon of a tile, so that several have space.
+    const double iconSize = std::round(slipway::ThemeResource<double>(L"HubGroupShare") *
+                                       slipway::ThemeResource<double>(L"HubIconShare") * LengthOf(1));
+    const double spacing = slipway::ThemeResource<double>(L"HubGroupIconSpacing");
+    const double height = LengthOf(tile->span.rows);
+    const bool hasName = height >= slipway::ThemeResource<double>(L"HubNameMinHeight");
+    const auto padding = slipway::ThemeResource<Thickness>(L"HubTilePadding");
+    const double nameHeight = hasName ? slipway::ThemeResource<double>(L"HubGroupNameHeight") : 0;
+    const auto fitting = [&](double length) {
+        return static_cast<size_t>(std::max(1.0, std::floor((length + spacing) / (iconSize + spacing))));
+    };
+    const size_t columns = fitting(LengthOf(tile->span.columns) - padding.Left - padding.Right);
+    const size_t rows = fitting(height - padding.Top - padding.Bottom - nameHeight);
+
+    StackPanel icons;
+    icons.Spacing(spacing);
+    icons.HorizontalAlignment(HorizontalAlignment::Center);
+    const size_t count = std::min(tile->content.size(), columns * rows);
+    // Two beside each other look better than a single row that begins on the left.
+    const size_t perRow = std::min(columns, std::max<size_t>(2, (count + rows - 1) / rows));
+    for (size_t index = 0; index < count; ++index)
+    {
+        if (index % perRow == 0)
+        {
+            StackPanel row;
+            row.Orientation(Orientation::Horizontal);
+            row.Spacing(spacing);
+            icons.Children().Append(row);
+        }
+        icons.Children()
+            .GetAt(icons.Children().Size() - 1)
+            .as<StackPanel>()
+            .Children()
+            .Append(CreateIconOf(tile->content[index], iconSize));
+    }
+    if (count == 0)
+    {
+        icons.Children().Append(
+            slipway::CreateIcon(m_services.icons.Get(Icon::Tiles), L"HubEmptyGroupIconSize"));
+    }
+    StackPanel content;
+    content.VerticalAlignment(VerticalAlignment::Center);
+    content.Spacing(slipway::ThemeResource<double>(L"HubLineSpacing"));
+    content.Children().Append(icons);
+    if (hasName)
+    {
+        const auto name = slipway::CreateText(tile->name, L"HubNameStyle");
+        name.MaxLines(1);
+        content.Children().Append(name);
+    }
+    button.Content(content);
+    return button;
+}
+
+winrt::Windows::Foundation::Size HubTiles::GroupEntrySize() const
+{
+    const double tile = std::round(slipway::ThemeResource<double>(L"HubGroupShare") * LengthOf(1));
+    return {static_cast<float>(tile + slipway::ThemeResource<double>(L"HubGroupEntryExtraWidth")),
+            static_cast<float>(tile + slipway::ThemeResource<double>(L"HubGroupEntryNameHeight"))};
+}
+
+FrameworkElement HubTiles::CreateGroupEntry(const HubItem& item)
+{
+    // Without a name inside, half of a tile has space for a larger icon.
+    const double iconSize = std::round(slipway::ThemeResource<double>(L"HubGroupShare") *
+                                       slipway::ThemeResource<double>(L"HubGroupIconShare") * LengthOf(1));
+    StackPanel content;
+    content.VerticalAlignment(VerticalAlignment::Center);
+    content.Spacing(slipway::ThemeResource<double>(L"HubLineSpacing"));
+    content.Children().Append(CreateIconOf(item, iconSize));
+    content.Children().Append(slipway::CreateText(item.name, L"HubGroupEntryNameStyle"));
+    Button button;
+    button.Style(slipway::ThemeResource<Style>(L"HubGroupEntryStyle"));
+    const auto size = GroupEntrySize();
+    button.Width(size.Width);
+    button.Height(size.Height);
+    button.Content(content);
+    Automation::AutomationProperties::SetName(button, item.name);
+    ToolTipService::SetToolTip(button, winrt::box_value(item.name + L"\n" + item.target));
+    OpenOnClick(button, item);
     return button;
 }
 

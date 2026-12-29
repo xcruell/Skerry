@@ -22,6 +22,13 @@ using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 using slipway::ThemeResource;
 
+namespace
+{
+
+constexpr const wchar_t* DriveTemplateName = L"DriveTemplate";
+
+} // namespace
+
 SidebarView::SidebarView(com_ptr<skerry::SidebarViewModel> sidebar,
                          com_ptr<skerry::CloudFoldersViewModel> cloud, com_ptr<skerry::FolderTabs> tabs,
                          skerry::ContextMenu& contextMenu, slipway::WheelScrolling& scrolling,
@@ -58,14 +65,11 @@ void SidebarView::InitializeComponent()
     DriveTiles().Layout(*m_driveLayout);
     ComputerDriveTiles().Layout(*m_computerDriveLayout);
     CloudTiles().Layout(*m_cloudLayout);
-    const auto driveTemplate = box_value(L"DriveTemplate");
-    DriveTiles().ItemTemplate(m_driveTemplates.Lookup(driveTemplate));
-    ComputerDriveTiles().ItemTemplate(m_computerDriveTemplates.Lookup(driveTemplate));
+    ComputerDriveTiles().ItemTemplate(m_computerDriveTemplates.Lookup(box_value(DriveTemplateName)));
     for (const ItemsRepeater& tiles : AllTiles())
     {
         ConnectTiles(tiles);
     }
-    DriveTiles().ItemsSource(m_sidebar->Drives());
     CloudTiles().ItemsSource(m_cloud->Entries());
     ConnectSizes();
     ConnectParts();
@@ -280,46 +284,54 @@ void SidebarView::ConnectSizes()
     });
 }
 
-const SidebarView::Arrangement& SidebarView::ArrangementOf(skerry::QuickAccessLayout layout)
+const SidebarView::Arrangement& SidebarView::ArrangementOf(skerry::SidebarLayout layout)
 {
-    using skerry::QuickAccessLayout;
-    static const std::map<QuickAccessLayout, Arrangement> Arrangements{
-        {QuickAccessLayout::SmallTiles,
+    using skerry::SidebarLayout;
+    static const std::map<SidebarLayout, Arrangement> Arrangements{
+        {SidebarLayout::SmallTiles,
          {L"TileTemplate", L"SidebarSmallTileMinWidth", L"SidebarSmallTilePadding", L"SidebarSmallIconSize",
           L"CaptionFontSize"}},
-        {QuickAccessLayout::Tiles,
+        {SidebarLayout::Tiles,
          {L"TileTemplate", L"SidebarTileMinWidth", L"SidebarTilePadding", L"SidebarIconSize",
           L"CaptionFontSize"}},
-        {QuickAccessLayout::LargeTiles,
+        {SidebarLayout::LargeTiles,
          {L"TileTemplate", L"SidebarLargeTileMinWidth", L"SidebarLargeTilePadding", L"SidebarLargeIconSize",
           L"CaptionFontSize"}},
-        {QuickAccessLayout::List,
+        {SidebarLayout::List,
          {L"RowTemplate", L"SidebarTileMinWidth", L"SidebarEntryPadding", L"RowIconSize", L"BodyFontSize"}},
-        {QuickAccessLayout::Icons,
+        {SidebarLayout::Icons,
          {L"IconTemplate", L"SidebarIconTileSize", L"SidebarIconTilePadding", L"SidebarIconOnlySize",
           L"CaptionFontSize"}},
     };
     return Arrangements.at(layout);
 }
 
-skerry::QuickAccessLayout SidebarView::LayoutOf(ItemsRepeater const& tiles)
+std::optional<skerry::SidebarLayout> SidebarView::LayoutOf(ItemsRepeater const& tiles)
 {
-    return tiles == CloudTiles() ? skerry::QuickAccessLayout::List : m_sidebar->Layout();
+    using skerry::WindowPart;
+    return tiles == CloudTiles()           ? skerry::SidebarLayout::List
+           : tiles == ComputerDriveTiles() ? std::nullopt
+           : tiles == DriveTiles()         ? m_sidebar->LayoutOf(WindowPart::Drives)
+           : tiles == ComputerTiles()      ? m_sidebar->LayoutOf(WindowPart::ThisPc)
+                                           : m_sidebar->LayoutOf(WindowPart::QuickAccess);
 }
 
 void SidebarView::ApplyLayout()
 {
-    const auto name = box_value(ArrangementOf(m_sidebar->Layout()).itemTemplate);
     for (const auto& [tiles, templates] :
-         {std::pair{FolderTiles(), m_folderTemplates}, std::pair{ComputerTiles(), m_computerTemplates}})
+         {std::pair{FolderTiles(), m_folderTemplates}, std::pair{ComputerTiles(), m_computerTemplates},
+          std::pair{DriveTiles(), m_driveFolderTemplates}})
     {
         // Otherwise tiles that are on the screen would keep the previous template.
         tiles.ItemsSource(nullptr);
-        tiles.ItemTemplate(templates.Lookup(name));
+        const auto layout = LayoutOf(tiles);
+        tiles.ItemTemplate(layout ? templates.Lookup(box_value(ArrangementOf(*layout).itemTemplate))
+                                  : m_driveTemplates.Lookup(box_value(DriveTemplateName)));
     }
     ApplySize();
     FolderTiles().ItemsSource(m_sidebar->PinnedFolders());
     ComputerTiles().ItemsSource(m_sidebar->ComputerFolders());
+    DriveTiles().ItemsSource(LayoutOf(DriveTiles()) ? m_sidebar->DriveFolders() : m_sidebar->Drives());
 }
 
 void SidebarView::ObserveScale()
@@ -332,9 +344,9 @@ void SidebarView::ObserveScale()
     }
 }
 
-double SidebarView::EntryHeight(skerry::QuickAccessLayout layout) const
+double SidebarView::EntryHeight(skerry::SidebarLayout layout) const
 {
-    using skerry::QuickAccessLayout;
+    using skerry::SidebarLayout;
     using skerry::SizeKind;
     const Arrangement& arrangement = ArrangementOf(layout);
     const double icon =
@@ -346,19 +358,19 @@ double SidebarView::EntryHeight(skerry::QuickAccessLayout layout) const
         m_options.Size(SizeKind::SidebarPadding) * slipway::ThemeResource<double>(arrangement.padding);
     switch (layout)
     {
-    case QuickAccessLayout::List:
+    case SidebarLayout::List:
         return std::max(icon, text) + padding;
-    case QuickAccessLayout::Icons:
+    case SidebarLayout::Icons:
         return icon + padding;
-    case QuickAccessLayout::SmallTiles:
-    case QuickAccessLayout::Tiles:
-    case QuickAccessLayout::LargeTiles:
+    case SidebarLayout::SmallTiles:
+    case SidebarLayout::Tiles:
+    case SidebarLayout::LargeTiles:
         return icon + slipway::ThemeResource<double>(L"SidebarLineSpacing") + text + padding;
     }
     FAIL_FAST();
 }
 
-skerry::GridMeasures SidebarView::MeasuresOf(skerry::QuickAccessLayout layout) const
+skerry::GridMeasures SidebarView::MeasuresOf(skerry::SidebarLayout layout) const
 {
     const double spacing = m_options.Size(skerry::SizeKind::SidebarSpacing);
     return {.minWidth = m_options.Size(skerry::SizeKind::Sidebar) *
@@ -367,17 +379,13 @@ skerry::GridMeasures SidebarView::MeasuresOf(skerry::QuickAccessLayout layout) c
             .columnSpacing = spacing,
             .rowSpacing = spacing,
             .fillsWidth = true,
-            .isSingleColumn = layout == skerry::QuickAccessLayout::List};
+            .isSingleColumn = layout == skerry::SidebarLayout::List};
 }
 
 void SidebarView::ApplySize()
 {
     const double scale = m_options.Size(skerry::SizeKind::Sidebar);
     const double spacing = m_options.Size(skerry::SizeKind::SidebarSpacing);
-    const skerry::GridMeasures measures = MeasuresOf(m_sidebar->Layout());
-    m_folderLayout->Arrange(measures, m_screenScale);
-    m_computerLayout->Arrange(measures, m_screenScale);
-    m_cloudLayout->Arrange(MeasuresOf(skerry::QuickAccessLayout::List), m_screenScale);
     const double driveContent = std::max(scale * slipway::ThemeResource<double>(L"SidebarIconSize"),
                                          slipway::ThemeResource<double>(L"DriveBarHeight") +
                                              m_options.Size(skerry::SizeKind::SidebarText) *
@@ -387,9 +395,15 @@ void SidebarView::ApplySize()
                                      slipway::ThemeResource<double>(L"DrivePaddingHeight"),
         .rowSpacing = spacing,
         .isSingleColumn = true};
-    m_driveLayout->Arrange(driveMeasures, m_screenScale);
     ComputerDriveTiles().Margin({0, spacing, 0, 0});
-    m_computerDriveLayout->Arrange(driveMeasures, m_screenScale);
+    for (const auto& [tiles, grid] :
+         {std::pair{FolderTiles(), m_folderLayout}, std::pair{ComputerTiles(), m_computerLayout},
+          std::pair{ComputerDriveTiles(), m_computerDriveLayout}, std::pair{DriveTiles(), m_driveLayout},
+          std::pair{CloudTiles(), m_cloudLayout}})
+    {
+        const auto layout = LayoutOf(tiles);
+        grid->Arrange(layout ? MeasuresOf(*layout) : driveMeasures, m_screenScale);
+    }
     for (const ItemsRepeater& tiles : AllTiles())
     {
         const int32_t count = Media::VisualTreeHelper::GetChildrenCount(tiles);
@@ -401,7 +415,7 @@ void SidebarView::ApplySize()
     }
 }
 
-void SidebarView::ScaleTile(FrameworkElement const& tile, skerry::QuickAccessLayout layout) const
+void SidebarView::ScaleTile(FrameworkElement const& tile, std::optional<skerry::SidebarLayout> layout) const
 {
     const double scale = m_options.Size(skerry::SizeKind::Sidebar);
     const double textScale = m_options.Size(skerry::SizeKind::SidebarText);
@@ -418,10 +432,14 @@ void SidebarView::ScaleTile(FrameworkElement const& tile, skerry::QuickAccessLay
             text.FontSize(textScale * slipway::ThemeResource<double>(size));
         }
     };
-    // Every template contains only some of them.
-    const Arrangement& arrangement = ArrangementOf(layout);
-    scaleIcon(L"FolderIcon", arrangement.iconSize);
-    scaleText(L"FolderName", arrangement.fontSize);
+    if (layout)
+    {
+        // Every template contains only some of them.
+        const Arrangement& arrangement = ArrangementOf(*layout);
+        scaleIcon(L"FolderIcon", arrangement.iconSize);
+        scaleText(L"FolderName", arrangement.fontSize);
+        return;
+    }
     scaleIcon(L"DriveIcon", L"SidebarIconSize");
     scaleText(L"DriveName", L"BodyFontSize");
     scaleText(L"DriveStatus", L"CaptionFontSize");

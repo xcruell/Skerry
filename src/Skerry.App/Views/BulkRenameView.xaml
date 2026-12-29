@@ -17,6 +17,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="PageHeading" Style="{StaticResource PageHeadingStyle}" />
             <!-- What the new names are for. -->
@@ -66,9 +67,19 @@
                         Style="{StaticResource SettingNameStyle}" />
                 </StackPanel>
             </Button>
+            <!-- Whether the blocks can be dragged. -->
+            <ToggleButton
+                x:Name="ArrangeButton"
+                Grid.Column="4"
+                Style="{StaticResource ToolbarToggleStyle}">
+                <Image
+                    x:Name="ArrangeIcon"
+                    Width="{StaticResource ToolbarIconSize}"
+                    Height="{StaticResource ToolbarIconSize}" />
+            </ToggleButton>
             <Button
                 x:Name="CloseButton"
-                Grid.Column="4"
+                Grid.Column="5"
                 Style="{StaticResource ToolbarButtonStyle}">
                 <PathIcon
                     Width="{StaticResource CaptionGlyphSize}"
@@ -103,12 +114,38 @@
                 <Grid RowSpacing="{StaticResource LookSpacing}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Grid Padding="{StaticResource RenameRowPadding}" ColumnSpacing="{StaticResource RowColumnSpacing}">
+                    <!-- The numbers follow this order. -->
+                    <Grid Padding="{StaticResource RenameRowPadding}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource LookSpacing}">
+                            <TextBlock
+                                x:Name="SortHeading"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource SettingValueStyle}" />
+                            <Button x:Name="NameOrder" Style="{StaticResource ColumnHeaderStyle}" />
+                            <Button x:Name="ModifiedOrder" Style="{StaticResource ColumnHeaderStyle}" />
+                        </StackPanel>
+                        <!-- Whether the list has a column with the dates. -->
+                        <ToggleButton
+                            x:Name="TimesButton"
+                            HorizontalAlignment="Right"
+                            Style="{StaticResource ToolbarToggleStyle}">
+                            <Image
+                                x:Name="TimesIcon"
+                                Width="{StaticResource ToolbarIconSize}"
+                                Height="{StaticResource ToolbarIconSize}" />
+                        </ToggleButton>
+                    </Grid>
+                    <Grid
+                        Grid.Row="1"
+                        Padding="{StaticResource RenameRowPadding}"
+                        ColumnSpacing="{StaticResource RowColumnSpacing}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <ToggleButton x:Name="ChooseAllMark" Style="{StaticResource CheckStyle}" />
@@ -118,12 +155,18 @@
                             VerticalAlignment="Center"
                             Style="{StaticResource SettingValueStyle}" />
                         <TextBlock
-                            x:Name="NewHeading"
+                            x:Name="TimeHeading"
                             Grid.Column="2"
+                            Width="{StaticResource RenameTimeWidth}"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SettingValueStyle}" />
+                        <TextBlock
+                            x:Name="NewHeading"
+                            Grid.Column="3"
                             VerticalAlignment="Center"
                             Style="{StaticResource SettingValueStyle}" />
                     </Grid>
-                    <ScrollView x:Name="PreviewScroller" Grid.Row="1">
+                    <ScrollView x:Name="PreviewScroller" Grid.Row="2">
                         <ItemsRepeater x:Name="Rows">
                             <ItemsRepeater.ItemTemplate>
                                 <DataTemplate x:DataType="skerry:RenameRowViewModel">
@@ -133,6 +176,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <ToggleButton
@@ -160,7 +204,14 @@
                                                 TextTrimming="CharacterEllipsis"
                                                 ToolTipService.ToolTip="{x:Bind OldName}" />
                                         </Grid>
-                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Width="{StaticResource RenameTimeWidth}"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource SettingValueStyle}"
+                                            Text="{x:Bind Modified}"
+                                            Visibility="{x:Bind ShowsModified}" />
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
                                             <Grid>
                                                 <TextBlock
                                                     FontWeight="SemiBold"

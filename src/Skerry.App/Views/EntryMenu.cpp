@@ -7,7 +7,8 @@ namespace skerry
 void ShowEntryMenu(const CommandRegistry& commands, const std::wstring& path, bool isFolder,
                    slipway::IconProvider& icons, slipway::ErrorReporter& errors,
                    winrt::Microsoft::UI::Xaml::FrameworkElement const& owner,
-                   std::optional<winrt::Windows::Foundation::Point> position)
+                   std::optional<winrt::Windows::Foundation::Point> position,
+                   const std::optional<slipway::Command>& remove)
 {
     const ActionTarget target{.paths = {path}, .isFolder = isFolder};
     slipway::CommandMenu menu{icons, errors};
@@ -19,6 +20,10 @@ void ShowEntryMenu(const CommandRegistry& commands, const std::wstring& path, bo
     menu.Add(show);
     menu.AddSeparator();
     menu.Add(commands.ForTarget(CommandId::CopyPath, target));
+    if (remove)
+    {
+        menu.Add(*remove);
+    }
     menu.Add(commands.ForTarget(CommandId::Properties, target));
     menu.Show(owner, position);
 }

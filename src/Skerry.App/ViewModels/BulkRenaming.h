@@ -28,13 +28,17 @@ public:
 
     // "12 items in ...", of the chosen ones.
     [[nodiscard]] std::wstring Scope() const;
-    // In the order of the folder.
+    // In the order in which they are numbered.
     [[nodiscard]] const std::vector<Entry>& Entries() const noexcept;
     [[nodiscard]] size_t CountChosen() const;
     [[nodiscard]] size_t CountChanged() const;
     [[nodiscard]] size_t CountProblems() const;
     [[nodiscard]] bool CanApply() const noexcept;
 
+    // The one of the folder until the user chooses another.
+    [[nodiscard]] slipway::SortOrder Order() const;
+    // Once more for the same key turns the order around.
+    void SortBy(slipway::SortKey key);
     // Reads the folder again.
     void Refresh();
     [[nodiscard]] bool IncludesFolders() const noexcept;
@@ -55,6 +59,8 @@ private:
     // Names that the user has left out.
     std::set<std::wstring> m_leftOut;
     bool m_includesFolders;
+    // Only if the user has chosen one.
+    std::optional<slipway::SortOrder> m_order;
     RenameRules m_rules;
     std::vector<Entry> m_entries;
     // Names in the folder that stay as they are.

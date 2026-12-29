@@ -31,6 +31,7 @@ public:
                            std::optional<winrt::Windows::Foundation::Point> position)>
             showMenu;
         std::function<void(const std::wstring& folder)> openInBackground;
+        std::function<void(const HubViewModel::Tile& group)> openGroup;
     };
 
     HubTiles(Services services, winrt::com_ptr<HubViewModel> hub, winrt::com_ptr<SidebarViewModel> sidebar,
@@ -42,6 +43,9 @@ public:
     // The scale of the screen, for sharp icons, and the distance from one cell of the grid to the next.
     void Measure(double scale, double step) noexcept;
     [[nodiscard]] winrt::Microsoft::UI::Xaml::FrameworkElement Create(const HubViewModel::Tile& tile);
+    // Something inside an open group, half as large as on the hub, with its name below.
+    [[nodiscard]] winrt::Microsoft::UI::Xaml::FrameworkElement CreateGroupEntry(const HubItem& item);
+    [[nodiscard]] winrt::Windows::Foundation::Size GroupEntrySize() const;
     // element is what the user clicks on.
     void ConnectMenu(winrt::Microsoft::UI::Xaml::FrameworkElement const& element,
                      const HubViewModel::Tile& tile) const;
@@ -61,6 +65,7 @@ private:
     };
 
     [[nodiscard]] FrameworkElement CreateShortcut(const HubViewModel::Tile& tile);
+    [[nodiscard]] FrameworkElement CreateGroup(const HubViewModel::Tile& tile);
     [[nodiscard]] FrameworkElement CreateHeading(const HubViewModel::Tile& tile);
     [[nodiscard]] FrameworkElement CreateClock(const HubViewModel::Tile& tile);
     [[nodiscard]] FrameworkElement CreateNote(const HubViewModel::Tile& tile);

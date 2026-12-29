@@ -17,8 +17,11 @@ public:
     // own contains the images that the user has added, and the icons of websites.
     IconProvider(const slipway::IconStore& own, slipway::ErrorReporter& errors) noexcept;
 
-    // The icon for the type of a file. Null if Skerry has none, then the shell provides one.
+    // The icon for the type of a file. If Tystie or another sibling opens it by default, that is the one of
+    // that program. Null if Skerry has none, then the shell provides one.
     [[nodiscard]] ImageSource ForFile(const slipway::FileItem& file);
+    // The user may have chosen other standard programs in the meantime.
+    void AskForSiblingsAgain();
     // For lists that do not ask the shell. Never null.
     [[nodiscard]] ImageSource ForEntry(const slipway::FileItem& entry);
     // The icon of a folder that the user has changed.
@@ -36,6 +39,8 @@ private:
     const slipway::IconStore& m_own;
     slipway::ErrorReporter& m_errors;
 
+    // By extension. Null if none of them opens it.
+    std::map<std::wstring, ImageSource, std::less<>> m_ofSiblings;
     // By path, color and width of the line.
     std::map<std::tuple<std::wstring, uint32_t, double>, ImageSource> m_outlined;
     // By path.

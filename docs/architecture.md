@@ -27,7 +27,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Domain/DoubleClick` | Whether two clicks belong together, by the time and distance set in Windows. Also if the mouse moves a little in between. |
 | `Domain/MenuLayout` | The arrangement of the context menu: order, groups and separators, and how entries that are new find their place. |
 | `Domain/FileItemFormatter` | Size, date and type of an entry as text, and the description of the selection for the status bar. |
-| `FileSystem/SpaceTree` | Measures what takes up the space below a folder. Several threads can work on one tree. Does not follow links, and knows small files only as a sum. |
+| `FileSystem/SpaceTree` | Measures what takes up the space below a folder. Several threads can work on one tree. Does not follow links, and knows small files only as a sum. Can forget what was deleted, without measuring again. |
 | `FileSystem/EntryDetails` | What a file or folder says about itself (times, attributes, target), and the size of everything in a folder. Never opens the content. |
 | `FileSystem/DirectoryWatcher` | Reports that something in a folder has changed, whichever program did it. |
 | `FileSystem/TextFile` | Reads the beginning of a text file for the preview, and finds a phrase in one. |
@@ -52,7 +52,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Shell/Terminal` | Opens the command prompt or PowerShell in a folder, on request as administrator. Windows asks for that. |
 | `Shell/ShellMenu` | The menu of Windows for files, a folder or the empty area: shows it, reads its entries and runs one of them. |
 | `Shell/ShellContextMenu` | The classic Windows menu behind "More options", based on `ShellMenu`. |
-| `Shell/SiblingPrograms` | Finding Calloo, Mirrie and Tystie, and which files they take. |
+| `Shell/SiblingPrograms` | Finding Calloo, Mirrie and Tystie, which files they take, and their icons for files that they open by default, always the largest image in them. |
 | `Shell/ForeignEntry` | A menu entry of another program, with an identifier to recognize it again. |
 | `Shell/ForeignMenu` | Fetches and runs foreign entries through the helper process, see [Foreign menu entries](#foreign-menu-entries). |
 | `Shell/MenuHost` | The other side of `ForeignMenu`, runs in the helper process. |
@@ -87,7 +87,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `ViewModels/WindowParts` | Which parts of the window the user wants to see. Most are visible until hidden, a few only on request (`isWanted`). Also knows the order of the sections in the sidebar. |
 | `ViewModels/FolderViewModel` | State of the folder view: navigation, loading, sorting, messages, thumbnails of the visible entries. |
 | `ViewModels/FileOperationsViewModel` | Selection, clipboard and undo. Starts file operations and reports their result. |
-| `ViewModels/BulkRenaming` | What the page for bulk renaming applies to, which of these files the user has picked, and the new names before anything changes. `RenameRowViewModel` is one row in its list. |
+| `ViewModels/BulkRenaming` | What the page for bulk renaming applies to, which of these files the user has picked, their order and dates, and the new names before anything changes. `RenameRowViewModel` is one row in its list. |
 | `ViewModels/EntryProperties` | Reads the properties of files and folders in the background and calculates the checksum on request. |
 | `ViewModels/ClipboardText` | Puts text on the clipboard. |
 | `ViewModels/FilePreview` | Loads the large preview of a file: a picture or the beginning of the text. `MediaPlayback` handles video and sound, only for the kinds in `Domain/FileTypes`. Never reads content from the cloud. |
@@ -107,7 +107,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Views/FolderView` | A tab: content of the folder and status bar, with shortcuts and messages. `MainWindow` shows its address bar (`Toolbar`) in the title bar. |
 | `Views/PaneState` | Whether a tab is active, beside the active one in the split view, or hidden. |
 | `Views/ContextMenu` | Determines which commands a right click on entries, the empty area or the sidebar offers, and inserts foreign entries once they are there. |
-| `Views/EntryMenu` | The small menu for a single entry on such pages: open, show in its folder, properties. |
+| `Views/EntryMenu` | The small menu for a single entry on such pages: open, show in its folder, properties, and deleting where the page offers it. |
 | `Views/FolderItemsView` | The entries of a folder in all three views, with column headers. |
 | `Views/ViewOptionsView` | Choice of view, matching sizes and sorting. |
 | `Views/SidebarView` | Sidebar with up to four sections. The arrow of a section collapses it, its name opens a page. Shows the quick access in the form chosen in the settings. |
@@ -123,6 +123,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Views/QuickActionsCard` | The row of icons at the top of the context menu, in the settings: hiding it, and choosing what is in it. |
 | `Views/HubView` | The hub, Skerry's own start page. Like the settings it takes the place of the active tab. |
 | `Views/HubTiles` | Builds the look of the single tiles and widgets. |
+| `Views/HubGroupPanel` | The open hub folder: an area above the hub with the tiles in it. |
 | `Views/HubEditing` | Selects tiles in the edit mode, and moves and resizes them alone or together, with mouse or keyboard. |
 | `Views/HubRectangle` | Selects several tiles with a frame in the edit mode. |
 | `Views/FieldText` | What the user has written in a field, without spaces around it. |
@@ -135,10 +136,11 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Views/FolderLookDialog` | Choice of color, symbol or picture for a folder. |
 | `Views/PreviewDialog` | Large preview with the space bar. The arrow keys go to the next entry that has a preview. |
 | `Views/SidebarSections` | Sections of the sidebar in the settings: show, hide, arrange, with their options. |
-| `Views/BulkRenameView` | Page for bulk renaming: profiles, blocks to turn on, and the old and new names beside them. Like the settings it takes the place of the active tab, and closes when that shows another folder. |
+| `Views/BulkRenameView` | Page for bulk renaming: profiles, blocks to turn on, and the old and new names beside them. The blocks can be dragged while a button at the top is on. Like the settings it takes the place of the active tab, and closes when that shows another folder. |
 | `Views/PropertiesDialog` | Shows what `EntryProperties` finds out, with a button for the window of Windows. |
 | `Views/FixedShortcuts` | Shortcuts that cannot be changed, for the list in the settings. `ShortcutsCard` (Slipway) shows those that can. |
-| `Views/QuickAccessView` | Form of the quick access and the lists for cleaning up and importing, part of the settings. |
+| `Views/SidebarLayouts` | The form of each section of the sidebar in the settings: tiles, list, icons, and drives with their usage. |
+| `Views/QuickAccessView` | The lists for cleaning up and importing, part of the settings. |
 | `Controls/RenameBox` | Text box for a new name. |
 | `Controls/DeletionQuestion` | Question before something is deleted permanently. |
 | `Controls/MediaPlayback` | Plays video and sound in the preview, with its own buttons and sliders. |
@@ -251,6 +253,8 @@ The frame also covers entries that have been scrolled out of view and no longer 
 
 If the user wants, the hub replaces the start page and an empty desktop. Its tiles are in `settings.json` (`hub`): programs, files, folders, websites, headings, notes, clock, drives, recently used files and the system widget. Websites open in the default browser. Skerry loads their symbol once from the website itself and keeps the copy until the tile is changed. When a tile is created it also suggests the name of the website. Both can be turned off.
 
+A hub folder (`HubItemKind::Group`) is a tile with other tiles in it, and cannot hold another folder. Closed, it shows the first ones small. Tiles get into it by dragging in the edit mode or from the context menu. If the tiles keep a fixed order, only the menu works, because dragging already means sorting there.
+
 Tiles show the real symbol of a program. If a file is only in the cloud, `ThumbnailService` sees that from its attributes and uses the symbol of the file type.
 
 ### Search
@@ -303,7 +307,7 @@ Windows shows the shadow windows at once when the main window returns from the t
 
 ### Foreign menu entries
 
-For Skerry's own menu the extensions of other programs run in `Skerry.MenuHost.exe` (`src/Skerry.MenuHost`), so that a crash or hang there does not take Skerry with it. The helper process starts with the first right click and stays for the next ones. It ends with Skerry, because the pipe closes then. If it does not answer for 15 seconds, the next right click ends it.
+For Skerry's own menu the extensions of other programs run in `Skerry.MenuHost.exe` (`src/Skerry.MenuHost`), so that a crash or hang there does not take Skerry with it. The helper process starts with the first right click and stays for the next ones. It ends with Skerry, because the pipe closes then. If it does not answer for 15 seconds, the next right click ends it. While it waits for Skerry it keeps answering messages: Windows sends some news to all windows, and a window without an answer would make other programs hang.
 
 - `ContextMenu` waits 150 ms at most. What is still missing then gets a grayed-out place and is filled in later, so that nothing moves under the mouse.
 - After running an entry the helper process stays until the started program is done. The next menu gets a new one.

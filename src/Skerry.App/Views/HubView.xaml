@@ -120,6 +120,12 @@
             VerticalAlignment="Center"
             IsHitTestVisible="False"
             Style="{StaticResource HubHintStyle}" />
+        <!-- For a group that the user has opened. -->
+        <Grid
+            x:Name="GroupLayer"
+            Grid.Row="2"
+            Background="Transparent"
+            Visibility="Collapsed" />
         <Canvas Grid.RowSpan="3" IsHitTestVisible="False">
             <Border
                 x:Name="DropFrame"

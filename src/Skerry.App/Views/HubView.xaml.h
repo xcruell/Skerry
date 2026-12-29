@@ -2,12 +2,14 @@
 
 #include "HubView.g.h"
 
+#include "Slipway/Controls/CommandMenu.h"
 #include "Slipway/Controls/Dialog.h"
 #include "Controls/FileDrag.h"
 #include "Slipway/Files/FileChooser.h"
 #include "Shell/FileLauncher.h"
 #include "ViewModels/FolderTabs.h"
 #include "Views/HubEditing.h"
+#include "Views/HubGroupPanel.h"
 #include "Views/HubTiles.h"
 
 namespace winrt::Skerry::implementation
@@ -68,8 +70,21 @@ private:
     void ShowTileMenu(const skerry::HubViewModel::Tile& tile,
                       Microsoft::UI::Xaml::FrameworkElement const& owner,
                       std::optional<Windows::Foundation::Point> position);
-    void ChooseFile();
-    void ChooseFolder();
+    using Tile = skerry::HubViewModel::Tile;
+    void ConnectGroups();
+    [[nodiscard]] std::optional<Windows::Foundation::Rect> PlaceInLayer(const Tile& tile);
+    void ShowGroupAddMenu(const Tile& group, Microsoft::UI::Xaml::FrameworkElement const& owner);
+    void ShowGroupEntryMenu(const Tile& group, size_t index,
+                            Microsoft::UI::Xaml::FrameworkElement const& owner,
+                            std::optional<Windows::Foundation::Point> position);
+    // What the user can do with everything that opens something.
+    void AddOpening(slipway::CommandMenu& menu, const skerry::HubItem& item);
+    void AddGrouping(slipway::CommandMenu& menu, const Tile& tile);
+    // Of the tiles that an action on this one means.
+    [[nodiscard]] std::vector<Tile> Meant(const Tile& tile) const;
+    // Into the group, or on the page if group is empty.
+    void ChooseFile(const Tile& group = {});
+    void ChooseFolder(const Tile& group = {});
     void Edit(const skerry::HubViewModel::Tile& tile);
     static fire_and_forget EditSystem(weak_ref<HubView> weakSelf, skerry::HubViewModel::Tile tile,
                                       Microsoft::UI::Dispatching::DispatcherQueue dispatcher);
@@ -85,6 +100,7 @@ private:
     skerry::HubTiles m_tiles;
     com_ptr<skerry::HubLayout> m_layout;
     std::shared_ptr<skerry::HubEditing> m_editing;
+    std::optional<skerry::HubGroupPanel> m_groups;
     // Of the tiles that are shown.
     bool m_isEditing{};
     skerry::HubPlacement m_placement{};

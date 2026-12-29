@@ -159,6 +159,40 @@ public:
         // An incomplete result must not look like a finished one.
         Assert::IsFalse(tree.Sum().isComplete);
     }
+
+    TEST_METHOD(DeletedEntriesAreForgotten)
+    {
+        const TestFolder folder;
+        Write(folder.Path() / L"a.bin", Large);
+        Write(folder.Path() / L"keep" / L"b.bin", Large);
+        Write(folder.Path() / L"keep" / L"small.txt", 5000);
+        Write(folder.Path() / L"keep" / L"gone" / L"deep" / L"c.bin", Large * 2);
+        SpaceTree tree = Plant(folder);
+        tree.Work({});
+        const uint64_t all = tree.Sum().bytes;
+        const uint64_t deep = tree.LargestFiles().front().bytes;
+
+        Assert::IsTrue(tree.Forget((folder.Path() / L"KEEP" / L"gone").wstring()));
+        SpaceTree::Totals totals = tree.Sum();
+        Assert::AreEqual(all - deep, totals.bytes);
+        Assert::AreEqual(size_t{3}, totals.files);
+        Assert::AreEqual(size_t{1}, totals.folders);
+        // Also what lay deeper is not offered any more.
+        Assert::AreEqual(size_t{2}, tree.LargestFiles().size());
+        const auto keep = tree.Content(SpaceTree::Root).folders.at(0);
+        Assert::IsTrue(tree.Content(keep.id).folders.empty());
+
+        Assert::IsTrue(tree.Forget((folder.Path() / L"keep" / L"b.bin").wstring()));
+        Assert::AreEqual(size_t{1}, tree.LargestFiles().size());
+        Assert::AreEqual(size_t{1}, tree.Find(keep.id).files);
+
+        totals = tree.Sum();
+        Assert::IsFalse(tree.Forget((folder.Path() / L"nothing").wstring()));
+        Assert::IsFalse(tree.Forget((folder.Path() / L"no" / L"thing").wstring()));
+        Assert::IsFalse(tree.Forget(L"C:\\elsewhere"));
+        Assert::IsFalse(tree.Forget(folder.Path().wstring()));
+        Assert::AreEqual(totals.bytes, tree.Sum().bytes);
+    }
 };
 
 } // namespace skerry::tests

@@ -145,6 +145,8 @@ private:
     };
 
     void Visit(slipway::FolderPath folder);
+    // If the open folder contains the previous one, selects where that lies.
+    void SelectWayBack(const slipway::FolderPath& previous);
     void Load();
     void ReadAgain();
     void ClearSearch();

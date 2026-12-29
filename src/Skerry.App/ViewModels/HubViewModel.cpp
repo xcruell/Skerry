@@ -24,6 +24,25 @@ bool HasPath(const HubItem& item)
     return item.kind == HubItemKind::File || item.kind == HubItemKind::Folder;
 }
 
+bool HasTarget(std::span<const HubItem> items, const std::wstring& path)
+{
+    return std::ranges::any_of(
+        items, [&](const HubItem& item) { return HasPath(item) && slipway::IsSamePath(item.target, path); });
+}
+
+// Also inside a group.
+void SetIcon(HubItem& item, const std::wstring& address, const std::wstring& icon)
+{
+    if (item.kind == HubItemKind::Website && item.target == address)
+    {
+        item.icon = icon;
+    }
+    for (HubItem& inside : item.content)
+    {
+        SetIcon(inside, address, icon);
+    }
+}
+
 std::vector<HubItem> FirstTiles()
 {
     std::vector<HubItem> items{{.kind = HubItemKind::Clock, .span = {2, 1}},
@@ -140,10 +159,7 @@ void HubViewModel::Add(HubItem item)
     static_cast<void>(Tiles());
     const auto tile = m_pages[m_page].emplace_back(std::make_shared<HubItem>(std::move(item)));
     SaveAndReport();
-    if (tile->kind == HubItemKind::Website && m_settings.Current().loadsWebsiteIcons)
-    {
-        LoadIcon(tile);
-    }
+    LoadIconOfNew(*tile);
 }
 
 void HubViewModel::AddAt(HubItem item, const HubArrival& arrival, const HubGrid& grid)
@@ -160,23 +176,26 @@ void HubViewModel::AddAt(HubItem item, const HubArrival& arrival, const HubGrid&
     SaveAndReport();
 }
 
-void HubViewModel::AddPaths(std::vector<std::wstring> paths)
+void HubViewModel::AddPaths(std::vector<std::wstring> paths, const Tile& group)
 {
-    ReadInBackground(get_weak(), m_dispatcher, [paths = std::move(paths)] {
-        std::vector<HubItem> items;
-        std::ranges::transform(paths, std::back_inserter(items), DescribeTarget);
-        return slipway::Result{std::move(items)};
-    });
+    ReadInBackground(
+        get_weak(), m_dispatcher,
+        [paths = std::move(paths)] {
+            std::vector<HubItem> items;
+            std::ranges::transform(paths, std::back_inserter(items), DescribeTarget);
+            return slipway::Result{std::move(items)};
+        },
+        group ? std::optional{std::weak_ptr{group}} : std::nullopt);
 }
 
 void HubViewModel::AddDesktop()
 {
-    ReadInBackground(get_weak(), m_dispatcher, ReadDesktop);
+    ReadInBackground(get_weak(), m_dispatcher, ReadDesktop, std::nullopt);
 }
 
 winrt::fire_and_forget HubViewModel::ReadInBackground(
     winrt::weak_ref<HubViewModel> weakSelf, DispatcherQueue dispatcher,
-    std::function<slipway::Result<std::vector<HubItem>>()> read)
+    std::function<slipway::Result<std::vector<HubItem>>()> read, std::optional<std::weak_ptr<HubItem>> group)
 {
     co_await winrt::resume_background();
 
@@ -190,7 +209,7 @@ winrt::fire_and_forget HubViewModel::ReadInBackground(
     {
         unexpectedError = std::current_exception();
     }
-    slipway::PostToUiThread(dispatcher, [weakSelf, items = std::move(items), unexpectedError] {
+    slipway::PostToUiThread(dispatcher, [weakSelf, items = std::move(items), unexpectedError, group] {
         if (const auto self = weakSelf.get())
         {
             self->m_errors.Guard(ErrorContext, [&] {
@@ -204,7 +223,14 @@ winrt::fire_and_forget HubViewModel::ReadInBackground(
                         ErrorContext, std::format(L"{}\n{}", items->Error().path, items->Error().Message()));
                     return;
                 }
-                self->AddMissing(items->Value());
+                if (!group)
+                {
+                    self->AddMissing(items->Value());
+                }
+                else if (const Tile target = group->lock())
+                {
+                    self->AddMissingInside(target, items->Value());
+                }
             });
         }
     });
@@ -223,11 +249,23 @@ void HubViewModel::AddMissing(std::vector<HubItem> items)
     SaveAndReport();
 }
 
+void HubViewModel::AddMissingInside(const Tile& group, std::vector<HubItem> items)
+{
+    for (HubItem& item : items)
+    {
+        if (!HasTarget(group->content, item.target))
+        {
+            group->content.push_back(std::move(item));
+        }
+    }
+    SaveAndReport();
+}
+
 bool HubViewModel::Contains(const std::wstring& path) const
 {
     return std::ranges::any_of(m_pages, [&](const std::vector<Tile>& page) {
         return std::ranges::any_of(page, [&](const Tile& tile) {
-            return HasPath(*tile) && slipway::IsSamePath(tile->target, path);
+            return HasTarget({tile.get(), 1}, path) || HasTarget(tile->content, path);
         });
     });
 }
@@ -242,50 +280,65 @@ void HubViewModel::Edit(const Tile& tile, const HubItem& changed)
         tile->icon.clear();
     }
     SaveAndReport();
-    if (isNewWebsite && m_settings.Current().loadsWebsiteIcons)
+    if (isNewWebsite)
     {
-        LoadIcon(tile);
+        LoadIconOfNew(*tile);
     }
 }
 
-void HubViewModel::ReloadIcon(const Tile& tile)
+void HubViewModel::ReloadIcon(const std::wstring& address)
 {
-    tile->icon.clear();
+    ShowIcon(address, {});
     SaveAndReport();
-    LoadIcon(tile);
+    LoadIcon(address);
 }
 
-void HubViewModel::LoadIcon(const Tile& tile)
+void HubViewModel::ShowIcon(const std::wstring& address, const std::wstring& icon)
 {
-    auto address = WebAddress::Parse(tile->target);
+    for (const auto& page : m_pages)
+    {
+        for (const Tile& tile : page)
+        {
+            SetIcon(*tile, address, icon);
+        }
+    }
+}
+
+void HubViewModel::LoadIconOfNew(const HubItem& item)
+{
+    if (item.kind == HubItemKind::Website && m_settings.Current().loadsWebsiteIcons)
+    {
+        LoadIcon(item.target);
+    }
+}
+
+void HubViewModel::LoadIcon(const std::wstring& target)
+{
+    auto address = WebAddress::Parse(target);
     if (!address)
     {
         return;
     }
-    m_websites.LoadIcon(std::move(*address), m_loading.get_token(),
-                        [weakSelf = get_weak(), dispatcher = m_dispatcher, weakTile = std::weak_ptr{tile},
-                         target = tile->target](slipway::Result<std::wstring> name) {
-                            // Without an icon, the tile keeps its globe. That is no reason for a message.
-                            if (!name.HasValue())
-                            {
-                                return;
-                            }
-                            slipway::PostToUiThread(dispatcher,
-                                                    [weakSelf, weakTile, target, icon = name.Value()] {
-                                                        const auto self = weakSelf.get();
-                                                        const auto loaded = weakTile.lock();
-                                                        // The user may have changed the address in the
-                                                        // meantime.
-                                                        if (self && loaded && loaded->target == target)
-                                                        {
-                                                            self->m_errors.Guard(ErrorContext, [&] {
-                                                                loaded->icon = icon;
-                                                                self->KeepInOriginal(loaded);
-                                                                self->SaveAndReport();
-                                                            });
-                                                        }
-                                                    });
-                        });
+    m_websites.LoadIcon(
+        std::move(*address), m_loading.get_token(),
+        [weakSelf = get_weak(), dispatcher = m_dispatcher, target](slipway::Result<std::wstring> name) {
+            // Without an icon, the tile keeps its globe. That is no reason for a message.
+            if (!name.HasValue())
+            {
+                return;
+            }
+            slipway::PostToUiThread(dispatcher, [weakSelf, target, icon = name.Value()] {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_errors.Guard(ErrorContext, [&] {
+                        // The user may have moved, changed or removed the tile in the meantime.
+                        self->ShowIcon(target, icon);
+                        self->KeepInOriginal(target, icon);
+                        self->SaveAndReport();
+                    });
+                }
+            });
+        });
 }
 
 void HubViewModel::Remove(std::span<const Tile> group)
@@ -302,6 +355,104 @@ void HubViewModel::Move(size_t from, size_t to)
     tiles.erase(tiles.begin() + static_cast<ptrdiff_t>(from));
     tiles.insert(tiles.begin() + static_cast<ptrdiff_t>(std::min(to, tiles.size())), tile);
     Save();
+}
+
+void HubViewModel::Collect(std::vector<HubItem>& content, std::span<const Tile> tiles)
+{
+    auto& page = m_pages[m_page];
+    for (const Tile& tile : tiles)
+    {
+        if (CanBeInGroup(tile->kind) && std::erase(page, tile) > 0)
+        {
+            HubItem& item = content.emplace_back(*tile);
+            // A group has its own order, and all of its entries have the same size.
+            item.place.reset();
+            item.span = {};
+        }
+    }
+}
+
+void HubViewModel::CreateGroup(HubItem group, std::span<const Tile> tiles)
+{
+    auto& page = m_pages[m_page];
+    auto place = page.end();
+    if (!tiles.empty())
+    {
+        place = std::ranges::find(page, tiles.front());
+        group.place = tiles.front()->place;
+    }
+    const Tile created = *page.insert(place, std::make_shared<HubItem>(std::move(group)));
+    Collect(created->content, tiles);
+    SaveAndReport();
+}
+
+void HubViewModel::PutInto(const Tile& group, std::span<const Tile> tiles)
+{
+    Collect(group->content, tiles);
+    SaveAndReport();
+}
+
+void HubViewModel::AddInside(const Tile& group, HubItem item)
+{
+    const HubItem added = group->content.emplace_back(std::move(item));
+    SaveAndReport();
+    LoadIconOfNew(added);
+}
+
+void HubViewModel::EditInside(const Tile& group, size_t index, const HubItem& changed)
+{
+    HubItem& item = group->content.at(index);
+    const bool isNewWebsite = item.target != changed.target;
+    item = changed;
+    if (isNewWebsite)
+    {
+        item.icon.clear();
+    }
+    SaveAndReport();
+    if (isNewWebsite)
+    {
+        LoadIconOfNew(changed);
+    }
+}
+
+void HubViewModel::RemoveInside(const Tile& group, size_t index)
+{
+    group->content.erase(group->content.begin() + static_cast<ptrdiff_t>(index));
+    SaveAndReport();
+}
+
+void HubViewModel::MoveInside(const Tile& group, size_t from, size_t to)
+{
+    auto& content = group->content;
+    HubItem item = content.at(from);
+    content.erase(content.begin() + static_cast<ptrdiff_t>(from));
+    content.insert(content.begin() + static_cast<ptrdiff_t>(std::min(to, content.size())), std::move(item));
+    Save();
+}
+
+void HubViewModel::TakeOut(const Tile& group, size_t index)
+{
+    m_pages[m_page].push_back(std::make_shared<HubItem>(group->content.at(index)));
+    RemoveInside(group, index);
+}
+
+void HubViewModel::Dissolve(const Tile& group)
+{
+    auto& page = m_pages[m_page];
+    const auto place = std::ranges::find(page, group);
+    if (place == page.end())
+    {
+        return;
+    }
+    std::vector<Tile> tiles;
+    std::ranges::transform(group->content, std::back_inserter(tiles),
+                           [](const HubItem& item) { return std::make_shared<HubItem>(item); });
+    if (!tiles.empty())
+    {
+        tiles.front()->place = group->place;
+    }
+    page.insert(page.erase(place), tiles.begin(), tiles.end());
+    SaveAndReport();
 }
 
 HubPlacement HubViewModel::Placement() const noexcept
@@ -413,7 +564,7 @@ void HubViewModel::DiscardEditing()
     }
 }
 
-void HubViewModel::KeepInOriginal(const Tile& tile)
+void HubViewModel::KeepInOriginal(const std::wstring& address, const std::wstring& icon)
 {
     if (!m_original)
     {
@@ -421,12 +572,9 @@ void HubViewModel::KeepInOriginal(const Tile& tile)
     }
     for (auto& page : m_original->pages)
     {
-        for (auto& [known, state] : page)
+        for (auto& [tile, state] : page)
         {
-            if (known == tile && state.target == tile->target)
-            {
-                state.icon = tile->icon;
-            }
+            SetIcon(state, address, icon);
         }
     }
 }

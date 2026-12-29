@@ -297,7 +297,52 @@ void StorageView::ShowMenu(int32_t index, FrameworkElement const& owner,
     {
         return;
     }
-    skerry::ShowEntryMenu(*m_tab->commands, row.path, row.isFolder, m_icons, m_errors, owner, position);
+    skerry::ShowEntryMenu(*m_tab->commands, row.path, row.isFolder, m_icons, m_errors, owner, position,
+                          DeleteCommand(row.path));
+}
+
+slipway::Command StorageView::DeleteCommand(const std::wstring& path)
+{
+    // Name and icon of the command that does the same with the selection of a folder.
+    slipway::Command command = m_tab->commands->Find(skerry::CommandId::Delete);
+    command.shortcut.reset();
+    command.canExecute = [weakSelf = get_weak()] {
+        const auto self = weakSelf.get();
+        return self && self->m_measurement.Tree()->Sum().isComplete;
+    };
+    command.execute = [weakSelf = get_weak(), path] {
+        const auto self = weakSelf.get();
+        if (!self)
+        {
+            return;
+        }
+        self->m_tab->files->Recycle({path}, {[weakSelf, path](const slipway::FileOperationOutcome& outcome) {
+                                                 if (const auto view = weakSelf.get())
+                                                 {
+                                                     view->OnDeleted(path, outcome);
+                                                 }
+                                             },
+                                             [weakSelf](const std::wstring& problem) {
+                                                 if (const auto view = weakSelf.get())
+                                                 {
+                                                     view->ProblemText().Text(problem);
+                                                     view->ProblemText().Visibility(Visibility::Visible);
+                                                 }
+                                             }});
+        self->ProblemText().Visibility(Visibility::Collapsed);
+    };
+    return command;
+}
+
+void StorageView::OnDeleted(const std::wstring& path, const slipway::FileOperationOutcome& outcome)
+{
+    const bool isGone = !outcome.error && !outcome.wasCancelled;
+    // The user may have measured something else, or again, in the meantime.
+    if (isGone && m_measurement.Tree()->Sum().isComplete)
+    {
+        m_measurement.Forget(path);
+        Update(true);
+    }
 }
 
 } // namespace winrt::Skerry::implementation

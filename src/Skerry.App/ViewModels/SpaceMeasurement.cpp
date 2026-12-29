@@ -42,12 +42,20 @@ void SpaceMeasurement::Stop()
     m_running.request_stop();
 }
 
+void SpaceMeasurement::Forget(const std::wstring& path) const
+{
+    if (!m_tree->Forget(path))
+    {
+        m_errors.Log(L"Storage usage", L"A deleted entry was not in the list.");
+    }
+}
+
 const slipway::FolderPath& SpaceMeasurement::Folder() const
 {
     return m_folder.value();
 }
 
-const std::shared_ptr<const SpaceTree>& SpaceMeasurement::Tree() const noexcept
+std::shared_ptr<const SpaceTree> SpaceMeasurement::Tree() const noexcept
 {
     return m_tree;
 }

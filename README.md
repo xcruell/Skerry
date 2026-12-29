@@ -50,7 +50,7 @@ To get rid of Skerry, turn off Win+E in the settings if you use it, then delete 
 - **Storage usage** shows what fills up a drive or a folder, folder by folder or as a list of the largest files
 - Large copies run in the background. You can fold their card, and go on renaming, deleting and creating folders in the meantime
 - Copy, move, rename and undo. The clipboard and drag and drop work together with the Explorer, and you choose whether dragging moves or copies
-- Bulk rename: replace text, add or remove words, number the files. Pick the files you want, look at all new names before anything happens, and one undo brings the old ones back. Rules run in the order you drag them into, and those you need again can be saved as a profile
+- Bulk rename: replace text, add or remove words, number the files. Pick the files you want, sort them by name or date, show when they were changed, look at all new names before anything happens, and one undo brings the old ones back. Rules run in the order you drag them into, and those you need again can be saved as a profile
 - Pack and unpack zip files
 - Properties with the size of whole folders and a SHA-256 checksum
 - A quick look at images, text, videos and music with the space bar
@@ -64,14 +64,14 @@ Deleted files go to the recycle bin. Where there is none, such as on network dri
 - A glass theme that lets the desktop shine through, as clear or as blurred as you like
 - Colors, symbols and pictures for single folders
 - Twelve background images, or one of yours
-- A sidebar that you can arrange: quick access, this PC, drives, cloud folders. A click on one of these names opens it as a page
+- A sidebar that you can arrange: quick access, this PC, drives, cloud folders. Each section can be tiles or a list. A click on one of these names opens it as a page
 
 ### And the rest
 
-- The hub, a start page that you put together yourself from folders, programs, websites, notes, a clock, drives, recent files and the load of your PC
+- The hub, a start page that you put together yourself from folders, programs, websites, notes, a clock, drives, recent files and the load of your PC. Hub folders keep several of them on one tile, like on the home screen of a phone
 - A context menu of its own that also shows the entries of other programs, such as 7-Zip. Hide what you never use, move the separators, change the row of icons at the top, put entries into groups of your own, or start from a preset. The classic menu of Windows is one click away
 - Command Prompt or PowerShell in any folder, as administrator if you hold Shift while right-clicking
-- MIDI files open in [Calloo](https://github.com/xcruell/Calloo) and text files in [Tystie](https://github.com/xcruell/Tystie) right from that menu, if you have them
+- MIDI files open in [Calloo](https://github.com/xcruell/Calloo) and text files in [Tystie](https://github.com/xcruell/Tystie) right from that menu, if you have them. Files that one of them opens by default also show its icon
 - A search for commands with Ctrl+Shift+P, and shortcuts that you can change
 - Win+E can open Skerry instead of the Explorer, if you turn it on
 - If you like, Skerry waits in the background after you close it and opens almost at once the next time. That costs about 250 MB of memory, so it is off at first

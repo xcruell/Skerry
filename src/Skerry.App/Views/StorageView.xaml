@@ -55,6 +55,7 @@
                 Style="{StaticResource SettingValueStyle}"
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />
+            <TextBlock x:Name="ProblemText" Style="{StaticResource ProblemTextStyle}" Visibility="Collapsed" />
             <TextBlock x:Name="HintText" Style="{StaticResource SettingValueStyle}" TextWrapping="Wrap" />
             <StackPanel
                 x:Name="Lists"

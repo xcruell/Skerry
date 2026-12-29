@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "Domain/SystemOptions.h"
 
@@ -14,6 +15,8 @@ enum class HubItemKind
     File,
     Folder,
     Website,
+    // Several of the three above on one tile, which opens a small grid with them.
+    Group,
     // Separates groups of tiles.
     Heading,
     // Widgets
@@ -75,8 +78,16 @@ struct HubItem
     std::wstring icon;
     // Only for HubItemKind::System.
     SystemOptions system;
+    // Only for HubItemKind::Group.
+    std::vector<HubItem> content;
 
     [[nodiscard]] bool operator==(const HubItem&) const = default;
 };
+
+// Widgets and headings need the space of the hub, and a group in a group would only hide things.
+[[nodiscard]] constexpr bool CanBeInGroup(HubItemKind kind) noexcept
+{
+    return kind == HubItemKind::File || kind == HubItemKind::Folder || kind == HubItemKind::Website;
+}
 
 } // namespace skerry

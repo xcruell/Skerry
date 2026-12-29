@@ -43,6 +43,37 @@ public:
         }
     }
 
+    TEST_METHOD(OnlyKindsOfSiblingsCount)
+    {
+        Assert::IsTrue(IsFromSibling(L"Tystie.json"));
+        Assert::IsTrue(IsFromSibling(L"Mirrie.song"));
+        for (const wchar_t* other :
+             {L"", L"Tystie", L"Tystie.", L"TystieX.json", L"json_auto_file", L"Applications\\Tystie.exe"})
+        {
+            Assert::IsFalse(IsFromSibling(other), other);
+        }
+        Assert::IsFalse(FindSiblingIcon(L".skerry-test-unknown").has_value());
+    }
+
+    TEST_METHOD(TakesTheLargestImageOfAnIcon)
+    {
+        using namespace std::string_literals;
+        const auto entry = [](char width, char size, char offset) {
+            return std::string{width, width, 0, 0, 1, 0, 32, 0, size, 0, 0, 0, offset, 0, 0, 0};
+        };
+        const std::string start = "\0\0\1\0"s;
+        const std::string file =
+            start + "\3\0"s + entry(16, 2, 54) + entry(0, 3, 56) + entry(48, 1, 59) + "aabbbc";
+        const auto icon = LargestIcon(file);
+        Assert::IsTrue(icon.has_value());
+        Assert::IsTrue(std::string{icon->begin(), icon->end()} == start + "\1\0"s + entry(0, 3, 22) + "bbb");
+        for (const std::string& damaged :
+             {""s, "GIF89a"s, start + "\0\0"s, file.substr(0, 40), file.substr(0, 58)})
+        {
+            Assert::IsFalse(LargestIcon(damaged).has_value());
+        }
+    }
+
     TEST_METHOD(IsFoundOnlyWhileItsFileExists)
     {
         const TestFolder test;
