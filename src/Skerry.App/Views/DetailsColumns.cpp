@@ -38,4 +38,27 @@ void DetailsColumns::ApplyTo(Controls::Grid const& row) const
     set(4, m_widths.size);
 }
 
+std::vector<ColumnStripes::Stripe> DetailsColumns::StripesIn(double rowWidth) const
+{
+    const double spacing = slipway::ThemeResource<double>(L"RowColumnSpacing");
+    std::vector<ColumnStripes::Stripe> columns;
+    double right = rowWidth - slipway::ThemeResource<Thickness>(L"RowPadding").Right;
+    for (const double width : {m_widths.size, m_widths.type, m_widths.modified})
+    {
+        if (width > 0)
+        {
+            columns.push_back({right - width - spacing / 2, width + spacing});
+        }
+        // Hidden columns still have the space beside them.
+        right -= width + spacing;
+    }
+    // The name is the first column and has none, so the one beside it begins.
+    std::vector<ColumnStripes::Stripe> stripes;
+    for (size_t place = 0; place < columns.size(); place += 2)
+    {
+        stripes.push_back(columns.at(columns.size() - 1 - place));
+    }
+    return stripes;
+}
+
 } // namespace skerry

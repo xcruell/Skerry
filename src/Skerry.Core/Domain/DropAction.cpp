@@ -36,7 +36,7 @@ bool LiesIn(std::wstring_view path, std::wstring_view folder)
 }
 
 DropAction ChooseDropAction(const std::vector<std::wstring>& paths, std::wstring_view folder,
-                            bool isControlDown, bool isShiftDown)
+                            bool isControlDown, bool isShiftDown, DropHabit habit)
 {
     if (paths.empty() || slipway::IsServer(folder) ||
         std::ranges::any_of(paths, [&](const std::wstring& path) { return IsSameOrInside(folder, path); }))
@@ -51,6 +51,10 @@ DropAction ChooseDropAction(const std::vector<std::wstring>& paths, std::wstring
     if (std::ranges::any_of(paths, [&](const std::wstring& path) { return LiesIn(path, folder); }))
     {
         return DropAction::None;
+    }
+    if (habit != DropHabit::LikeExplorer)
+    {
+        return (habit == DropHabit::Move) != isShiftDown ? DropAction::Move : DropAction::Copy;
     }
     const bool isSameDrive = std::ranges::all_of(paths, [&](const std::wstring& path) {
         return slipway::IsSamePath(slipway::RootOf(path), slipway::RootOf(folder));

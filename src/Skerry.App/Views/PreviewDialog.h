@@ -10,7 +10,7 @@ namespace skerry
 struct PreviewedFile
 {
     std::wstring path;
-    FileItem item;
+    slipway::FileItem item;
 };
 
 struct PreviewServices

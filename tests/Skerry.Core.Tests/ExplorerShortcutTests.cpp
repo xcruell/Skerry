@@ -95,6 +95,21 @@ public:
         Assert::IsFalse(old.IsOn());
     }
 
+    TEST_METHOD(OnlyTheCopyInTheFolderIsReplaced)
+    {
+        const TestClasses classes;
+        const ExplorerShortcut old{L"C:\\Old\\0.3.0\\Skerry.exe", classes.Path()};
+        const ExplorerShortcut installed{L"D:\\New\\Skerry.exe", classes.Path()};
+        // Win+E is off and stays off.
+        Assert::IsFalse(installed.TakeOverFrom(L"C:\\Old\\0.3.0").has_value());
+        Assert::IsFalse(installed.IsOn());
+        Assert::IsFalse(old.TurnOn().has_value());
+        Assert::IsFalse(installed.TakeOverFrom(L"C:\\Old\\0.3").has_value());
+        Assert::IsTrue(old.IsOn());
+        Assert::IsFalse(installed.TakeOverFrom(L"C:\\Old\\0.3.0").has_value());
+        Assert::IsTrue(installed.IsOn());
+    }
+
     TEST_METHOD(OtherProgramsKeepTheirEntry)
     {
         const TestClasses classes;

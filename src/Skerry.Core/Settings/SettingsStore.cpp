@@ -7,6 +7,7 @@
 
 #include "Domain/HubGrid.h"
 #include "Platform/ProgramLayout.h"
+#include "Settings/RenameProfileSettings.h"
 #include "Slipway.Core/Platform/Json.h"
 
 namespace skerry
@@ -20,7 +21,10 @@ using namespace slipway;
 
 constexpr const wchar_t* ViewModeName = L"viewMode";
 constexpr const wchar_t* HiddenMenuEntriesName = L"hiddenMenuEntries";
+constexpr const wchar_t* ShownMenuEntriesName = L"shownMenuEntries";
+constexpr const wchar_t* QuickMenuEntriesName = L"quickMenuEntries";
 constexpr const wchar_t* MenuOrderName = L"menuOrder";
+constexpr const wchar_t* MenuGroupsName = L"menuGroups";
 constexpr const wchar_t* ForeignMenuEntriesName = L"foreignMenuEntries";
 constexpr const wchar_t* IdName = L"id";
 constexpr const wchar_t* TargetsName = L"targets";
@@ -46,6 +50,7 @@ constexpr const wchar_t* ActiveTabName = L"active";
 constexpr const wchar_t* BesideTabName = L"beside";
 constexpr const wchar_t* ActiveOnRightName = L"activeOnRight";
 constexpr const wchar_t* HubName = L"hub";
+constexpr const wchar_t* InsideDropName = L"insideDrop";
 constexpr const wchar_t* OutsideDropName = L"outsideDrop";
 constexpr const wchar_t* KindName = L"kind";
 constexpr const wchar_t* ColumnsName = L"columns";
@@ -72,9 +77,14 @@ constexpr std::pair<bool Settings::*, const wchar_t*> FlagNames[]{
     {&Settings::loadsWebsiteIcons, L"loadWebsiteIcons"},
     {&Settings::suggestsWebsiteNames, L"suggestWebsiteNames"},
     {&Settings::searchesSubfolders, L"searchSubfolders"},
+    {&Settings::searchesContents, L"searchContents"},
+    {&Settings::showsHiddenFiles, L"hiddenFiles"},
+    {&Settings::tintsColumns, L"tintColumns"},
+    {&Settings::showsEntryLines, L"entryLines"},
     {&Settings::showsDrivesInThisPc, L"drivesInThisPc"},
     {&Settings::showsCloudFolders, L"cloudFolders"},
     {&Settings::showsNetworkDrives, L"networkDrives"},
+    {&Settings::placesMenuSeparators, L"placeMenuSeparators"},
 };
 constexpr std::pair<std::optional<double> Settings::*, const wchar_t*> NumberNames[]{
     {&Settings::tileSize, L"tileSize"},
@@ -97,6 +107,11 @@ constexpr std::pair<QuickAccessLayout, const wchar_t*> QuickAccessLayoutNames[]{
     {QuickAccessLayout::Icons, L"icons"},
 };
 
+constexpr std::pair<DropHabit, const wchar_t*> InsideDropNames[]{
+    {DropHabit::LikeExplorer, L"likeExplorer"},
+    {DropHabit::Move, L"move"},
+    {DropHabit::Copy, L"copy"},
+};
 constexpr std::pair<OutsideDrop, const wchar_t*> OutsideDropNames[]{
     {OutsideDrop::Copy, L"copy"},
     {OutsideDrop::Move, L"move"},
@@ -108,11 +123,11 @@ constexpr std::pair<ViewMode, const wchar_t*> ViewModeNames[]{
     {ViewMode::Details, L"details"},
 };
 
-constexpr std::pair<SortKey, const wchar_t*> SortKeyNames[]{
-    {SortKey::Name, L"name"},
-    {SortKey::Modified, L"modified"},
-    {SortKey::Type, L"type"},
-    {SortKey::Size, L"size"},
+constexpr std::pair<slipway::SortKey, const wchar_t*> SortKeyNames[]{
+    {slipway::SortKey::Name, L"name"},
+    {slipway::SortKey::Modified, L"modified"},
+    {slipway::SortKey::Type, L"type"},
+    {slipway::SortKey::Size, L"size"},
 };
 constexpr std::pair<HubItemKind, const wchar_t*> HubItemKindNames[]{
     {HubItemKind::File, L"file"},       {HubItemKind::Folder, L"folder"}, {HubItemKind::Website, L"website"},
@@ -425,6 +440,7 @@ JsonObject CreateEntries(const Settings& settings)
                  });
     WriteLooks(object.get(), settings.folderLooks);
     WriteOpenTabs(object.get(), settings.openTabs);
+    WriteChoice(object.get(), InsideDropName, InsideDropNames, settings.insideDrop);
     WriteChoice(object.get(), OutsideDropName, OutsideDropNames, settings.outsideDrop);
     if (settings.hub)
     {
@@ -444,13 +460,21 @@ JsonObject CreateEntries(const Settings& settings)
     }
     WriteChoice(object.get(), HubPlacementName, HubPlacementNames, settings.hubPlacement);
     WriteTexts(object.get(), HiddenMenuEntriesName, settings.hiddenMenuEntries);
+    WriteTexts(object.get(), ShownMenuEntriesName, settings.shownMenuEntries);
+    WriteTexts(object.get(), QuickMenuEntriesName, settings.quickMenuEntries);
     WriteTexts(object.get(), MenuOrderName, settings.menuOrder);
+    WriteObjects(object.get(), MenuGroupsName, settings.menuGroups,
+                 [](IJsonObject* value, const MenuGroup& group) {
+                     WriteText(value, IdName, group.id);
+                     WriteText(value, FolderNameName, group.name);
+                 });
     WriteObjects(object.get(), ForeignMenuEntriesName, settings.foreignMenuEntries,
                  [](IJsonObject* value, const KnownMenuEntry& entry) {
                      WriteText(value, IdName, entry.id);
                      WriteText(value, FolderNameName, entry.name);
                      WriteTexts(value, TargetsName, entry.targets);
                  });
+    WriteRenameProfiles(object.get(), settings.renameProfiles);
     WriteTexts(object.get(), HiddenPartsName, settings.hiddenParts);
     WriteTexts(object.get(), SidebarSectionsName, settings.sidebarSections);
     WriteTexts(object.get(), HiddenCloudFoldersName, settings.hiddenCloudFolders);
@@ -464,6 +488,17 @@ JsonObject CreateEntries(const Settings& settings)
 
 } // namespace
 
+Settings Settings::AtFirstStart()
+{
+    Settings settings;
+    settings.shared.appearance = slipway::Appearance::Dark;
+    settings.shared.backgroundImage = L"shipped:Deep Waves.jpg";
+    settings.shared.backgroundArea = slipway::ImageArea::Content;
+    settings.shared.isFirstStart = true;
+    settings.hiddenParts = {L"bulkRenameButton", L"viewButton"};
+    return settings;
+}
+
 SettingsStore::SettingsStore(std::filesystem::path file) : m_file{std::move(file), Identity} {}
 
 slipway::Result<Settings> SettingsStore::Load() const
@@ -473,47 +508,59 @@ slipway::Result<Settings> SettingsStore::Load() const
     {
         return object.Error();
     }
-    Settings settings;
-    settings.shared.isFirstStart = !object.Value();
-    if (object.Value())
+    if (!object.Value())
     {
-        IJsonObject* const values = object.Value().get();
-        slipway::ReadSettings(values, settings.shared);
-        settings.arrangement = ReadArrangement(values);
-        settings.folderArrangements = ReadArrangements(values);
-        settings.folderLooks = ReadLooks(values);
-        settings.openTabs = ReadOpenTabs(values);
-        ReadChoice(values, OutsideDropName, OutsideDropNames, settings.outsideDrop);
-        settings.hub = ReadHub(values);
-        settings.hubPages =
-            std::max<size_t>(1, ReadIndex(values, HubPagesName, MostHubPages + 1).value_or(1));
-        ReadChoice(values, HubPlacementName, HubPlacementNames, settings.hubPlacement);
-        for (const auto& [flag, name] : FlagNames)
-        {
-            settings.*flag = slipway::ReadFlag(values, name).value_or(settings.*flag);
-        }
-        for (const auto& [number, name] : NumberNames)
-        {
-            settings.*number = slipway::ReadNumber(values, name);
-        }
-        settings.hiddenMenuEntries = slipway::ReadTexts(values, HiddenMenuEntriesName);
-        settings.menuOrder = slipway::ReadTexts(values, MenuOrderName);
-        for (const slipway::JsonObject& entry : slipway::ReadObjects(values, ForeignMenuEntriesName))
-        {
-            KnownMenuEntry known{slipway::ReadText(entry.get(), IdName),
-                                 slipway::ReadText(entry.get(), FolderNameName),
-                                 slipway::ReadTexts(entry.get(), TargetsName)};
-            if (!known.id.empty() && !known.name.empty())
-            {
-                settings.foreignMenuEntries.push_back(std::move(known));
-            }
-        }
-        settings.hiddenParts = slipway::ReadTexts(values, HiddenPartsName);
-        settings.sidebarSections = slipway::ReadTexts(values, SidebarSectionsName);
-        settings.hiddenCloudFolders = slipway::ReadTexts(values, HiddenCloudFoldersName);
-        settings.pinnedFolders = ReadFolders(values);
-        ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
+        return Settings::AtFirstStart();
     }
+    Settings settings;
+    IJsonObject* const values = object.Value().get();
+    slipway::ReadSettings(values, settings.shared);
+    settings.arrangement = ReadArrangement(values);
+    settings.folderArrangements = ReadArrangements(values);
+    settings.folderLooks = ReadLooks(values);
+    settings.openTabs = ReadOpenTabs(values);
+    ReadChoice(values, InsideDropName, InsideDropNames, settings.insideDrop);
+    ReadChoice(values, OutsideDropName, OutsideDropNames, settings.outsideDrop);
+    settings.hub = ReadHub(values);
+    settings.hubPages = std::max<size_t>(1, ReadIndex(values, HubPagesName, MostHubPages + 1).value_or(1));
+    ReadChoice(values, HubPlacementName, HubPlacementNames, settings.hubPlacement);
+    for (const auto& [flag, name] : FlagNames)
+    {
+        settings.*flag = slipway::ReadFlag(values, name).value_or(settings.*flag);
+    }
+    for (const auto& [number, name] : NumberNames)
+    {
+        settings.*number = slipway::ReadNumber(values, name);
+    }
+    settings.hiddenMenuEntries = slipway::ReadTexts(values, HiddenMenuEntriesName);
+    settings.shownMenuEntries = slipway::ReadTexts(values, ShownMenuEntriesName);
+    // Without any, the row of icons is empty, so that is different from settings that know nothing of it.
+    if (slipway::HasEntry(values, QuickMenuEntriesName))
+    {
+        settings.quickMenuEntries = slipway::ReadTexts(values, QuickMenuEntriesName);
+    }
+    settings.menuOrder = slipway::ReadTexts(values, MenuOrderName);
+    for (const slipway::JsonObject& group : slipway::ReadObjects(values, MenuGroupsName))
+    {
+        settings.menuGroups.push_back(
+            {slipway::ReadText(group.get(), IdName), slipway::ReadText(group.get(), FolderNameName)});
+    }
+    for (const slipway::JsonObject& entry : slipway::ReadObjects(values, ForeignMenuEntriesName))
+    {
+        KnownMenuEntry known{slipway::ReadText(entry.get(), IdName),
+                             slipway::ReadText(entry.get(), FolderNameName),
+                             slipway::ReadTexts(entry.get(), TargetsName)};
+        if (!known.id.empty() && !known.name.empty())
+        {
+            settings.foreignMenuEntries.push_back(std::move(known));
+        }
+    }
+    settings.renameProfiles = ReadRenameProfiles(values);
+    settings.hiddenParts = slipway::ReadTexts(values, HiddenPartsName);
+    settings.sidebarSections = slipway::ReadTexts(values, SidebarSectionsName);
+    settings.hiddenCloudFolders = slipway::ReadTexts(values, HiddenCloudFoldersName);
+    settings.pinnedFolders = ReadFolders(values);
+    ReadChoice(values, QuickAccessLayoutName, QuickAccessLayoutNames, settings.quickAccessLayout);
     return settings;
 }
 

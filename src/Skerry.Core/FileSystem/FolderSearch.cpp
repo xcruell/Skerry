@@ -1,8 +1,9 @@
-#include "FolderSearch.h"
+#include "FileSystem/FolderSearch.h"
 
 #include <chrono>
 #include <deque>
 
+#include "FileSystem/TextFile.h"
 #include "Slipway.Core/Domain/FileName.h"
 
 namespace skerry
@@ -14,27 +15,53 @@ namespace
 // Often enough to look immediate, without rearranging the view all the time.
 constexpr std::chrono::milliseconds ReportInterval{250};
 
-bool CanLookInto(const FileItem& item)
+std::wstring WithoutOuterSpaces(const std::wstring& query)
 {
-    return item.isFolder && !item.isHidden && !item.isLink;
+    const size_t start = query.find_first_not_of(L' ');
+    return start == std::wstring::npos ? std::wstring{}
+                                       : query.substr(start, query.find_last_not_of(L' ') + 1 - start);
+}
+
+// Counts the file as skipped if nobody can tell.
+bool HasText(const std::wstring& path, const slipway::FileItem& file, const std::wstring& phrase,
+             const std::stop_token& stop, FolderSearch::Summary& summary)
+{
+    if (file.isFolder || phrase.empty())
+    {
+        return false;
+    }
+    if (!file.isContentLocal)
+    {
+        ++summary.skippedFiles;
+        return false;
+    }
+    const auto result = ContainsText(path, phrase, stop);
+    if (!result.HasValue())
+    {
+        ++summary.skippedFiles;
+        return false;
+    }
+    return result.Value();
 }
 
 } // namespace
 
-FolderSearch::FolderSearch(const DirectoryReader& reader) : m_reader{reader} {}
+FolderSearch::FolderSearch(const slipway::DirectoryReader& reader) : m_reader{reader} {}
 
 std::optional<FolderSearch::Summary> FolderSearch::Run(const slipway::FolderPath& folder,
-                                                       const std::wstring& query, std::stop_token stop,
+                                                       const std::wstring& query, Scope scope,
+                                                       bool includesHidden, std::stop_token stop,
                                                        const Found& found) const
 {
+    const std::wstring phrase = scope.includesContents ? WithoutOuterSpaces(query) : std::wstring{};
     Summary summary;
     size_t count = 0;
-    std::vector<FileItem> matches;
+    std::vector<slipway::FileItem> collected;
     auto lastReport = std::chrono::steady_clock::now();
     const auto report = [&] {
-        if (!matches.empty())
+        if (!collected.empty())
         {
-            found(std::exchange(matches, {}));
+            found(std::exchange(collected, {}));
         }
         lastReport = std::chrono::steady_clock::now();
     };
@@ -45,7 +72,8 @@ std::optional<FolderSearch::Summary> FolderSearch::Run(const slipway::FolderPath
     {
         const std::wstring location = std::move(locations.front());
         locations.pop_front();
-        auto entries = m_reader.Read(location.empty() ? folder : folder.Child(location), stop);
+        const slipway::FolderPath current = location.empty() ? folder : folder.Child(location);
+        auto entries = m_reader.Read(current, stop);
         if (!entries)
         {
             return std::nullopt;
@@ -55,10 +83,18 @@ std::optional<FolderSearch::Summary> FolderSearch::Run(const slipway::FolderPath
             ++summary.skippedFolders;
             continue;
         }
-        for (FileItem& entry : std::move(*entries).Value())
+        for (slipway::FileItem& entry : std::move(*entries).Value())
         {
+            if (stop.stop_requested())
+            {
+                return std::nullopt;
+            }
+            if (entry.isProtected || (entry.isHidden && !includesHidden))
+            {
+                continue;
+            }
             entry.location = location;
-            if (CanLookInto(entry))
+            if (scope.includesSubfolders && entry.isFolder && !entry.isLink)
             {
                 if (entry.isContentLocal)
                 {
@@ -69,7 +105,15 @@ std::optional<FolderSearch::Summary> FolderSearch::Run(const slipway::FolderPath
                     ++summary.skippedFolders;
                 }
             }
-            if (location.empty() || entry.isHidden || !slipway::MatchesSearch(entry.name, query))
+            const bool matches = slipway::MatchesSearch(entry.name, query)
+                                     ? !location.empty()
+                                     : HasText(current.PathOf(entry.name), entry, phrase, stop, summary);
+            // Reading the texts of a single folder can take long.
+            if (std::chrono::steady_clock::now() - lastReport >= ReportInterval)
+            {
+                report();
+            }
+            if (!matches)
             {
                 continue;
             }
@@ -79,11 +123,7 @@ std::optional<FolderSearch::Summary> FolderSearch::Run(const slipway::FolderPath
                 break;
             }
             ++count;
-            matches.push_back(std::move(entry));
-        }
-        if (std::chrono::steady_clock::now() - lastReport >= ReportInterval)
-        {
-            report();
+            collected.push_back(std::move(entry));
         }
     }
     report();

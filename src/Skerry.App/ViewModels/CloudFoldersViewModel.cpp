@@ -3,10 +3,11 @@
 
 #include "Slipway/Composition/UiThread.h"
 #include "Slipway.Core/Domain/FolderPath.h"
-#include "Domain/SortOrder.h"
+#include "Slipway.Core/Domain/SortOrder.h"
 #include "Language/Texts.h"
 #include "Shell/CloudFolders.h"
 #include "Slipway/Themes/PictureBitmap.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace skerry
 {
@@ -30,7 +31,7 @@ winrt::com_ptr<EntryImplementation> EntryOf(const IInspectable& entry)
 
 } // namespace
 
-CloudFoldersViewModel::CloudFoldersViewModel(DirectoryReader reader, ThumbnailService& thumbnails,
+CloudFoldersViewModel::CloudFoldersViewModel(slipway::DirectoryReader reader, ThumbnailService& thumbnails,
                                              IconProvider& icons, FolderLooks& looks, UserSettings& settings,
                                              slipway::ErrorReporter& errors)
     : m_reader{reader}, m_thumbnails{thumbnails}, m_icons{icons}, m_looks{looks}, m_settings{settings},
@@ -92,7 +93,9 @@ std::wstring CloudFoldersViewModel::Note() const
         }
     }
     const Service& first = *wanted.front();
-    return wanted.size() == 1 && first.content && first.content->empty() ? texts.emptyFolder() : note;
+    return wanted.size() == 1 && first.content && first.content->empty()
+               ? slipway::CurrentTexts().emptyFolder()
+               : note;
 }
 
 bool CloudFoldersViewModel::IsFile(const std::wstring& path) const
@@ -120,6 +123,13 @@ std::vector<PinnedFolder> CloudFoldersViewModel::Services() const
     return folders;
 }
 
+std::vector<PinnedFolder> CloudFoldersViewModel::WantedFolders() const
+{
+    std::vector<PinnedFolder> folders;
+    std::ranges::transform(WantedServices(), std::back_inserter(folders), &Service::folder);
+    return folders;
+}
+
 bool CloudFoldersViewModel::IsWanted(const std::wstring& path) const
 {
     return !m_hidden.Contains(path);
@@ -127,7 +137,7 @@ bool CloudFoldersViewModel::IsWanted(const std::wstring& path) const
 
 void CloudFoldersViewModel::Want(const std::wstring& path, bool isWanted)
 {
-    if (m_hidden.Hide(path, !isWanted))
+    if (m_hidden.Set(path, !isWanted))
     {
         Update();
     }
@@ -265,8 +275,8 @@ void CloudFoldersViewModel::Load(Service& service)
 }
 
 winrt::fire_and_forget CloudFoldersViewModel::LoadInBackground(
-    winrt::weak_ref<CloudFoldersViewModel> weakSelf, DispatcherQueue dispatcher, DirectoryReader reader,
-    std::wstring path, std::stop_token stop, bool needsWatcher)
+    winrt::weak_ref<CloudFoldersViewModel> weakSelf, DispatcherQueue dispatcher,
+    slipway::DirectoryReader reader, std::wstring path, std::stop_token stop, bool needsWatcher)
 {
     co_await winrt::resume_background();
 
@@ -290,7 +300,7 @@ winrt::fire_and_forget CloudFoldersViewModel::LoadInBackground(
         if (outcome->content && outcome->content->HasValue())
         {
             auto files = std::move(*outcome->content).Value();
-            std::erase_if(files, [](const FileItem& file) { return file.isHidden; });
+            std::erase_if(files, [](const slipway::FileItem& file) { return file.isHidden; });
             Sort(files, {});
             outcome->content = std::move(files);
         }
@@ -383,7 +393,7 @@ std::vector<CloudEntry> CloudFoldersViewModel::CreateEntries() const
             continue;
         }
         const slipway::FolderPath folder = slipway::FolderPath::Parse(service->folder.path).Value();
-        for (const FileItem& file : *service->content)
+        for (const slipway::FileItem& file : *service->content)
         {
             entries.push_back({{file.name, folder.PathOf(file.name)},
                                file.isFolder ? CloudEntryKind::Folder : CloudEntryKind::File,

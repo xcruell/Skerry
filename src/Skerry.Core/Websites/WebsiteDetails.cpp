@@ -59,7 +59,7 @@ slipway::Result<Download> Fetch(const std::wstring& url, size_t mostBytes, std::
     return download;
 }
 
-slipway::Result<std::wstring> FetchIcon(const WebAddress& address, const IconStore& store,
+slipway::Result<std::wstring> FetchIcon(const WebAddress& address, const slipway::IconStore& store,
                                         std::stop_token stop)
 {
     std::vector<WebAddress> candidates;
@@ -130,7 +130,7 @@ slipway::Result<std::wstring> FetchName(const WebAddress& address, std::stop_tok
 
 } // namespace
 
-WebsiteDetails::WebsiteDetails(slipway::ShellThread& thread, const IconStore& store) noexcept
+WebsiteDetails::WebsiteDetails(slipway::ShellThread& thread, const slipway::IconStore& store) noexcept
     : m_thread{thread}, m_store{store}
 {
 }

@@ -13,8 +13,8 @@
 
 #include "Slipway.Core/Domain/FileName.h"
 #include "Slipway.Core/Domain/FolderPath.h"
-#include "FileSystem/DirectoryReader.h"
-#include "Platform/KnownFolders.h"
+#include "Slipway.Core/FileSystem/DirectoryReader.h"
+#include "Slipway.Core/Platform/KnownFolders.h"
 
 namespace skerry
 {
@@ -33,7 +33,7 @@ HubItem ItemFor(const std::wstring& path, bool isFolder)
         .kind = isFolder ? HubItemKind::Folder : HubItemKind::File, .name = std::move(name), .target = path};
 }
 
-slipway::Result<std::vector<FileItem>> ReadVisible(const std::filesystem::path& folder)
+slipway::Result<std::vector<slipway::FileItem>> ReadVisible(const std::filesystem::path& folder)
 {
     const auto path = slipway::FolderPath::Parse(folder.wstring());
     if (!path.HasValue())
@@ -41,13 +41,13 @@ slipway::Result<std::vector<FileItem>> ReadVisible(const std::filesystem::path& 
         return path.Error();
     }
     // Empty only after a stop request.
-    auto files = DirectoryReader{}.Read(path.Value(), {}).value();
+    auto files = slipway::DirectoryReader{}.Read(path.Value(), {}).value();
     if (!files.HasValue())
     {
         return files.Error();
     }
     auto visible = std::move(files).Value();
-    std::erase_if(visible, [](const FileItem& file) { return file.isHidden; });
+    std::erase_if(visible, [](const slipway::FileItem& file) { return file.isHidden; });
     return visible;
 }
 
@@ -86,14 +86,14 @@ HubItem DescribeTarget(const std::wstring& path)
 slipway::Result<std::vector<HubItem>> ReadDesktop()
 {
     std::vector<HubItem> items;
-    for (const std::filesystem::path& folder : DesktopDirectories())
+    for (const std::filesystem::path& folder : slipway::DesktopDirectories())
     {
         const auto files = ReadVisible(folder);
         if (!files.HasValue())
         {
             return files.Error();
         }
-        for (const FileItem& file : files.Value())
+        for (const slipway::FileItem& file : files.Value())
         {
             items.push_back(ItemFor((folder / file.name).wstring(), file.isFolder));
         }
@@ -111,11 +111,11 @@ slipway::Result<std::vector<HubItem>> ReadRecent(const std::filesystem::path& sh
     {
         return files.Error();
     }
-    std::vector<FileItem> newestFirst = files.Value();
-    std::ranges::sort(newestFirst, std::ranges::greater{}, &FileItem::modified);
+    std::vector<slipway::FileItem> newestFirst = files.Value();
+    std::ranges::sort(newestFirst, std::ranges::greater{}, &slipway::FileItem::modified);
     const auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink);
     std::vector<HubItem> items;
-    for (const FileItem& file : newestFirst)
+    for (const slipway::FileItem& file : newestFirst)
     {
         if (items.size() == most)
         {

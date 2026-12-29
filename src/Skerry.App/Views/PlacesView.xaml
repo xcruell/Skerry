@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Skerry.PlacesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:skerry="using:Skerry">
+    <Grid Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid Padding="{StaticResource PageHeaderPadding}">
+            <TextBlock x:Name="PageHeading" Style="{StaticResource PageHeadingStyle}" />
+            <Button
+                x:Name="CloseButton"
+                HorizontalAlignment="Right"
+                Style="{StaticResource ToolbarButtonStyle}">
+                <PathIcon
+                    Width="{StaticResource CaptionGlyphSize}"
+                    Height="{StaticResource CaptionGlyphSize}"
+                    Data="M0.9,0 L5,4.1 L9.1,0 L10,0.9 L5.9,5 L10,9.1 L9.1,10 L5,5.9 L0.9,10 L0,9.1 L4.1,5 L0,0.9 Z" />
+            </Button>
+        </Grid>
+        <ScrollView x:Name="Scroller" Grid.Row="1">
+            <StackPanel Margin="{StaticResource PlacesMargin}">
+                <TextBlock
+                    x:Name="Note"
+                    Style="{StaticResource SidebarNoteStyle}"
+                    Visibility="Collapsed" />
+                <TextBlock x:Name="DriveHeading" Style="{StaticResource SidebarHeadingStyle}" />
+                <ItemsRepeater x:Name="DriveTiles" />
+                <!-- Belongs to the drives. -->
+                <Button
+                    x:Name="ConnectButton"
+                    HorizontalAlignment="Left"
+                    Margin="{StaticResource PlacesButtonMargin}"
+                    Style="{StaticResource DialogButtonStyle}" />
+                <TextBlock x:Name="FolderHeading" Style="{StaticResource SidebarHeadingStyle}" />
+                <ItemsRepeater x:Name="FolderTiles" />
+            </StackPanel>
+        </ScrollView>
+    </Grid>
+</UserControl>

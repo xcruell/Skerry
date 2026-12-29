@@ -29,13 +29,22 @@
         <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
 
-    <Style x:Key="CrumbSeparatorStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
-        <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
-        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
-        <!-- A click on it belongs to the address behind. -->
-        <Setter Property="IsHitTestVisible" Value="False" />
+    <!-- Between two folders. Opens the list of the folders in the first one. -->
+    <Style x:Key="CrumbArrowStyle" BasedOn="{StaticResource IconButtonStyle}" TargetType="Button">
+        <Setter Property="Width" Value="{StaticResource CrumbArrowWidth}" />
+        <Setter Property="Height" Value="{StaticResource AddressButtonHeight}" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- Points to the right. It is turned while the mouse is over it. -->
+    <Style x:Key="CrumbArrowGlyphStyle" TargetType="Polyline">
+        <Setter Property="Width" Value="{StaticResource CrumbArrowSize}" />
+        <Setter Property="Height" Value="{StaticResource CrumbArrowSize}" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Stroke" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="StrokeThickness" Value="1.5" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
     </Style>
 </ResourceDictionary>

@@ -26,6 +26,13 @@ public:
         Assert::IsTrue(Calloo.takes(LR"(C:\Musik\Lied.midi)"));
         Assert::IsFalse(Calloo.takes(LR"(C:\Musik\Lied.mp3)"));
         Assert::IsFalse(Calloo.takes(LR"(C:\Musik.mid\Lied)"));
+        for (const wchar_t* song :
+             {L"a.mp3", LR"(C:\Musik\Lied.FLAC)", L"a.m4a", L"a.wav", L"a.ogg", L"list.m3u8"})
+        {
+            Assert::IsTrue(Mirrie.takes(song), song);
+        }
+        Assert::IsFalse(Mirrie.takes(L"a.mid"));
+        Assert::IsFalse(Mirrie.takes(L"a.mp4"));
         for (const wchar_t* text : {L"a.txt", L"a.JAVA", L".gitignore", L"Dockerfile", LR"(C:\x y\README)"})
         {
             Assert::IsTrue(Tystie.takes(text), text);

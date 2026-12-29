@@ -1,0 +1,19 @@
+namespace Skerry
+{
+    // One line of the page that shows what takes up the space.
+    [default_interface]
+    runtimeclass SpaceRowViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        Microsoft.UI.Xaml.Media.ImageSource Icon { get; };
+        String Name { get; };
+        // For example how many files a folder contains.
+        String Detail { get; };
+        String Size { get; };
+        // Of what is around it, from 0 to 100.
+        Double Share { get; };
+        Microsoft.UI.Xaml.Thickness Indent { get; };
+        // Neither of them for lines without content.
+        Boolean IsClosed { get; };
+        Boolean IsOpen { get; };
+    }
+}

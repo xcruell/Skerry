@@ -37,7 +37,8 @@ struct SizeLimits
     double maximum;
 };
 
-// The sizes of everything that can be scaled. Remembers them in the settings. Use it only on the UI thread.
+// The sizes of everything that can be scaled, and how the entries of a folder are set apart. Remembers them
+// in the settings. Use it only on the UI thread.
 class ViewOptions
 {
 public:
@@ -59,6 +60,12 @@ public:
     [[nodiscard]] bool IsSidebarTextCoupled() const noexcept;
     void IsSidebarTextCoupled(bool isCoupled);
 
+    // For the list and the details.
+    [[nodiscard]] bool TintsColumns() const noexcept;
+    void TintsColumns(bool areTinted);
+    [[nodiscard]] bool ShowsEntryLines() const noexcept;
+    void ShowsEntryLines(bool areShown);
+
     winrt::event_token Changed(ChangedHandler const& handler);
     void Changed(winrt::event_token const& token) noexcept;
 
@@ -70,6 +77,7 @@ private:
     };
 
     [[nodiscard]] double StandardSize(SizeKind kind) const;
+    void Turn(bool Settings::* option, bool isOn);
 
     UserSettings& m_settings;
     std::map<SizeKind, SizeOption> m_sizes;

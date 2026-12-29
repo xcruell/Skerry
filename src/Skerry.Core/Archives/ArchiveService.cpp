@@ -7,6 +7,17 @@
 namespace skerry
 {
 
+namespace
+{
+
+// For work that the user cancels while other operations are still running.
+std::function<void()> CancelledBefore(ArchiveService::Completion completed)
+{
+    return [completed = std::move(completed)] { completed({.operation = {.wasCancelled = true}}); };
+}
+
+} // namespace
+
 ArchiveService::ArchiveService(slipway::ShellThread& thread,
                                const slipway::FileOperationService& operations) noexcept
     : m_thread{thread}, m_operations{operations}
@@ -39,7 +50,7 @@ ArchiveOutcome ArchiveService::Conclude(std::wstring created, bool wasCancelled,
 void ArchiveService::Pack(std::vector<std::wstring> paths, std::wstring folder, std::wstring name,
                           Completion completed, Control control)
 {
-    m_thread.Post([=] {
+    slipway::PostOperation(m_thread, control, CancelledBefore(completed), [=, this] {
         std::wstring archive = slipway::JoinPath(folder, name);
         if (slipway::PathExists(archive))
         {
@@ -58,7 +69,7 @@ void ArchiveService::Pack(std::vector<std::wstring> paths, std::wstring folder, 
 
 void ArchiveService::Unpack(std::wstring archive, std::wstring folder, Completion completed, Control control)
 {
-    m_thread.Post([=] {
+    slipway::PostOperation(m_thread, control, CancelledBefore(completed), [=, this] {
         UnpackedArchive unpacked = UnpackZip(archive, folder, *control);
         completed(Conclude(std::move(unpacked.created), unpacked.wasCancelled, std::move(unpacked.error)));
     });

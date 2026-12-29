@@ -3,7 +3,7 @@
 
 #include "Domain/FileItemFormatter.h"
 #include "Domain/FileTypes.h"
-#include "Shell/LinkTarget.h"
+#include "Slipway.Core/Shell/LinkTarget.h"
 #include "Slipway/Composition/UiThread.h"
 
 namespace skerry
@@ -33,7 +33,7 @@ EntryProperties::Facts ReadFacts(const std::vector<std::wstring>& paths, const s
     if (paths.size() == 1 && HasExtension(paths.front(), L".lnk"))
     {
         // Shortcuts to something else than a file have no target that could be shown.
-        if (auto target = FindLinkTarget(paths.front()); target.HasValue())
+        if (auto target = slipway::FindLinkTarget(paths.front()); target.HasValue())
         {
             facts.linkTarget = std::move(target).Value();
         }

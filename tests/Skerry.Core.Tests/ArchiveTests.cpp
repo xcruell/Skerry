@@ -7,11 +7,14 @@
 
 #include <Windows.h>
 #include <miniz.h>
+#include <objbase.h>
+#include <wil/resource.h>
 
 #include "Archives/ArchiveService.h"
 #include "Archives/ZipFormat.h"
 #include "Archives/ZipPacking.h"
 #include "Archives/ZipUnpacking.h"
+#include "Shell/RecycleBin.h"
 #include "TestFolder.h"
 
 using Microsoft::VisualStudio::CppUnitTestFramework::Assert;
@@ -253,7 +256,7 @@ public:
         const TestFolder folder;
         WriteFile(folder.Path() / L"a.txt", std::string(1'000'000, 'x'));
         slipway::ShellThread thread{[] { std::abort(); }};
-        const slipway::FileOperationService operations{thread, slipway::WindowsDialogs::Suppress};
+        slipway::FileOperationService operations{thread, slipway::WindowsDialogs::Suppress};
         ArchiveService service{thread, operations};
         const auto run = [&](auto start) {
             std::promise<ArchiveOutcome> done;
@@ -282,6 +285,18 @@ public:
         Assert::IsTrue(outcome.incomplete.empty());
         Assert::AreEqual(size_t{1}, outcome.operation.undo.size());
         Assert::AreNotEqual((folder.Path() / L"a.zip").wstring(), outcome.operation.created.front());
+
+        // The cancelled one is in the recycle bin of the user, where only the test knows it.
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        auto recycled = ReadRecycleBin().Value();
+        std::erase_if(recycled,
+                      [&](const RecycledItem& item) { return item.folder != folder.Path().wstring(); });
+        Assert::AreEqual(size_t{1}, recycled.size());
+        std::promise<slipway::FileOperationOutcome> done;
+        operations.DeletePermanently(FilesOf(recycled), [&](slipway::FileOperationOutcome removed) {
+            done.set_value(std::move(removed));
+        });
+        Assert::IsFalse(done.get_future().get().error.has_value());
     }
 };
 

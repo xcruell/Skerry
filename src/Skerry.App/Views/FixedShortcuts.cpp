@@ -3,6 +3,7 @@
 
 #include "Language/Texts.h"
 #include "Slipway/Commands/KeyNames.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace skerry
 {
@@ -33,8 +34,9 @@ std::vector<slipway::FixedShortcut> FixedShortcuts(const CommandRegistry& comman
     }
     fixed.push_back(
         {texts.goToTab(), slipway::DescribeKeys(Control, VirtualKey::Number1) + L" – 9", std::move(digits)});
-    fixed.push_back(
-        {texts.address(), L"F4", {{VK_F4, 0}, {'L', HeldControl}, {'D', slipway::KeyCombination::Alt}}});
+    fixed.push_back({slipway::CurrentTexts().address(),
+                     L"F4",
+                     {{VK_F4, 0}, {'L', HeldControl}, {'D', slipway::KeyCombination::Alt}}});
     fixed.push_back({texts.search(), slipway::DescribeKeys(Control, VirtualKey::F), {{'F', HeldControl}}});
     fixed.push_back({texts.typeToFind(), texts.anyLetter(), {}});
     return fixed;

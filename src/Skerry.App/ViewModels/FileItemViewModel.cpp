@@ -5,6 +5,7 @@
 #endif
 
 #include "Domain/FileItemFormatter.h"
+#include "Slipway.Core/Domain/FileTime.h"
 #include "Language/Texts.h"
 #include "Slipway/Themes/ThemeResource.h"
 #include "Slipway/Themes/PictureBitmap.h"
@@ -14,14 +15,14 @@ namespace winrt::Skerry::implementation
 
 using namespace Microsoft::UI::Xaml;
 
-FileItemViewModel::FileItemViewModel(skerry::FileItem item) : m_item{std::move(item)} {}
+FileItemViewModel::FileItemViewModel(slipway::FileItem item) : m_item{std::move(item)} {}
 
 FileItemViewModel::~FileItemViewModel()
 {
     m_loading.request_stop();
 }
 
-const skerry::FileItem& FileItemViewModel::Item() const noexcept
+const slipway::FileItem& FileItemViewModel::Item() const noexcept
 {
     return m_item;
 }
@@ -60,7 +61,7 @@ hstring FileItemViewModel::Details() const
 
 hstring FileItemViewModel::Modified() const
 {
-    return hstring{skerry::FormatTime(m_item.modified)};
+    return hstring{slipway::FormatTime(m_item.modified)};
 }
 
 hstring FileItemViewModel::Type() const
@@ -95,13 +96,15 @@ bool FileItemViewModel::HasPreviewPlate() const noexcept
 
 double FileItemViewModel::ImageOpacity() const
 {
-    return m_isCut ? slipway::ThemeResource<double>(L"CutOpacity") : 1.0;
+    return m_isCut           ? slipway::ThemeResource<double>(L"CutOpacity")
+           : m_item.isHidden ? slipway::ThemeResource<double>(L"HiddenOpacity")
+                             : 1.0;
 }
 
-void FileItemViewModel::Update(skerry::FileItem item)
+void FileItemViewModel::Update(slipway::FileItem item)
 {
     m_item = std::move(item);
-    for (const wchar_t* property : {L"Details", L"Modified", L"Type", L"Size"})
+    for (const wchar_t* property : {L"Details", L"Modified", L"Type", L"Size", L"ImageOpacity"})
     {
         m_propertyChanged(*this, Data::PropertyChangedEventArgs{property});
     }

@@ -4,8 +4,8 @@
 
 #include "Slipway/Composition/ErrorReporter.h"
 #include "Domain/NavigationHistory.h"
-#include "Domain/SortOrder.h"
-#include "FileSystem/DirectoryReader.h"
+#include "Slipway.Core/Domain/SortOrder.h"
+#include "Slipway.Core/FileSystem/DirectoryReader.h"
 #include "FileSystem/DirectoryWatcher.h"
 #include "FileSystem/FolderSearch.h"
 #include "Shell/FileLauncher.h"
@@ -33,9 +33,9 @@ public:
         winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::IInspectable>;
     using ChangedHandler = winrt::delegate<>;
 
-    FolderViewModel(slipway::FolderPath start, const DirectoryReader& reader, ThumbnailService& thumbnails,
-                    FileLauncher& launcher, FolderArrangements& arrangements, FolderLooks& looks,
-                    IconProvider& icons, slipway::ErrorReporter& errors);
+    FolderViewModel(slipway::FolderPath start, const slipway::DirectoryReader& reader,
+                    ThumbnailService& thumbnails, FileLauncher& launcher, FolderArrangements& arrangements,
+                    FolderLooks& looks, IconProvider& icons, slipway::ErrorReporter& errors);
     ~FolderViewModel();
 
     [[nodiscard]] const slipway::FolderPath& Folder() const noexcept;
@@ -43,7 +43,7 @@ public:
     // Reports small changes itself. Replaced as a whole for another folder and after big changes.
     [[nodiscard]] ItemList Items() const;
     // Of everything that is visible in the folder, even if the search hides it at the moment.
-    [[nodiscard]] std::vector<FileItem> AllEntries() const;
+    [[nodiscard]] std::vector<slipway::FileItem> AllEntries() const;
     // "12 items", or why the folder cannot be shown.
     [[nodiscard]] const std::wstring& Status() const noexcept;
     // Why the last action failed, while the folder itself is fine. Empty if there is nothing to say.
@@ -52,6 +52,8 @@ public:
     [[nodiscard]] bool CanGoBack() const noexcept;
     [[nodiscard]] bool CanGoForward() const noexcept;
     [[nodiscard]] bool CanGoUp() const;
+    // Whether the last step led back or upwards.
+    [[nodiscard]] bool HasReturned() const noexcept;
     void GoBack();
     void GoForward();
     void GoUp();
@@ -62,14 +64,16 @@ public:
 
     // Shows only entries whose names contain the words. Empty again for another folder.
     [[nodiscard]] const std::wstring& Search() const noexcept;
-    void Search(std::wstring query, bool includesSubfolders);
-    // Whether more entries from subfolders may follow.
+    void Search(std::wstring query, FolderSearch::Scope scope);
+    // Whether more entries may follow.
     [[nodiscard]] bool IsSearching() const noexcept;
+    // What the search looks through at the moment.
+    [[nodiscard]] std::wstring DescribeSearching() const;
     // Whether the entries are search results from subfolders too.
     [[nodiscard]] bool LooksIntoSubfolders() const;
     // Of an entry of the list. The search also shows those of subfolders.
-    [[nodiscard]] slipway::FolderPath FolderOf(const FileItem& item) const;
-    [[nodiscard]] std::wstring PathOf(const FileItem& item) const;
+    [[nodiscard]] slipway::FolderPath FolderOf(const slipway::FileItem& item) const;
+    [[nodiscard]] std::wstring PathOf(const slipway::FileItem& item) const;
     [[nodiscard]] std::wstring PathOf(winrt::Skerry::FileItemViewModel const& item) const;
     // Shows the folder of an entry that the search has found, and selects the entry there.
     void ShowInItsFolder(const std::wstring& path);
@@ -110,7 +114,10 @@ public:
     // View and sort order. Every folder may have its own.
     [[nodiscard]] const FolderArrangement& Arrangement() const noexcept;
     void Mode(ViewMode mode);
-    void Order(SortOrder order);
+    void Order(slipway::SortOrder order);
+    // Also in all other folders.
+    [[nodiscard]] bool ShowsHiddenFiles() const noexcept;
+    void ToggleHiddenFiles();
     // Shows all other folders like this one.
     void UseArrangementForAll();
 
@@ -141,13 +148,17 @@ private:
     void Load();
     void ReadAgain();
     void ClearSearch();
+    [[nodiscard]] bool HasQuery() const;
+    // Whether the names of the entries of the folder itself are not enough.
+    [[nodiscard]] bool NeedsSearch() const;
     void StartSearch();
     void StopSearch();
     static winrt::fire_and_forget SearchInBackground(
         winrt::weak_ref<FolderViewModel> weakSelf,
         winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, FolderSearch search,
-        slipway::FolderPath folder, std::wstring query, std::stop_token stop);
-    void AddFound(std::vector<FileItem> items);
+        slipway::FolderPath folder, std::wstring query, FolderSearch::Scope scope, bool includesHidden,
+        std::stop_token stop);
+    void AddFound(std::vector<slipway::FileItem> items);
     void FinishSearch(const FolderSearch::Summary& summary);
     void ShowFound();
     [[nodiscard]] std::wstring DescribeContent(size_t matches) const;
@@ -158,7 +169,8 @@ private:
     // Whether showing content would add, remove or move entries.
     [[nodiscard]] bool ChangesList(const Content& content) const;
     // Whether an entry that has changed can stay where it is.
-    [[nodiscard]] bool CanUpdateInPlace(const FileItem& shown, const FileItem& current) const;
+    [[nodiscard]] bool CanUpdateInPlace(const slipway::FileItem& shown,
+                                        const slipway::FileItem& current) const;
     // Another program has changed the folder.
     void OnFolderTouched();
     // Runs change as soon as the view is ready for a change of the list.
@@ -167,19 +179,21 @@ private:
     void FinishReload(Outcome outcome, std::stop_token stop);
     static winrt::fire_and_forget LoadInBackground(
         winrt::weak_ref<FolderViewModel> weakSelf,
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, DirectoryReader reader,
-        slipway::FolderPath folder, SortOrder order, std::stop_token stop, bool isReload, bool needsWatcher);
-    static std::optional<slipway::Result<Content>> ReadContent(const DirectoryReader& reader,
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, slipway::DirectoryReader reader,
+        slipway::FolderPath folder, slipway::SortOrder order, bool showsHidden, std::stop_token stop,
+        bool isReload, bool needsWatcher);
+    static std::optional<slipway::Result<Content>> ReadContent(const slipway::DirectoryReader& reader,
                                                                const slipway::FolderPath& folder,
-                                                               SortOrder order, std::stop_token stop);
+                                                               slipway::SortOrder order, bool showsHidden,
+                                                               std::stop_token stop);
     void Finish(Outcome outcome);
     // Shows a notice if watching has failed.
     void KeepWatcher(Outcome& outcome);
     void RequestVisibleThumbnails();
     void RequestThumbnail(winrt::Skerry::FileItemViewModel const& item);
-    [[nodiscard]] IconProvider::ImageSource FolderIcon(const FileItem& folder) const;
+    [[nodiscard]] IconProvider::ImageSource FolderIcon(const slipway::FileItem& folder) const;
 
-    const DirectoryReader& m_reader;
+    const slipway::DirectoryReader& m_reader;
     ThumbnailService& m_thumbnails;
     FileLauncher& m_launcher;
     FolderArrangements& m_arrangements;
@@ -189,14 +203,18 @@ private:
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
 
     NavigationHistory m_history;
+    bool m_hasReturned{};
     FolderArrangement m_arrangement;
+    bool m_showsHidden{};
     FolderState m_state{FolderState::Loading};
     // Everything in the folder. m_items has only what the search finds.
     Content m_content;
     std::wstring m_search;
-    bool m_includesSubfolders{};
+    FolderSearch::Scope m_scope;
     // From subfolders, in the order of the view. While the search runs, also what the one before has found.
     std::vector<winrt::Windows::Foundation::IInspectable> m_found;
+    // Names of files in the folder itself that contain the text.
+    std::set<std::wstring> m_foundHere;
     // What the running search has found.
     std::set<std::wstring> m_confirmed;
     bool m_isSearching{};

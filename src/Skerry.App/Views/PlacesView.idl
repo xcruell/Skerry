@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // A page with a tile for every place of a section in the sidebar.
+    [default_interface]
+    runtimeclass PlacesView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

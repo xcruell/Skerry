@@ -22,7 +22,7 @@ namespace Skerry
         // In device-independent pixels, chosen so that every pixel of the thumbnail is one pixel of the screen.
         Double ThumbnailWidth { get; };
         Double ThumbnailHeight { get; };
-        // Lower for entries that were cut.
+        // Lower for entries that were cut, and for hidden ones.
         Double ImageOpacity { get; };
         // Whether the image needs a plate behind it, so that light and dark motifs stay visible.
         Boolean HasPreviewPlate { get; };

@@ -11,8 +11,12 @@ using slipway::Phrase;
 struct Texts
 {
     // Window and controls
-    Phrase<> address;
     Phrase<> foldersAbove;
+    Phrase<1> foldersIn;
+    Phrase<> noFolders;
+    Phrase<1> moreFolders;
+    Phrase<> folders;
+    Phrase<> places;
     Phrase<> folderContents;
     Phrase<> searchHere;
     Phrase<> newName;
@@ -24,12 +28,8 @@ struct Texts
     // Commands
     Phrase<> back;
     Phrase<> forward;
-    Phrase<> up;
     Phrase<> refresh;
-    Phrase<> name;
-    Phrase<> modified;
     Phrase<> type;
-    Phrase<> size;
     Phrase<> ascending;
     Phrase<> descending;
     Phrase<> tiles;
@@ -38,7 +38,6 @@ struct Texts
     Phrase<> enlarge;
     Phrase<> shrink;
     Phrase<> resetSize;
-    Phrase<> newFolder;
     Phrase<> cut;
     Phrase<> copy;
     Phrase<> paste;
@@ -47,9 +46,38 @@ struct Texts
     Phrase<> bulkRename;
     Phrase<> packAsZip;
     Phrase<> unpack;
+    Phrase<> storageUse;
+    Phrase<1> storageUseOf;
+    Phrase<2> measuringSpace;
+    Phrase<3> measuredSpace;
+    Phrase<1> unreadableFolders;
+    Phrase<1> fileCount;
+    Phrase<2> smallFiles;
+    Phrase<> largestFiles;
+    Phrase<> byFolder;
+    Phrase<> storageHint;
+    Phrase<> findDuplicates;
+    Phrase<1> readingFolders;
+    Phrase<1> comparingContents;
+    Phrase<1> noDuplicates;
+    Phrase<3> duplicatesFound;
+    Phrase<> duplicatesHint;
+    Phrase<2> copiesWithSize;
+    Phrase<1> entriesLeftOut;
+    Phrase<2> markedEntries;
+    Phrase<> compareFolders;
+    Phrase<1> comparingFolders;
+    Phrase<1> noDifferences;
+    Phrase<2> differencesFound;
+    Phrase<1> onlyIn;
+    Phrase<1> newerIn;
+    Phrase<> differentContent;
+    Phrase<1> copyChosenTo;
     Phrase<> replaceText;
     Phrase<2> bulkRenameOf;
     Phrase<> includeFolders;
+    Phrase<> ruleOrderHint;
+    Phrase<> chooseAll;
     Phrase<> matchCase;
     Phrase<> removeWords;
     Phrase<> wordsToRemove;
@@ -62,6 +90,11 @@ struct Texts
     Phrase<> characterCount;
     Phrase<> characterPosition;
     Phrase<> charactersHint;
+    Phrase<> addWords;
+    Phrase<> atStart;
+    Phrase<> atEnd;
+    Phrase<> afterPosition;
+    Phrase<> addWordsHint;
     Phrase<> addNumbers;
     Phrase<> numberPattern;
     Phrase<> numberPatternHint;
@@ -70,6 +103,13 @@ struct Texts
     Phrase<> afterName;
     Phrase<> insteadOfName;
     Phrase<> separator;
+    Phrase<> addSeparator;
+    Phrase<> hideEntries;
+    Phrase<> hideForeign;
+    Phrase<> presets;
+    Phrase<> presetMinimal;
+    Phrase<> presetEveryday;
+    Phrase<> presetEverything;
     Phrase<> firstNumber;
     Phrase<> invalidNumber;
     Phrase<> patternNeedsNumber;
@@ -77,6 +117,12 @@ struct Texts
     Phrase<> changedName;
     Phrase<2> willBeRenamed;
     Phrase<> nothingToRename;
+    Phrase<> profiles;
+    Phrase<> noProfile;
+    Phrase<> saveProfile;
+    Phrase<> saveProfileHint;
+    Phrase<> deleteProfile;
+    Phrase<1> deleteProfileQuestion;
     Phrase<1> nameProblems;
     Phrase<1> wereRenamed;
     Phrase<> searchedText;
@@ -89,13 +135,18 @@ struct Texts
     Phrase<> previousTab;
     Phrase<> goToTab;
     Phrase<> reopenTab;
+    Phrase<> duplicateTab;
+    Phrase<> closeOtherTabs;
+    Phrase<> closeTabsToRight;
     Phrase<> switchPane;
     Phrase<> open;
     Phrase<> openInNewTab;
+    Phrase<> openInNewWindow;
     Phrase<> openBeside;
     Phrase<> showInFolder;
     Phrase<> openWith;
     Phrase<> openInCalloo;
+    Phrase<> openInMirrie;
     Phrase<> editInTystie;
     Phrase<> newEntry;
     Phrase<> newFile;
@@ -110,6 +161,25 @@ struct Texts
     Phrase<> openTargetLocation;
     Phrase<> runAsAdministrator;
     Phrase<> openTerminal;
+    Phrase<> commandPrompt;
+    Phrase<1> asAdministrator;
+    Phrase<> openRecycleBin;
+    Phrase<> recycleBin;
+    Phrase<> emptyRecycleBin;
+    Phrase<> recycleBinIsEmpty;
+    Phrase<> restoreFiles;
+    Phrase<> deletedOn;
+    Phrase<> eject;
+    Phrase<1> cannotEject;
+    Phrase<> connectNetworkDrive;
+    Phrase<> connect;
+    Phrase<1> cannotConnect;
+    Phrase<> driveLetter;
+    Phrase<> connectAtSignIn;
+    Phrase<> networkDriveHint;
+    Phrase<> invalidShare;
+    Phrase<> disconnectDrive;
+    Phrase<1> cannotDisconnect;
     Phrase<> createLink;
     Phrase<1> linkName;
     Phrase<> targetMissing;
@@ -142,6 +212,8 @@ struct Texts
     Phrase<> tileSize;
     Phrase<> rowSize;
     Phrase<> rowSpacing;
+    Phrase<> tintColumns;
+    Phrase<> entryLines;
     Phrase<> iconSize;
     Phrase<> textSize;
     Phrase<> textFollowsIcons;
@@ -158,7 +230,6 @@ struct Texts
     Phrase<> iconsOnly;
 
     // Folder
-    Phrase<> loading;
     Phrase<> cannotPlay;
     Phrase<> play;
     Phrase<> pause;
@@ -166,18 +237,20 @@ struct Texts
     Phrase<> unmute;
     Phrase<> volume;
     Phrase<> playbackPosition;
-    Phrase<> emptyFolder;
     Phrase<> nothingFound;
     Phrase<> searchSubfolders;
+    Phrase<> searchContents;
     Phrase<> searchingSubfolders;
+    Phrase<> searchingContents;
     Phrase<1> searchLimit;
     Phrase<1> skippedFolders;
+    Phrase<1> skippedFiles;
     Phrase<> oneItem;
     Phrase<1> items;
     Phrase<2> itemsShown;
     Phrase<1> hiddenItems;
+    Phrase<> showHiddenFiles;
     Phrase<> noPreview;
-    Phrase<> folder;
     Phrase<> file;
     Phrase<1> fileOfType;
     Phrase<> folderFailed;
@@ -188,11 +261,6 @@ struct Texts
     // Sidebar
     Phrase<> quickAccess;
     Phrase<> thisPc;
-    Phrase<> desktop;
-    Phrase<> documents;
-    Phrase<> downloads;
-    Phrase<> music;
-    Phrase<> videos;
     Phrase<> drives;
     Phrase<2> spaceFree;
     Phrase<> unavailable;
@@ -212,18 +280,10 @@ struct Texts
     Phrase<> usualHeight;
     Phrase<> dragHeight;
     Phrase<1> lookOf;
-    Phrase<> folderColor;
-    Phrase<> folderSymbol;
-    Phrase<> usualColor;
-    Phrase<> ownColor;
-    Phrase<> noSymbol;
     Phrase<> symbolPlate;
-    Phrase<> ownImage;
     Phrase<> outline;
     Phrase<> outlineColor;
     Phrase<> outlineWidth;
-    Phrase<> resetLook;
-    Phrase<> done;
     Phrase<> hub;
     Phrase<> add;
     Phrase<> addFile;
@@ -347,20 +407,31 @@ struct Texts
     Phrase<> bulkRenameButton;
     Phrase<> contextMenu;
     Phrase<> contextMenuHint;
+    Phrase<> showQuickActions;
+    Phrase<> quickActionsHint;
     Phrase<> foreignEntries;
     Phrase<> foreignEntriesHint;
     Phrase<> showAll;
     Phrase<> hideAll;
     Phrase<> resetOrder;
+    Phrase<> terminalHint;
+    Phrase<> menuGroup;
+    Phrase<1> endOfGroup;
+    Phrase<> addGroup;
+    Phrase<> separatorLine;
     Phrase<> iconCredits;
     Phrase<> sizes;
     Phrase<> sizesHint;
     Phrase<> resetSizes;
     Phrase<> behavior;
+    Phrase<> startAndWindows;
     Phrase<> restoreTabs;
     Phrase<> playPreviewAtOnce;
     Phrase<> startWithHub;
     Phrase<> rememberViews;
+    Phrase<> insideDrop;
+    Phrase<> likeExplorer;
+    Phrase<> insideDropHint;
     Phrase<> outsideDrop;
     Phrase<> move;
     Phrase<> ask;
@@ -374,7 +445,6 @@ struct Texts
     // Updates
 
     // Errors
-    Phrase<> notAnImage;
 };
 
 // In the language of slipway::CurrentLanguage().

@@ -36,7 +36,7 @@ ViewOptions::ViewOptions(UserSettings& settings)
             ReadLimits(L"SidebarTextMinScale", L"SidebarScale", L"SidebarTextMaxScale")}},
           {SizeKind::SidebarPadding,
            {&Settings::sidebarPadding,
-            ReadLimits(L"SidebarMinPaddingScale", L"SidebarScale", L"SidebarMaxPaddingScale")}},
+            ReadLimits(L"SidebarMinPaddingScale", L"SidebarPaddingScale", L"SidebarMaxPaddingScale")}},
           {SizeKind::SidebarSpacing,
            {&Settings::sidebarSpacing,
             ReadLimits(L"SidebarMinSpacing", L"SidebarSpacing", L"SidebarMaxSpacing")}},
@@ -116,6 +116,35 @@ void ViewOptions::IsSidebarTextCoupled(bool isCoupled)
     {
         const double size = Size(SizeKind::SidebarText);
         m_settings.Change([size](Settings& settings) { settings.sidebarTextScale = size; });
+        m_changed();
+    }
+}
+
+bool ViewOptions::TintsColumns() const noexcept
+{
+    return m_settings.Current().tintsColumns;
+}
+
+void ViewOptions::TintsColumns(bool areTinted)
+{
+    Turn(&Settings::tintsColumns, areTinted);
+}
+
+bool ViewOptions::ShowsEntryLines() const noexcept
+{
+    return m_settings.Current().showsEntryLines;
+}
+
+void ViewOptions::ShowsEntryLines(bool areShown)
+{
+    Turn(&Settings::showsEntryLines, areShown);
+}
+
+void ViewOptions::Turn(bool Settings::* option, bool isOn)
+{
+    if (m_settings.Current().*option != isOn)
+    {
+        m_settings.Change([option, isOn](Settings& settings) { settings.*option = isOn; });
         m_changed();
     }
 }

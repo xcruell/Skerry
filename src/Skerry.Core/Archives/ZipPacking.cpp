@@ -10,7 +10,7 @@
 #include "Archives/ByteProgress.h"
 #include "Archives/ZipFormat.h"
 #include "Domain/FileTypes.h"
-#include "FileSystem/DirectoryReader.h"
+#include "Slipway.Core/FileSystem/DirectoryReader.h"
 #include "Slipway.Core/Domain/FileName.h"
 #include "Slipway.Core/Platform/Utf8.h"
 
@@ -25,7 +25,7 @@ struct Entry
     std::wstring path;
     // In the archive, with slashes.
     std::wstring name;
-    FileItem item;
+    slipway::FileItem item;
 };
 
 struct Content
@@ -39,7 +39,7 @@ struct Content
 std::optional<slipway::Result<Content>> FindContent(const std::vector<std::wstring>& paths,
                                                     const slipway::OperationControl& control)
 {
-    const DirectoryReader reader;
+    const slipway::DirectoryReader reader;
     Content content;
     // Grows while it is being read.
     std::vector<Entry>& entries = content.entries;
@@ -89,7 +89,7 @@ std::optional<slipway::Result<Content>> FindContent(const std::vector<std::wstri
         {
             return children->Error();
         }
-        for (const FileItem& child : children->Value())
+        for (const slipway::FileItem& child : children->Value())
         {
             entries.push_back({folder.Value().PathOf(child.name), entry.name + L'/' + child.name, child});
         }

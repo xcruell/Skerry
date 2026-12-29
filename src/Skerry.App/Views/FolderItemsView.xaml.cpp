@@ -4,7 +4,9 @@
 #include "FolderItemsView.g.cpp"
 #endif
 
+#include "Slipway/Controls/Motion.h"
 #include "Slipway/Controls/MiddleClick.h"
+#include "Slipway/Controls/RightClick.h"
 #include "Controls/RenameBox.h"
 #include "Slipway/Controls/RepeaterElements.h"
 #include "Controls/SelectionRectangle.h"
@@ -46,6 +48,7 @@ void FolderItemsView::InitializeComponent()
     FolderItemsViewT::InitializeComponent();
     Automation::AutomationProperties::SetName(ItemsList(), skerry::CurrentTexts().folderContents());
     ItemsList().Layout(*m_layout);
+    m_stripes.emplace(Stripes());
     m_focus.emplace(*this, ItemsList());
     m_dragging.emplace(m_tab, ItemsList(), m_settings, m_errors);
     ConnectColumnHeader(NameHeader(), CommandId::SortByName);
@@ -87,12 +90,13 @@ void FolderItemsView::ApplyOptions()
     {
         ResizeEntries();
     }
+    ShowStripes();
 }
 
 FolderItemsView::Sizes FolderItemsView::ChosenSizes() const
 {
     return {m_options.Size(SizeKind::Tiles), m_options.Size(SizeKind::Rows),
-            m_options.Size(SizeKind::RowSpacing)};
+            m_options.Size(SizeKind::RowSpacing), m_options.ShowsEntryLines()};
 }
 
 void FolderItemsView::State(skerry::PaneState state) noexcept
@@ -126,8 +130,19 @@ void FolderItemsView::ConnectItems()
 {
     ItemsList().ItemInvoked(
         Guarded([](FolderItemsView& self, auto&&, ItemsViewItemInvokedEventArgs const& args) {
-            self.m_folder->Open(args.InvokedItem().as<Skerry::FileItemViewModel>());
+            // The mouse has already opened it.
+            if (args.InvokedItem() != std::exchange(self.m_openedItem, nullptr))
+            {
+                self.m_folder->Open(args.InvokedItem().as<Skerry::FileItemViewModel>());
+            }
         }));
+    constexpr bool HandledToo = true;
+    ItemsList().AddHandler(UIElement::PointerPressedEvent(),
+                           box_value(PointerEventHandler{
+                               Guarded([](FolderItemsView& self, auto&&, PointerRoutedEventArgs const& args) {
+                                   self.NoticeDoubleClick(args);
+                               })}),
+                           HandledToo);
     ItemsList().SizeChanged(Guarded([](FolderItemsView& self, auto&&, SizeChangedEventArgs const& args) {
         if (self.m_columns.FitInto(args.NewSize().Width, self.m_shownSizes.rowScale))
         {
@@ -135,6 +150,7 @@ void FolderItemsView::ConnectItems()
             self.PrepareAllElements();
         }
     }));
+    ItemsList().LayoutUpdated(Guarded([](FolderItemsView& self, auto&&, auto&&) { self.ShowStripes(); }));
     ItemsList().PointerWheelChanged(
         Guarded([](FolderItemsView& self, auto&&, PointerRoutedEventArgs const& args) {
             if (args.KeyModifiers() == VirtualKeyModifiers::Control)
@@ -165,8 +181,14 @@ void FolderItemsView::ConnectItems()
             self.m_focus->Continue();
         }
     }));
-    ContextRequested(Guarded(
-        [](FolderItemsView& self, auto&&, ContextRequestedEventArgs const& args) { self.ShowMenu(args); }));
+    slipway::OnMenuRequested(*this, m_errors,
+                             [weakSelf = get_weak()](Windows::Foundation::IInspectable const& source,
+                                                     std::optional<Windows::Foundation::Point> position) {
+                                 if (const auto self = weakSelf.get())
+                                 {
+                                     self->ShowMenu(source, position);
+                                 }
+                             });
     ItemsList().Loaded(Guarded([](FolderItemsView& self, auto&&, auto&&) {
         // If another tab was chosen in the meantime, the list is hidden and has no content yet.
         self.ItemsList().ApplyTemplate();
@@ -186,6 +208,7 @@ void FolderItemsView::ConnectKeys()
 {
     // Before the list, which would open the folder in this tab.
     ItemsList().PreviewKeyDown(Guarded([](FolderItemsView& self, auto&&, KeyRoutedEventArgs const& args) {
+        self.m_openedItem = nullptr;
         if (args.Key() == Windows::System::VirtualKey::Enter && GetKeyState(VK_CONTROL) < 0)
         {
             args.Handled(true);
@@ -243,10 +266,32 @@ void FolderItemsView::StartDragging(UIElement const& sender, DragStartingEventAr
     m_dragging->Start(sender, args);
 }
 
-void FolderItemsView::ShowMenu(ContextRequestedEventArgs const& args)
+void FolderItemsView::NoticeDoubleClick(PointerRoutedEventArgs const& args)
 {
-    args.Handled(true);
-    const auto entry = slipway::FindElementOf(m_repeater, args.OriginalSource());
+    m_openedItem = nullptr;
+    const auto point = args.GetCurrentPoint(ItemsList());
+    const auto entry = m_repeater ? slipway::FindElementOf(m_repeater, args.OriginalSource()) : nullptr;
+    if (!entry || args.KeyModifiers() != VirtualKeyModifiers::None ||
+        point.PointerDeviceType() != Microsoft::UI::Input::PointerDeviceType::Mouse ||
+        point.Properties().PointerUpdateKind() != Microsoft::UI::Input::PointerUpdateKind::LeftButtonPressed)
+    {
+        m_doubleClick.Forget();
+        return;
+    }
+    const auto item = entry.as<FrameworkElement>().Tag().as<Skerry::FileItemViewModel>();
+    if (m_doubleClick.Press(m_folder->PathOf(item), point.Position().X, point.Position().Y,
+                            std::chrono::steady_clock::now()))
+    {
+        m_openedItem = item;
+        m_folder->Open(item);
+    }
+}
+
+void FolderItemsView::ShowMenu(Windows::Foundation::IInspectable const& source,
+                               std::optional<Windows::Foundation::Point> position)
+{
+    // Empty until the list is loaded.
+    const auto entry = m_repeater ? slipway::FindElementOf(m_repeater, source) : nullptr;
     const int32_t index = entry ? m_repeater.GetElementIndex(entry) : -1;
     if (index < 0)
     {
@@ -256,13 +301,9 @@ void FolderItemsView::ShowMenu(ContextRequestedEventArgs const& args)
     {
         slipway::SelectOnly(ItemsList(), index);
     }
-    const FrameworkElement owner = index < 0 ? *this : entry.as<FrameworkElement>();
-    // No position if a key was used.
-    Windows::Foundation::Point position;
-    const bool hasPosition = args.TryGetPosition(owner, position);
+    const FrameworkElement owner = index < 0 || position ? *this : entry.as<FrameworkElement>();
     m_contextMenu.Show(index < 0 ? skerry::ContextMenuKind::Folder : skerry::ContextMenuKind::Entries,
-                       m_commands, m_files->Target(), owner,
-                       hasPosition ? std::optional{position} : std::nullopt);
+                       m_commands, m_files->Target(), owner, position);
 }
 
 void FolderItemsView::ConnectFileOperations()
@@ -468,7 +509,7 @@ std::optional<skerry::PreviewedFile> FolderItemsView::FileAt(int32_t index) cons
         return std::nullopt;
     }
     const auto item = m_shownItems.GetAt(static_cast<uint32_t>(index)).as<Skerry::FileItemViewModel>();
-    const skerry::FileItem& file = get_self<implementation::FileItemViewModel>(item)->Item();
+    const slipway::FileItem& file = get_self<implementation::FileItemViewModel>(item)->Item();
     return skerry::PreviewedFile{m_folder->PathOf(file), file};
 }
 
@@ -649,6 +690,32 @@ void FolderItemsView::ArrangeEntries()
     m_layout->Arrange(measures, XamlRoot().RasterizationScale());
 }
 
+void FolderItemsView::ShowStripes()
+{
+    std::vector<skerry::ColumnStripes::Stripe> stripes;
+    if (m_repeater && m_options.TintsColumns())
+    {
+        const auto padding = slipway::ThemeResource<Thickness>(L"ItemsPadding");
+        if (m_shownMode == ViewMode::Details)
+        {
+            stripes = m_columns.StripesIn(ItemsList().ActualWidth() - padding.Left - padding.Right);
+        }
+        else if (m_shownMode == ViewMode::List)
+        {
+            const skerry::EntryGrid grid = CurrentGrid();
+            for (int column = 1; column < std::min(grid.columns, grid.count); column += 2)
+            {
+                stripes.push_back({column * grid.columnStep, grid.width});
+            }
+        }
+        for (auto& stripe : stripes)
+        {
+            stripe.left += padding.Left;
+        }
+    }
+    m_stripes->Show(std::move(stripes), Root().ActualHeight());
+}
+
 skerry::EntryGrid FolderItemsView::CurrentGrid() const
 {
     skerry::EntryGrid grid = m_layout->Grid();
@@ -719,6 +786,8 @@ void FolderItemsView::PrepareRow(Grid const& row) const
     {
         row.ColumnDefinitions().GetAt(0).Width(GridLengthHelper::FromPixels(m_rows.iconWidth));
     }
+    // The line comes first in both templates, behind everything else.
+    row.Children().GetAt(0).Visibility(m_shownSizes.hasLines ? Visibility::Visible : Visibility::Collapsed);
     // The first text is the name, the others are details.
     bool isName = true;
     for (const auto& child : row.Children())
@@ -788,7 +857,19 @@ void FolderItemsView::ShowItems()
         ItemsList().UpdateLayout();
         m_focus->Return();
         ApplySelectionRequest();
+        ShowChangeOfFolder();
     }
+}
+
+void FolderItemsView::ShowChangeOfFolder()
+{
+    const slipway::FolderPath& folder = m_folder->Folder();
+    if (m_shownFolder && *m_shownFolder != folder)
+    {
+        const float distance = static_cast<float>(slipway::ThemeResource<double>(L"GlideDistance"));
+        slipway::FadeIn(ItemsList(), {m_folder->HasReturned() ? -distance : distance, 0, 0});
+    }
+    m_shownFolder = folder;
 }
 
 void FolderItemsView::TakeFocus()

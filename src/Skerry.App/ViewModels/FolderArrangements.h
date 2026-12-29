@@ -6,8 +6,9 @@
 namespace skerry
 {
 
-// View and sort order of every folder. Remembers in the settings what the user has changed, for each folder
-// on its own or for all together. Use it only on the UI thread.
+// View and sort order of every folder, and whether hidden files appear. Remembers in the settings what the
+// user has changed, the arrangements for each folder on its own or for all together. Use it only on the UI
+// thread.
 class FolderArrangements
 {
 public:
@@ -25,6 +26,9 @@ public:
     // survive while this is switched off.
     [[nodiscard]] bool AreRemembered() const noexcept;
     void AreRemembered(bool areRemembered);
+
+    [[nodiscard]] bool ShowsHiddenFiles() const noexcept;
+    void ShowsHiddenFiles(bool areShown);
 
     // Forgets the arrangements of single folders.
     void UseForAll(const FolderArrangement& arrangement);

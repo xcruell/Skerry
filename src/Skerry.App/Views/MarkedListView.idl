@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // A page with a list whose entries can be marked, and buttons that do something with them.
+    [default_interface]
+    runtimeclass MarkedListView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

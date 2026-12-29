@@ -4,8 +4,9 @@
 #include "Slipway/Composition/UiThread.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Language/Texts.h"
-#include "Platform/KnownFolders.h"
+#include "Slipway/Files/SpecialFolders.h"
 #include "Shell/HubSources.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace skerry
 {
@@ -23,22 +24,17 @@ bool HasPath(const HubItem& item)
     return item.kind == HubItemKind::File || item.kind == HubItemKind::Folder;
 }
 
-const wchar_t* NameOf(SpecialFolder folder)
-{
-    const Texts& texts = CurrentTexts();
-    return folder == SpecialFolder::Documents ? texts.documents() : texts.downloads();
-}
-
 std::vector<HubItem> FirstTiles()
 {
     std::vector<HubItem> items{{.kind = HubItemKind::Clock, .span = {2, 1}},
                                {.kind = HubItemKind::Recent, .span = {2, 2}},
                                {.kind = HubItemKind::Drives, .span = {2, 2}}};
-    for (const auto& [folder, path] : ComputerFolders())
+    for (const auto& [folder, path] : slipway::ComputerFolders())
     {
-        if (folder == SpecialFolder::Documents || folder == SpecialFolder::Downloads)
+        if (folder == slipway::SpecialFolder::Documents || folder == slipway::SpecialFolder::Downloads)
         {
-            items.push_back({.kind = HubItemKind::Folder, .name = NameOf(folder), .target = path.wstring()});
+            items.push_back(
+                {.kind = HubItemKind::Folder, .name = slipway::NameOf(folder), .target = path.wstring()});
         }
     }
     return items;
@@ -471,13 +467,13 @@ void HubViewModel::WriteNote(const Tile& note, std::wstring text)
 void HubViewModel::FindRecent(ItemsHandler found)
 {
     m_shellThread.Post([weakSelf = get_weak(), dispatcher = m_dispatcher, found = std::move(found)] {
-        slipway::PostToUiThread(dispatcher,
-                                [weakSelf, found, items = ReadRecent(RecentDirectory(), MostRecent)] {
-                                    if (const auto self = weakSelf.get())
-                                    {
-                                        self->m_errors.Guard(ErrorContext, [&] { found(items); });
-                                    }
-                                });
+        slipway::PostToUiThread(
+            dispatcher, [weakSelf, found, items = ReadRecent(slipway::RecentDirectory(), MostRecent)] {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_errors.Guard(ErrorContext, [&] { found(items); });
+                }
+            });
     });
 }
 

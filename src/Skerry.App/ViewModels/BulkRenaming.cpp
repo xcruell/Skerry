@@ -21,14 +21,19 @@ bool BulkRenaming::Entry::IsChanged() const noexcept
 std::wstring BulkRenaming::Scope() const
 {
     const Texts& texts = CurrentTexts();
-    const std::wstring items =
-        m_entries.size() == 1 ? std::wstring{texts.oneItem()} : texts.items(m_entries.size());
+    const size_t count = CountChosen();
+    const std::wstring items = count == 1 ? std::wstring{texts.oneItem()} : texts.items(count);
     return texts.bulkRenameOf(items, m_folder->Folder().Name());
 }
 
 const std::vector<BulkRenaming::Entry>& BulkRenaming::Entries() const noexcept
 {
     return m_entries;
+}
+
+size_t BulkRenaming::CountChosen() const
+{
+    return static_cast<size_t>(std::ranges::count_if(m_entries, &Entry::isChosen));
 }
 
 size_t BulkRenaming::CountChanged() const
@@ -53,13 +58,14 @@ void BulkRenaming::Refresh()
     m_others.clear();
     if (m_folder->State() == FolderState::Ready)
     {
-        for (FileItem& item : m_folder->AllEntries())
+        for (slipway::FileItem& item : m_folder->AllEntries())
         {
             const bool isWanted = (m_selected.empty() || m_selected.contains(item.name)) &&
                                   (m_includesFolders || !item.isFolder);
             if (isWanted)
             {
-                m_entries.push_back({std::move(item), {}, {}});
+                const bool isChosen = !m_leftOut.contains(item.name);
+                m_entries.push_back({std::move(item), {}, {}, isChosen});
             }
             else
             {
@@ -81,6 +87,25 @@ void BulkRenaming::IncludeFolders(bool areIncluded)
     Refresh();
 }
 
+void BulkRenaming::Choose(size_t first, size_t last, bool areChosen)
+{
+    for (size_t index = std::min(first, last); index <= std::max(first, last) && index < m_entries.size();
+         ++index)
+    {
+        Entry& entry = m_entries[index];
+        entry.isChosen = areChosen;
+        if (areChosen)
+        {
+            m_leftOut.erase(entry.item.name);
+        }
+        else
+        {
+            m_leftOut.insert(entry.item.name);
+        }
+    }
+    Plan();
+}
+
 void BulkRenaming::Follow(const RenameRules& rules)
 {
     m_rules = rules;
@@ -89,15 +114,28 @@ void BulkRenaming::Follow(const RenameRules& rules)
 
 void BulkRenaming::Plan()
 {
-    std::vector<FileItem> items;
-    items.reserve(m_entries.size());
-    std::ranges::transform(m_entries, std::back_inserter(items), &Entry::item);
-    const std::vector<std::wstring> names = NewNames(items, m_rules);
-    RenamePlan plan = PlanRenaming(items, names, m_others);
-    for (size_t index = 0; index < m_entries.size(); ++index)
+    std::vector<slipway::FileItem> items;
+    // They keep their names, so nobody else can get these.
+    std::vector<std::wstring> others = m_others;
+    for (const Entry& entry : m_entries)
     {
-        m_entries[index].newName = names[index];
-        m_entries[index].problem = plan.problems[index];
+        if (entry.isChosen)
+        {
+            items.push_back(entry.item);
+        }
+        else
+        {
+            others.push_back(entry.item.name);
+        }
+    }
+    const std::vector<std::wstring> names = NewNames(items, m_rules);
+    RenamePlan plan = PlanRenaming(items, names, others);
+    size_t place = 0;
+    for (Entry& entry : m_entries)
+    {
+        entry.newName = entry.isChosen ? names[place] : entry.item.name;
+        entry.problem = entry.isChosen ? plan.problems[place] : std::nullopt;
+        place += entry.isChosen ? 1 : 0;
     }
     m_steps = std::move(plan.steps);
 }

@@ -5,6 +5,7 @@
 #endif
 
 #include "Language/Texts.h"
+#include "Slipway/Controls/Motion.h"
 #include "Slipway/Themes/ThemeResource.h"
 #include "Slipway/Commands/KeyNames.h"
 
@@ -66,17 +67,12 @@ void SearchView::InitializeComponent()
     m_widthAnimation.FillBehavior(FillBehavior::Stop);
     m_resizing.Children().Append(m_widthAnimation);
 
-    const wchar_t* const subfolders = skerry::CurrentTexts().searchSubfolders();
-    Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(SubfoldersButton(), subfolders);
-    Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(SubfoldersButton(),
-                                                              box_value(hstring{subfolders}));
     SubfoldersIcon().Source(m_icons.Get(skerry::Icon::Folder));
-    SubfoldersButton().IsChecked(m_settings.Current().searchesSubfolders);
-    SubfoldersButton().Click(Guarded([](SearchView& self, auto&&, auto&&) {
-        const bool isWanted = self.SubfoldersButton().IsChecked().Value();
-        self.m_settings.Change([&](skerry::Settings& settings) { settings.searchesSubfolders = isWanted; });
-        self.Search();
-    }));
+    ConnectButton(SubfoldersButton(), skerry::CurrentTexts().searchSubfolders(),
+                  &skerry::Settings::searchesSubfolders);
+    ContentsIcon().Source(m_icons.Get(skerry::Icon::FileContents));
+    ConnectButton(ContentsButton(), skerry::CurrentTexts().searchContents(),
+                  &skerry::Settings::searchesContents);
     SearchBox().TextChanged(Guarded([](SearchView& self, auto&&, auto&&) {
         self.UpdateButton();
         self.Search();
@@ -121,17 +117,36 @@ void SearchView::InitializeComponent()
     });
 }
 
+void SearchView::ConnectButton(Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& button,
+                               const wchar_t* name, bool skerry::Settings::* setting)
+{
+    Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(button, name);
+    Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(button, box_value(hstring{name}));
+    button.IsChecked(m_settings.Current().*setting);
+    button.Click(
+        Guarded([setting](SearchView& self, Windows::Foundation::IInspectable const& sender, auto&&) {
+            const bool isWanted =
+                sender.as<Microsoft::UI::Xaml::Controls::Primitives::ToggleButton>().IsChecked().Value();
+            self.m_settings.Change([&](skerry::Settings& settings) { settings.*setting = isWanted; });
+            self.Search();
+        }));
+}
+
 void SearchView::Search()
 {
-    m_tabs->Active()->folder->Search(std::wstring{SearchBox().Text()},
-                                     m_settings.Current().searchesSubfolders);
+    const skerry::Settings& settings = m_settings.Current();
+    m_tabs->Active()->folder->Search(
+        std::wstring{SearchBox().Text()},
+        {.includesSubfolders = settings.searchesSubfolders, .includesContents = settings.searchesContents});
 }
 
 void SearchView::UpdateButton()
 {
     using Microsoft::UI::Xaml::Visibility;
-    SubfoldersButton().Visibility(m_isInUse || !SearchBox().Text().empty() ? Visibility::Visible
-                                                                           : Visibility::Collapsed);
+    const auto visibility =
+        m_isInUse || !SearchBox().Text().empty() ? Visibility::Visible : Visibility::Collapsed;
+    SubfoldersButton().Visibility(visibility);
+    ContentsButton().Visibility(visibility);
 }
 
 void SearchView::AvailableWidth(double width)
@@ -148,7 +163,7 @@ void SearchView::UpdateWidth(bool isAnimated)
     const double previousWidth = ActualWidth();
     m_resizing.Stop();
     Width(width);
-    if (isAnimated && Windows::UI::ViewManagement::UISettings{}.AnimationsEnabled())
+    if (isAnimated && slipway::AnimationsEnabled())
     {
         m_widthAnimation.From(previousWidth);
         m_widthAnimation.To(width);

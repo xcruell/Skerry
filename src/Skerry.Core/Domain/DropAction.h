@@ -15,10 +15,20 @@ enum class DropAction
     Move,
 };
 
-// What users know from the Windows Explorer: files move within a drive and are copied to another one. Ctrl
-// always copies, Shift always moves.
+// What happens to files that are dropped without holding a key.
+enum class DropHabit
+{
+    // They move within a drive and are copied to another one.
+    LikeExplorer,
+    Move,
+    Copy,
+};
+
+// Ctrl always copies. Shift does the opposite of the habit, or moves as in the Windows Explorer. Files never
+// get a copy beside themselves without Ctrl, because users often let go of them right away.
 [[nodiscard]] DropAction ChooseDropAction(const std::vector<std::wstring>& paths, std::wstring_view folder,
-                                          bool isControlDown, bool isShiftDown);
+                                          bool isControlDown, bool isShiftDown,
+                                          DropHabit habit = DropHabit::LikeExplorer);
 
 // Whether path is an entry directly in folder.
 [[nodiscard]] bool LiesIn(std::wstring_view path, std::wstring_view folder);

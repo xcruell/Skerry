@@ -58,6 +58,17 @@ void FolderArrangements::AreRemembered(bool areRemembered)
     m_changed();
 }
 
+bool FolderArrangements::ShowsHiddenFiles() const noexcept
+{
+    return m_settings.Current().showsHiddenFiles;
+}
+
+void FolderArrangements::ShowsHiddenFiles(bool areShown)
+{
+    m_settings.Change([&](Settings& settings) { settings.showsHiddenFiles = areShown; });
+    m_changed();
+}
+
 void FolderArrangements::UseForAll(const FolderArrangement& arrangement)
 {
     m_settings.Change([&](Settings& settings) {

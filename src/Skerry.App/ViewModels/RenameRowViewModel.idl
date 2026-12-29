@@ -5,6 +5,8 @@ namespace Skerry
     runtimeclass RenameRowViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
     {
         Microsoft.UI.Xaml.Media.ImageSource Icon { get; };
+        // Whether it gets a new name.
+        Windows.Foundation.IReference<Boolean> IsChosen { get; };
         String OldName { get; };
         // Only one of them is filled.
         String ChangedName { get; };

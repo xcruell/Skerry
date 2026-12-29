@@ -5,11 +5,14 @@
 #endif
 
 #include "Slipway/Controls/CommandButton.h"
-#include "Slipway/Controls/CommandMenu.h"
 #include "Slipway/Controls/MiddleClick.h"
+#include "Slipway/Controls/Motion.h"
+#include "Slipway/Controls/RightClick.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Language/Texts.h"
+#include "ViewModels/Subfolders.h"
 #include "Slipway/Themes/ThemeResource.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -31,11 +34,43 @@ Controls::Button CreateCrumb(std::wstring_view text, std::wstring_view name)
     return crumb;
 }
 
-// Only the first folder has no separator in front of its button.
+// The arrow follows after it.
 Controls::Button ButtonOf(UIElement const& crumb)
 {
-    const auto parts = crumb.as<Controls::StackPanel>().Children();
-    return parts.GetAt(parts.Size() - 1).as<Controls::Button>();
+    return crumb.as<Controls::StackPanel>().Children().GetAt(0).as<Controls::Button>();
+}
+
+// Points down while the mouse is over the button.
+Shapes::Polyline CreateArrowGlyph(Controls::Button const& button, slipway::ErrorReporter& errors)
+{
+    constexpr float Down = 90;
+    const Shapes::Polyline glyph;
+    glyph.Style(slipway::ThemeResource<Microsoft::UI::Xaml::Style>(L"CrumbArrowGlyphStyle"));
+    for (const Windows::Foundation::Point point : {Windows::Foundation::Point{0, 0}, {4, 4}, {0, 8}})
+    {
+        glyph.Points().Append(point);
+    }
+    const auto middle = static_cast<float>(slipway::ThemeResource<double>(L"CrumbArrowSize") / 2);
+    glyph.CenterPoint({middle, middle, 0});
+    if (slipway::AnimationsEnabled())
+    {
+        ScalarTransition turning;
+        turning.Duration(std::chrono::milliseconds{120});
+        glyph.RotationTransition(turning);
+    }
+    const auto turn = [&errors, weakGlyph = make_weak(glyph)](float angle) {
+        return [&errors, weakGlyph, angle](auto&&, auto&&) {
+            errors.Guard(L"Address bar", [&] {
+                if (const auto turned = weakGlyph.get())
+                {
+                    turned.Rotation(angle);
+                }
+            });
+        };
+    };
+    button.PointerEntered(turn(Down));
+    button.PointerExited(turn(0));
+    return glyph;
 }
 
 double WidthOf(UIElement const& element)
@@ -56,6 +91,7 @@ AddressBarView::AddressBarView(skerry::FolderTabs::Tab tab, skerry::IconProvider
 
 AddressBarView::~AddressBarView()
 {
+    m_listing.request_stop();
     m_folder->Changed(m_folderChanged);
 }
 
@@ -65,7 +101,7 @@ void AddressBarView::InitializeComponent()
     for (const Controls::Control& address :
          {AddressBox().as<Controls::Control>(), EditButton().as<Controls::Control>()})
     {
-        Automation::AutomationProperties::SetName(address, skerry::CurrentTexts().address());
+        Automation::AutomationProperties::SetName(address, slipway::CurrentTexts().address());
     }
     const auto connect = [this](Controls::Button const& button, slipway::CommandName id) {
         m_buttons.emplace_back(button, id);
@@ -77,6 +113,7 @@ void AddressBarView::InitializeComponent()
     connect(UpButton(), CommandId::Up);
     connect(RefreshButton(), CommandId::Refresh);
     ConnectAddressBox();
+    ConnectPlaces();
     skerry::EnableFileDrop(
         CrumbBar(), DropFrame(), m_errors,
         [weakSelf = get_weak()](DragEventArgs const& args, const skerry::DraggedFiles& files) {
@@ -149,6 +186,8 @@ void AddressBarView::FocusAddress()
 
 void AddressBarView::ShowCrumbs()
 {
+    // The arrow that it belongs to is gone.
+    m_listing.request_stop();
     m_trail = m_folder->Folder().Trail();
     const auto crumbs = Crumbs().Children();
     crumbs.Clear();
@@ -157,10 +196,11 @@ void AddressBarView::ShowCrumbs()
         self.ShowHiddenFolders(sender.as<FrameworkElement>());
     }));
     crumbs.Append(more);
-    for (const slipway::FolderPath& folder : m_trail)
+    for (size_t index = 0; index < m_trail.size(); ++index)
     {
+        const slipway::FolderPath folder = m_trail[index];
         std::wstring name = folder.Name();
-        // "C:" instead of "C:\", because a separator follows anyway.
+        // "C:" instead of "C:\", because an arrow follows anyway.
         if (name.ends_with(L'\\'))
         {
             name.pop_back();
@@ -173,16 +213,125 @@ void AddressBarView::ShowCrumbs()
                 self->OpenInNewTab(folder);
             }
         });
+        slipway::OnMenuRequested(button, m_errors,
+                                 [weakSelf = get_weak(), weakButton = make_weak(button),
+                                  folder](auto&&, std::optional<Windows::Foundation::Point> position) {
+                                     const auto self = weakSelf.get();
+                                     const auto owner = weakButton.get();
+                                     if (self && owner)
+                                     {
+                                         self->ShowMenu(folder, owner, position);
+                                     }
+                                 });
         Controls::StackPanel crumb;
         crumb.Orientation(Controls::Orientation::Horizontal);
-        if (crumbs.Size() > 1)
-        {
-            crumb.Children().Append(slipway::CreateText(L"\u203A", L"CrumbSeparatorStyle"));
-        }
         crumb.Children().Append(button);
+        crumb.Children().Append(
+            CreateArrow(folder, index + 1 < m_trail.size() ? m_trail[index + 1].Name() : std::wstring{}));
         crumbs.Append(crumb);
     }
     ArrangeCrumbs();
+}
+
+Controls::Button AddressBarView::CreateArrow(const slipway::FolderPath& folder, std::wstring next)
+{
+    Controls::Button arrow;
+    arrow.Style(slipway::ThemeResource<Microsoft::UI::Xaml::Style>(L"CrumbArrowStyle"));
+    arrow.Content(CreateArrowGlyph(arrow, m_errors));
+    Automation::AutomationProperties::SetName(arrow, skerry::CurrentTexts().foldersIn(folder.Name()));
+    arrow.Click(Guarded([folder, next = std::move(next)](
+                            AddressBarView& self, Windows::Foundation::IInspectable const& sender, auto&&) {
+        // Only the last arrow gets an answer.
+        self.m_listing.request_stop();
+        self.m_listing = {};
+        skerry::FindSubfolders(
+            folder, self.m_folder->ShowsHiddenFiles(), self.m_listing.get_token(), self.m_errors,
+            [weakSelf = self.get_weak(), weakArrow = make_weak(sender.as<FrameworkElement>()), folder,
+             next](const slipway::Result<std::vector<std::wstring>>& names) {
+                const auto view = weakSelf.get();
+                const auto owner = weakArrow.get();
+                if (!view || !owner)
+                {
+                    return;
+                }
+                if (names.HasValue())
+                {
+                    view->ShowSubfolders(folder, next, names.Value(), owner);
+                }
+                else
+                {
+                    view->m_folder->ShowNotice(names.Error().Message());
+                }
+            });
+    }));
+    return arrow;
+}
+
+void AddressBarView::ConnectPlaces()
+{
+    const wchar_t* const name = skerry::CurrentTexts().places();
+    PlacesButton().Content(CreateArrowGlyph(PlacesButton(), m_errors));
+    Automation::AutomationProperties::SetName(PlacesButton(), name);
+    PlacesButton().Click(Guarded([](AddressBarView& self, auto&&, auto&&) {
+        slipway::CommandMenu menu{self.m_icons, self.m_errors};
+        self.AddPlaces(menu);
+        menu.Show(self.PlacesButton(), std::nullopt);
+    }));
+}
+
+void AddressBarView::AddPlaces(slipway::CommandMenu& menu) const
+{
+    for (const auto& group : m_commands.ForPlaces())
+    {
+        menu.AddSeparator();
+        for (const slipway::Command& command : group)
+        {
+            menu.Add(command);
+        }
+    }
+}
+
+void AddressBarView::ShowSubfolders(const slipway::FolderPath& folder, const std::wstring& next,
+                                    const std::vector<std::wstring>& names, FrameworkElement const& owner)
+{
+    // A menu creates all of its entries at once, which takes too long for thousands of them.
+    constexpr size_t MostEntries = 300;
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    slipway::CommandMenu menu{m_icons, m_errors};
+    const auto add = [&](std::wstring name, const slipway::FolderPath& target, bool isNext) {
+        menu.Add({.name = std::move(name),
+                  .canExecute = [] { return true; },
+                  .execute =
+                      [weakSelf = get_weak(), target] {
+                          if (const auto self = weakSelf.get())
+                          {
+                              self->Open(target);
+                          }
+                      },
+                  .isChecked = [isNext] { return isNext; },
+                  .icon = skerry::Icon::Folder});
+    };
+    for (const std::wstring& name : names | std::views::take(MostEntries))
+    {
+        const auto target = slipway::FolderPath::Parse(folder.PathOf(name));
+        if (target.HasValue())
+        {
+            add(name, target.Value(), name == next);
+        }
+    }
+    if (names.size() > MostEntries)
+    {
+        menu.AddSeparator();
+        add(texts.moreFolders(names.size() - MostEntries), folder, false);
+    }
+    if (names.empty())
+    {
+        menu.Add({.name = texts.noFolders(),
+                  .canExecute = [] { return false; },
+                  .execute = [] {},
+                  .isChecked = [] { return false; }});
+    }
+    menu.Show(owner, std::nullopt);
 }
 
 void AddressBarView::ArrangeCrumbs()
@@ -220,8 +369,8 @@ void AddressBarView::ArrangeCrumbs()
     // The open folder always stays, and is shortened if even its name alone is too long.
     if (first == last)
     {
-        const double separator = widths[last] - WidthOf(lastButton);
-        lastButton.MaxWidth(std::max(0.0, available - (first > 1 ? moreWidth : 0) - separator));
+        const double arrow = widths[last] - WidthOf(lastButton);
+        lastButton.MaxWidth(std::max(0.0, available - (first > 1 ? moreWidth : 0) - arrow));
     }
 }
 
@@ -243,6 +392,20 @@ void AddressBarView::ShowHiddenFolders(FrameworkElement const& owner)
                   .icon = skerry::Icon::Folder});
     }
     menu.Show(owner, std::nullopt);
+}
+
+void AddressBarView::ShowMenu(const slipway::FolderPath& folder, FrameworkElement const& owner,
+                              std::optional<Windows::Foundation::Point> position)
+{
+    const skerry::ActionTarget target{.paths = {folder.Text()}, .isFolder = true};
+    slipway::CommandMenu menu{m_icons, m_errors};
+    menu.Add(m_commands.ForTarget(CommandId::OpenInNewTab, target));
+    menu.Add(m_commands.ForTarget(CommandId::CopyPath, target));
+    if (!folder.Parent())
+    {
+        AddPlaces(menu);
+    }
+    menu.Show(owner, position);
 }
 
 void AddressBarView::Open(const slipway::FolderPath& folder)

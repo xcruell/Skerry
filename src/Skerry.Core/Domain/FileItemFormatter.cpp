@@ -7,31 +7,10 @@
 #include <wil/result.h>
 
 #include "Language/Texts.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace skerry
 {
-
-std::wstring FormatTime(uint64_t time)
-{
-    const ULARGE_INTEGER ticks{.QuadPart = time};
-    const FILETIME fileTime{ticks.LowPart, ticks.HighPart};
-    SYSTEMTIME utc{};
-    SYSTEMTIME local{};
-    // Damaged drives and archives contain times that do not exist.
-    if (time == 0 || !FileTimeToSystemTime(&fileTime, &utc) ||
-        !SystemTimeToTzSpecificLocalTimeEx(nullptr, &utc, &local))
-    {
-        return {};
-    }
-
-    wchar_t date[80]{};
-    THROW_LAST_ERROR_IF(GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &local, nullptr, date,
-                                        ARRAYSIZE(date), nullptr) == 0);
-    wchar_t clock[80]{};
-    THROW_LAST_ERROR_IF(GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &local, nullptr, clock,
-                                        ARRAYSIZE(clock)) == 0);
-    return std::format(L"{} {}", date, clock);
-}
 
 std::wstring FormatCount(uint64_t count)
 {
@@ -48,11 +27,11 @@ std::wstring FormatCount(uint64_t count)
     return text;
 }
 
-std::wstring DescribeType(const FileItem& item)
+std::wstring DescribeType(const slipway::FileItem& item)
 {
     if (item.isFolder)
     {
-        return CurrentTexts().folder();
+        return slipway::CurrentTexts().folder();
     }
     const wchar_t* const extension = PathFindExtensionW(item.name.c_str());
     if (*extension == L'\0' || extension[1] == L'\0')
@@ -81,11 +60,11 @@ std::wstring FormatDuration(std::chrono::seconds duration)
                                      : std::format(L"{}:{:02}", minutes, seconds);
 }
 
-std::wstring DescribeItem(const FileItem& item, std::optional<slipway::PixelSize> imageSize)
+std::wstring DescribeItem(const slipway::FileItem& item, std::optional<slipway::PixelSize> imageSize)
 {
     if (item.isFolder)
     {
-        return CurrentTexts().folder();
+        return slipway::CurrentTexts().folder();
     }
     const std::wstring size = slipway::FormatSize(item.size);
     return imageSize ? std::format(L"{} × {} · {}", imageSize->width, imageSize->height, size) : size;

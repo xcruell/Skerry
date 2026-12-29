@@ -1,5 +1,6 @@
 #include <CppUnitTest.h>
 
+#include <array>
 #include <chrono>
 #include <format>
 #include <fstream>
@@ -14,7 +15,8 @@
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Slipway.Core/Operations/FileOperationService.h"
 #include "Shell/FileClipboard.h"
-#include "Shell/LinkTarget.h"
+#include "Shell/RecycleBin.h"
+#include "Slipway.Core/Shell/LinkTarget.h"
 #include "Shell/ShellContextMenu.h"
 #include "Slipway.Core/Shell/ShellItems.h"
 #include "TestFolder.h"
@@ -389,6 +391,49 @@ public:
         Assert::IsTrue(fs::exists(first.created.at(0)));
     }
 
+    TEST_METHOD(NothingWaitsForALongCopy)
+    {
+        const TestFolder folder;
+        WriteFile(folder.Path() / L"old.txt", "a");
+        WriteFile(folder.Path() / L"unwanted.txt", "b");
+        slipway::ShellThread transfers{[] { std::abort(); }};
+        slipway::ShellThread removals{[] { std::abort(); }};
+        slipway::ShellThread changes{[] { std::abort(); }};
+        slipway::FileOperationService service{{transfers, removals, changes},
+                                              slipway::WindowsDialogs::Suppress};
+        // Stands for the copy. Ends in any case, so that a failed test does not hang.
+        std::promise<void> copied;
+        transfers.Post([end = copied.get_future().share()] { end.wait_for(std::chrono::seconds{30}); });
+
+        std::array<std::promise<slipway::FileOperationOutcome>, 3> done;
+        const auto complete = [&](size_t index) {
+            return [&promise = done.at(index)](slipway::FileOperationOutcome outcome) {
+                promise.set_value(std::move(outcome));
+            };
+        };
+        service.CreateFolder(folder.Path().wstring(), L"New Folder", complete(0));
+        service.Rename({{(folder.Path() / L"old.txt").wstring(), L"new.txt"}}, complete(1));
+        service.Recycle({(folder.Path() / L"unwanted.txt").wstring()}, complete(2));
+        std::vector<std::future<slipway::FileOperationOutcome>> outcomes;
+        bool isInTime = true;
+        for (auto& promise : done)
+        {
+            outcomes.push_back(promise.get_future());
+            isInTime =
+                isInTime && outcomes.back().wait_for(std::chrono::seconds{10}) == std::future_status::ready;
+        }
+        copied.set_value();
+        Assert::IsTrue(isInTime);
+        AssertSucceeded(outcomes[0].get());
+        AssertSucceeded(outcomes[1].get());
+        const slipway::FileOperationOutcome recycled = outcomes[2].get();
+        AssertSucceeded(recycled);
+        Assert::IsTrue(fs::is_directory(folder.Path() / L"New Folder"));
+        Assert::IsTrue(fs::exists(folder.Path() / L"new.txt"));
+        Assert::IsFalse(fs::exists(folder.Path() / L"unwanted.txt"));
+        Operations{}.EmptyRecycleBin(recycled);
+    }
+
     TEST_METHOD(LinksLeadToTheirTarget)
     {
         const wil::unique_couninitialize_call apartment = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
@@ -406,11 +451,12 @@ public:
         AssertSucceeded(outcome);
         Assert::AreEqual(size_t{2}, outcome.created.size());
         Assert::AreEqual("existing", ReadFile(folder.Path() / L"New.lnk").c_str());
-        Assert::IsTrue(slipway::IsSamePath(file, FindLinkTarget(outcome.created.at(0)).Value()));
-        Assert::IsTrue(slipway::IsSamePath(directory, FindLinkTarget(outcome.created.at(1)).Value()));
+        Assert::IsTrue(slipway::IsSamePath(file, slipway::FindLinkTarget(outcome.created.at(0)).Value()));
+        Assert::IsTrue(
+            slipway::IsSamePath(directory, slipway::FindLinkTarget(outcome.created.at(1)).Value()));
 
         fs::rename(directory, folder.Path() / L"gone");
-        const auto missing = FindLinkTarget(outcome.created.at(1));
+        const auto missing = slipway::FindLinkTarget(outcome.created.at(1));
         Assert::IsFalse(missing.HasValue());
         Assert::IsTrue(missing.Error().kind == slipway::FileErrorKind::NotFound);
 
@@ -507,6 +553,49 @@ public:
         Assert::AreEqual("a", ReadFile(directory / L"a.txt").c_str());
         Assert::AreEqual("b", ReadFile(folder.Path() / L"b.txt").c_str());
         operations.EmptyRecycleBin(outcome);
+    }
+
+    TEST_METHOD(TheRecycleBinTellsWhereFilesCameFrom)
+    {
+        const TestFolder folder;
+        const auto file = folder.Path() / L"recycled by a test.txt";
+        const auto subfolder = folder.Path() / L"recycled folder.with dot";
+        WriteFile(file, "12345");
+        fs::create_directory(subfolder);
+        WriteFile(subfolder / L"inside", "123");
+        Operations operations;
+        const auto recycled = operations.Run(&slipway::FileOperationService::Recycle,
+                                             std::vector{file.wstring(), subfolder.wstring()});
+        Assert::IsFalse(recycled.error.has_value());
+
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const auto find = [](const fs::path& wanted) -> std::vector<RecycledItem> {
+            auto items = ReadRecycleBin().Value();
+            std::erase_if(items, [&](const RecycledItem& item) {
+                return !slipway::IsSamePath((fs::path{item.folder} / item.name).wstring(), wanted.wstring());
+            });
+            return items;
+        };
+        const auto foundFile = find(file);
+        const auto foundFolder = find(subfolder);
+        Assert::AreEqual(size_t{1}, foundFile.size());
+        Assert::AreEqual(size_t{1}, foundFolder.size());
+        Assert::IsTrue(!foundFile[0].isFolder && foundFile[0].size == 5 && foundFile[0].deleted > 0);
+        Assert::IsTrue(foundFolder[0].isFolder);
+
+        const auto restored =
+            operations.Run(&slipway::FileOperationService::Undo,
+                           std::vector{slipway::UndoStep{slipway::UndoStep::Kind::MoveBack, foundFile[0].path,
+                                                         foundFile[0].folder, foundFile[0].name}});
+        Assert::IsFalse(restored.error.has_value());
+        Assert::AreEqual("12345", ReadFile(file).c_str());
+        Assert::IsTrue(find(file).empty());
+
+        Assert::IsFalse(
+            operations.Run(&slipway::FileOperationService::DeletePermanently, FilesOf(foundFolder))
+                .error.has_value());
+        Assert::IsTrue(find(subfolder).empty());
+        Assert::IsFalse(fs::exists(foundFolder[0].path));
     }
 
     TEST_METHOD(DeletingAJunctionKeepsItsTarget)

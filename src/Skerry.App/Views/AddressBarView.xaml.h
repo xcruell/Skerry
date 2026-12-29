@@ -3,6 +3,7 @@
 #include "AddressBarView.g.h"
 
 #include "Slipway/Composition/ErrorReporter.h"
+#include "Slipway/Controls/CommandMenu.h"
 #include "Controls/FileDrag.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/FolderTabs.h"
@@ -25,9 +26,20 @@ struct AddressBarView : AddressBarViewT<AddressBarView>
 private:
     void ConnectAddressBox();
     void ShowCrumbs();
+    // Lists the folders in a folder when it is clicked. next is the one of them that the path goes on with.
+    [[nodiscard]] Microsoft::UI::Xaml::Controls::Button CreateArrow(const slipway::FolderPath& folder,
+                                                                    std::wstring next);
+    void ShowSubfolders(const slipway::FolderPath& folder, const std::wstring& next,
+                        const std::vector<std::wstring>& names,
+                        Microsoft::UI::Xaml::FrameworkElement const& owner);
+    void ConnectPlaces();
+    void AddPlaces(slipway::CommandMenu& menu) const;
     // Leaves out the first folders if there is no space for all.
     void ArrangeCrumbs();
     void ShowHiddenFolders(Microsoft::UI::Xaml::FrameworkElement const& owner);
+    // For one of the buttons. The one of the drive also leads to other places.
+    void ShowMenu(const slipway::FolderPath& folder, Microsoft::UI::Xaml::FrameworkElement const& owner,
+                  std::optional<Windows::Foundation::Point> position);
     void Open(const slipway::FolderPath& folder);
     void OpenInNewTab(const slipway::FolderPath& folder) const;
     // Files can be dropped onto every folder that is visible.
@@ -52,6 +64,8 @@ private:
     // The first child of Crumbs is the button for the folders that are left out. The others belong to these.
     std::vector<slipway::FolderPath> m_trail;
     size_t m_firstCrumb{};
+    // For the list of folders that was asked for last.
+    std::stop_source m_listing;
 };
 
 } // namespace winrt::Skerry::implementation

@@ -5,6 +5,7 @@
 #include "Slipway.Core/Language/Language.h"
 #include "Language/Texts.h"
 #include "Slipway/Themes/ThemeResource.h"
+#include "Views/FieldText.h"
 #include "Websites/WebAddress.h"
 
 namespace skerry
@@ -17,15 +18,6 @@ namespace
 {
 
 constexpr const wchar_t* ErrorContext = L"Hub";
-
-std::wstring TextIn(TextBox const& field)
-{
-    const std::wstring text{field.Text()};
-    constexpr const wchar_t* Space = L" \t\r\n";
-    const size_t start = text.find_first_not_of(Space);
-    return start == std::wstring::npos ? std::wstring{}
-                                       : text.substr(start, text.find_last_not_of(Space) - start + 1);
-}
 
 // Asks the website for its name as soon as the user stops typing, but never replaces what the user has
 // written.
@@ -85,9 +77,10 @@ void AskForHubItem(FrameworkElement const& owner, HubItem item, winrt::com_ptr<H
     const bool isWebsite = item.kind == HubItemKind::Website;
     StackPanel content;
     content.Spacing(slipway::ThemeResource<double>(L"LookSpacing"));
-    const auto address =
-        isWebsite ? slipway::AddField(content, texts.address(), item.target) : TextBox{nullptr};
-    const auto name = slipway::AddField(content, texts.name(), item.name);
+    const auto address = isWebsite
+                             ? slipway::AddField(content, slipway::CurrentTexts().address(), item.target)
+                             : TextBox{nullptr};
+    const auto name = slipway::AddField(content, slipway::CurrentTexts().name(), item.name);
     const auto hint = slipway::CreateText(isWebsite ? texts.websiteHint() : L"", L"FormTextStyle");
     if (isWebsite)
     {

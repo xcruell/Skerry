@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Domain/SortOrder.h"
+#include "Slipway.Core/Domain/SortOrder.h"
 
 namespace skerry
 {
@@ -18,7 +18,7 @@ enum class ViewMode
 struct FolderArrangement
 {
     ViewMode mode{ViewMode::Tiles};
-    SortOrder order;
+    slipway::SortOrder order;
 
     [[nodiscard]] bool operator==(const FolderArrangement&) const = default;
 };

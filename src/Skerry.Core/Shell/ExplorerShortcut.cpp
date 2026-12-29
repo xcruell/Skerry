@@ -8,6 +8,8 @@
 #include <wil/result.h>
 
 #include "Platform/ProgramLayout.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Slipway.Core/Platform/EmptyRegistryKeys.h"
 
 namespace skerry
 {
@@ -41,22 +43,6 @@ LSTATUS WriteValue(const std::filesystem::path& key, const wchar_t* name, const 
 {
     return RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), name, REG_SZ, text.c_str(),
                            static_cast<DWORD>((text.size() + 1) * sizeof(wchar_t)));
-}
-
-bool IsEmpty(const std::filesystem::path& key)
-{
-    wil::unique_hkey handle;
-    const LSTATUS opened = RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, KEY_READ, &handle);
-    if (IsMissing(opened))
-    {
-        return false;
-    }
-    THROW_IF_WIN32_ERROR(opened);
-    DWORD keys = 0;
-    DWORD values = 0;
-    THROW_IF_WIN32_ERROR(RegQueryInfoKeyW(handle.get(), nullptr, nullptr, nullptr, &keys, nullptr, nullptr,
-                                          &values, nullptr, nullptr, nullptr, nullptr));
-    return keys == 0 && values == 0;
 }
 
 } // namespace
@@ -93,6 +79,15 @@ std::optional<slipway::FileError> ExplorerShortcut::TurnOn() const
     return slipway::FileError::FromWin32(static_cast<DWORD>(status), key);
 }
 
+std::optional<slipway::FileError> ExplorerShortcut::TakeOverFrom(const std::filesystem::path& folder) const
+{
+    const std::wstring current = ReadCommand(m_root / CommandKey);
+    // Without the opening quotation mark.
+    return IsOurs(current) && slipway::IsInside(std::wstring_view{current}.substr(1), folder.wstring())
+               ? TurnOn()
+               : std::nullopt;
+}
+
 std::optional<slipway::FileError> ExplorerShortcut::TurnOff() const
 {
     return IsOurs(ReadCommand(m_root / CommandKey)) ? Remove() : std::nullopt;
@@ -105,17 +100,12 @@ std::wstring ExplorerShortcut::Command() const
 
 std::optional<slipway::FileError> ExplorerShortcut::Remove() const
 {
-    auto key = m_root / CommandKey;
+    const auto key = m_root / CommandKey;
     LSTATUS status = RegDeleteKeyW(HKEY_CURRENT_USER, key.c_str());
-    // The keys above may contain something else by now.
-    while (status == ERROR_SUCCESS && key != m_root)
+    if (status == ERROR_SUCCESS)
     {
-        key = key.parent_path();
-        if (!IsEmpty(key))
-        {
-            break;
-        }
-        status = RegDeleteKeyW(HKEY_CURRENT_USER, key.c_str());
+        // The keys above may contain something else by now.
+        status = slipway::RemoveEmptyKeys(key.parent_path(), m_root);
     }
     if (status == ERROR_SUCCESS || IsMissing(status))
     {

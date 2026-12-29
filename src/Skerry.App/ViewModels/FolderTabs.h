@@ -38,6 +38,8 @@ public:
     [[nodiscard]] OpenTabs Remember() const;
 
     void OpenHome();
+    // Opens the folder of the tab once more.
+    void Duplicate(const Tab& tab);
     // Opens a tab, but stays at the active one.
     void OpenInBackground(const std::wstring& folder);
     void Activate(const Tab& tab);
@@ -47,17 +49,25 @@ public:
     // Last always means the last one. Does nothing if there are not that many.
     void ActivateAt(size_t index);
     // The last tab cannot be closed.
-    void Close(Tab tab);
+    void Close(const Tab& tab);
     void CloseActive();
+    void CloseOthers(const Tab& tab);
+    void CloseToTheRight(const Tab& tab);
     // The one that was closed last, of those since the start.
     void ReopenClosed();
     [[nodiscard]] bool CanReopen() const noexcept;
 
     // Shows another tab next to the active one, or only the active one again.
     void ToggleSplit();
+    // Shows this one on the other side.
+    void ShowBeside(const Tab& tab);
     // Shows the folder on the other side.
     void OpenBeside(const std::wstring& folder);
     void ActivateBeside();
+
+    // Shows the home folder in all tabs that show something on this drive, because Windows cannot separate a
+    // drive that is still being watched.
+    void LeaveDrive(const std::wstring& root);
 
     // Another tab is active, tabs were opened or closed, or the folder of a tab has changed.
     winrt::event_token Changed(ChangedHandler const& handler);

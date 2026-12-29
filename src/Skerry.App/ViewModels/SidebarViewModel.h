@@ -4,7 +4,7 @@
 
 #include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
-#include "FileSystem/DriveReader.h"
+#include "Slipway.Core/FileSystem/DriveReader.h"
 #include "Shell/QuickAccessService.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/FolderLooks.h"
@@ -28,6 +28,12 @@ public:
     [[nodiscard]] ItemList PinnedFolders() const;
     [[nodiscard]] ItemList ComputerFolders() const;
     [[nodiscard]] ItemList Drives() const;
+    // The folders of this PC without the drives. They never change.
+    [[nodiscard]] winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::IInspectable>
+    UserFolders() const;
+    // For places that are not in one of the lists.
+    [[nodiscard]] winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::IInspectable>
+    EntriesFor(const std::vector<PinnedFolder>& folders);
     // Whether the drives are also listed after the folders of this PC, and look like them.
     void ListDrivesAsFolders(bool isWanted);
 
@@ -60,8 +66,8 @@ private:
     void UpdateDriveFolders();
     static winrt::fire_and_forget ReadSpaceInBackground(
         winrt::weak_ref<SidebarViewModel> weakSelf,
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, Drive drive);
-    void ShowSpace(const Drive& drive, const slipway::Result<DriveSpace>& space);
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, slipway::Drive drive);
+    void ShowSpace(const slipway::Drive& drive, const slipway::Result<slipway::DriveSpace>& space);
 
     QuickAccessService& m_windowsQuickAccess;
     IconProvider& m_icons;
@@ -77,13 +83,13 @@ private:
     uint32_t m_computerFolderCount{};
     bool m_listsDrivesAsFolders{};
     ItemList m_drives;
-    std::vector<Drive> m_shownDrives;
+    std::vector<slipway::Drive> m_shownDrives;
     bool m_isDriveErrorReported{};
     std::wstring m_currentPath;
     bool m_isTakingOver{};
     winrt::event<ChangedHandler> m_layoutChanged;
     // An unreachable drive can take many seconds. It must not be asked again in the meantime.
-    std::vector<Drive> m_drivesBeingRead;
+    std::vector<slipway::Drive> m_drivesBeingRead;
 };
 
 } // namespace skerry

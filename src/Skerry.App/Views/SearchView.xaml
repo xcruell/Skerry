@@ -8,6 +8,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <TextBox
             x:Name="SearchBox"
@@ -26,6 +27,17 @@
             Visibility="Collapsed">
             <Image
                 x:Name="SubfoldersIcon"
+                Width="{StaticResource ToolbarIconSize}"
+                Height="{StaticResource ToolbarIconSize}" />
+        </ToggleButton>
+        <ToggleButton
+            x:Name="ContentsButton"
+            Grid.Column="2"
+            AllowFocusOnInteraction="False"
+            Style="{StaticResource ToolbarToggleStyle}"
+            Visibility="Collapsed">
+            <Image
+                x:Name="ContentsIcon"
                 Width="{StaticResource ToolbarIconSize}"
                 Height="{StaticResource ToolbarIconSize}" />
         </ToggleButton>

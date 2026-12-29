@@ -16,6 +16,53 @@
         <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
     </Style>
 
+    <!-- The name of a section, which opens a page. Lies on a SidebarSectionStyle and leaves its arrow free. -->
+    <Style x:Key="SidebarPageStyle" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+        <Setter Property="FontSize" Value="{StaticResource CaptionFontSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+        <Setter Property="Margin" Value="{StaticResource SidebarPageMargin}" />
+        <Setter Property="Padding" Value="{StaticResource SidebarSectionPadding}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid
+                        x:Name="Plate"
+                        Padding="{TemplateBinding Padding}"
+                        Background="Transparent"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Plate.Background" Value="{ThemeResource SurfaceHover}" />
+                                        <Setter Target="Name.Foreground" Value="{ThemeResource TextPrimary}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Plate.Background" Value="{ThemeResource SurfaceHover}" />
+                                        <Setter Target="Name.Foreground" Value="{ThemeResource TextPrimary}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter
+                            x:Name="Name"
+                            VerticalAlignment="Center"
+                            Content="{TemplateBinding Content}"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="SpaceBarStyle" TargetType="ProgressBar">
         <Setter Property="Maximum" Value="100" />
         <Setter Property="Foreground" Value="{ThemeResource Accent}" />

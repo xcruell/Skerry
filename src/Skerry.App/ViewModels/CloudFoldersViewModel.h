@@ -4,13 +4,13 @@
 
 #include "Slipway/Composition/ErrorReporter.h"
 #include "Composition/UserSettings.h"
-#include "FileSystem/DirectoryReader.h"
+#include "Slipway.Core/FileSystem/DirectoryReader.h"
 #include "FileSystem/DirectoryWatcher.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
 #include "ViewModels/CloudEntryViewModel.h"
 #include "ViewModels/FolderLooks.h"
-#include "ViewModels/HiddenEntries.h"
+#include "ViewModels/RememberedIds.h"
 
 namespace skerry
 {
@@ -26,7 +26,7 @@ public:
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::Windows::Foundation::IInspectable>;
     using ChangedHandler = winrt::delegate<>;
 
-    CloudFoldersViewModel(DirectoryReader reader, ThumbnailService& thumbnails, IconProvider& icons,
+    CloudFoldersViewModel(slipway::DirectoryReader reader, ThumbnailService& thumbnails, IconProvider& icons,
                           FolderLooks& looks, UserSettings& settings, slipway::ErrorReporter& errors);
     ~CloudFoldersViewModel();
 
@@ -42,6 +42,7 @@ public:
 
     // All services that were found, even those that the user does not want to see.
     [[nodiscard]] std::vector<PinnedFolder> Services() const;
+    [[nodiscard]] std::vector<PinnedFolder> WantedFolders() const;
     [[nodiscard]] bool IsWanted(const std::wstring& path) const;
     void Want(const std::wstring& path, bool isWanted);
 
@@ -59,7 +60,7 @@ private:
         PinnedFolder folder;
         bool isExpanded{};
         bool isLoading{};
-        std::optional<std::vector<FileItem>> content;
+        std::optional<std::vector<slipway::FileItem>> content;
         std::wstring problem;
         std::optional<DirectoryWatcher> watcher;
         std::stop_source loading;
@@ -67,7 +68,7 @@ private:
     struct Outcome
     {
         std::optional<slipway::Result<DirectoryWatcher>> watcher;
-        std::optional<slipway::Result<std::vector<FileItem>>> content;
+        std::optional<slipway::Result<std::vector<slipway::FileItem>>> content;
         std::exception_ptr unexpectedError;
     };
 
@@ -83,7 +84,7 @@ private:
     void Load(Service& service);
     static winrt::fire_and_forget LoadInBackground(
         winrt::weak_ref<CloudFoldersViewModel> weakSelf,
-        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, DirectoryReader reader,
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher, slipway::DirectoryReader reader,
         std::wstring path, std::stop_token stop, bool needsWatcher);
     void Finish(const std::wstring& path, Outcome outcome);
     void NoteChange(const std::wstring& path);
@@ -98,13 +99,13 @@ private:
                       const slipway::Result<std::shared_ptr<const Thumbnail>>& icon);
     void ShowIcons();
 
-    DirectoryReader m_reader;
+    slipway::DirectoryReader m_reader;
     ThumbnailService& m_thumbnails;
     IconProvider& m_icons;
     FolderLooks& m_looks;
     winrt::event_token m_looksChanged;
     UserSettings& m_settings;
-    HiddenEntries m_hidden;
+    RememberedIds m_hidden;
     slipway::ErrorReporter& m_errors;
     winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher;
     // Programs that synchronize change many files in a row.

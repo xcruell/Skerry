@@ -16,6 +16,7 @@
 #include "Views/HubRectangle.h"
 #include "Views/SystemOptionsDialog.h"
 #include "Websites/WebAddress.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -465,8 +466,8 @@ void HubView::ShowAddMenu()
     const auto addWidget = [&](const wchar_t* name, slipway::IconName icon, HubItemKind kind, HubSpan span) {
         add(name, icon, [kind, span](HubView& self) { self.m_hub->Add({.kind = kind, .span = span}); });
     };
-    add(texts.addFile(), Icon::File, [](HubView& self) { self.Choose(slipway::ChoiceKind::AnyFile); });
-    add(texts.addFolder(), Icon::Folder, [](HubView& self) { self.Choose(slipway::ChoiceKind::Folder); });
+    add(texts.addFile(), Icon::File, [](HubView& self) { self.ChooseFile(); });
+    add(texts.addFolder(), Icon::Folder, [](HubView& self) { self.ChooseFolder(); });
     add(texts.addWebsite(), Icon::Website, [](HubView& self) { self.AddWithDialog(HubItemKind::Website); });
     add(texts.addDesktop(), Icon::Desktop, [](HubView& self) { self.m_hub->AddDesktop(); });
     menu.AddSeparator();
@@ -487,7 +488,8 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     const HubItemKind kind = tile->kind;
     if (kind == HubItemKind::File || kind == HubItemKind::Folder || kind == HubItemKind::Website)
     {
-        menu.Add(Action(texts.open(), Icon::Open, [tile](HubView& self) { self.Open(*tile); }));
+        menu.Add(
+            Action(skerry::CurrentTexts().open(), Icon::Open, [tile](HubView& self) { self.Open(*tile); }));
     }
     if (kind == HubItemKind::Folder)
     {
@@ -518,7 +520,7 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
                 sizes.push_back(std::move(command));
             }
         }
-        menu.AddOptions(texts.size(), Icon::Tiles, {sizes});
+        menu.AddOptions(slipway::CurrentTexts().size(), Icon::Tiles, {sizes});
     }
     if (!IsWidget(kind))
     {
@@ -556,16 +558,27 @@ void HubView::ShowTileMenu(const Tile& tile, FrameworkElement const& owner,
     menu.Show(owner, position);
 }
 
-void HubView::Choose(slipway::ChoiceKind kind)
+void HubView::ChooseFile()
 {
-    m_services.chooser.Choose(kind, [hub = make_weak(m_hub), dispatcher = DispatcherQueue(),
-                                     &errors = m_errors](std::wstring path) {
-        slipway::PostToUiThread(dispatcher, [hub, &errors, path = std::move(path)] {
+    // A shortcut may have an icon and parameters that its target lacks.
+    m_services.chooser.ChooseFile(
+        {},
+        [hub = make_weak(m_hub)](const std::wstring& path) {
             if (const auto target = hub.get())
             {
-                errors.Guard(ErrorContext, [&] { target->AddPaths({path}); });
+                target->AddPaths({path});
             }
-        });
+        },
+        slipway::ShortcutChoice::Itself);
+}
+
+void HubView::ChooseFolder()
+{
+    m_services.chooser.ChooseFolder([hub = make_weak(m_hub)](const std::wstring& path) {
+        if (const auto target = hub.get())
+        {
+            target->AddPaths({path});
+        }
     });
 }
 

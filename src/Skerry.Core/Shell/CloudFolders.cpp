@@ -12,7 +12,7 @@
 #include <wil/token_helpers.h>
 
 #include "Slipway.Core/Domain/FolderPath.h"
-#include "FileSystem/DriveReader.h"
+#include "Slipway.Core/FileSystem/DriveReader.h"
 
 namespace skerry
 {
@@ -144,10 +144,10 @@ std::vector<PinnedFolder> FindCloudFolders()
 {
     constexpr const wchar_t* GoogleDrive = L"Google Drive";
     auto folders = ReadCloudRegistrations({});
-    for (const Drive& drive : ListDrives(false).drives)
+    for (const slipway::Drive& drive : slipway::ListDrives(false).drives)
     {
         // A drive that cannot be read, such as an empty card reader, has no name.
-        const auto space = ReadDriveSpace(drive);
+        const auto space = slipway::ReadDriveSpace(drive);
         if (space.HasValue() && space.Value().label == GoogleDrive)
         {
             Add(folders, GoogleDrive, drive.root);

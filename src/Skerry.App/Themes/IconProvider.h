@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Slipway/Composition/ErrorReporter.h"
-#include "Domain/FileItem.h"
+#include "Slipway.Core/Domain/FileItem.h"
 #include "Domain/FolderLook.h"
-#include "Shell/IconStore.h"
+#include "Slipway.Core/Platform/IconStore.h"
 #include "Slipway/Themes/IconProvider.h"
 #include "Themes/Icons.h"
 
@@ -15,29 +15,27 @@ class IconProvider : public slipway::IconProvider
 {
 public:
     // own contains the images that the user has added, and the icons of websites.
-    IconProvider(const IconStore& own, slipway::ErrorReporter& errors) noexcept;
+    IconProvider(const slipway::IconStore& own, slipway::ErrorReporter& errors) noexcept;
 
     // The icon for the type of a file. Null if Skerry has none, then the shell provides one.
-    [[nodiscard]] ImageSource ForFile(const FileItem& file);
+    [[nodiscard]] ImageSource ForFile(const slipway::FileItem& file);
+    // For lists that do not ask the shell. Never null.
+    [[nodiscard]] ImageSource ForEntry(const slipway::FileItem& entry);
     // The icon of a folder that the user has changed.
     [[nodiscard]] ImageSource ForFolder(const FolderLook& look);
     // An image that the user has added, or the icon of a website. Null if there is none with this name.
     [[nodiscard]] ImageSource ForOwnImage(const std::wstring& name);
     // Whether such an image is only black or white, so that it needs a background of its own.
     [[nodiscard]] bool NeedsPlate(const std::wstring& name);
-    // One of FolderSymbols.
-    [[nodiscard]] ImageSource ForSymbol(const std::wstring& symbol);
 
 private:
     [[nodiscard]] ImageSource Draw(const FolderLook& look);
     // Null if the image cannot be read.
     [[nodiscard]] ImageSource WithOutline(const std::wstring& name, const IconOutline& outline);
 
-    const IconStore& m_own;
+    const slipway::IconStore& m_own;
     slipway::ErrorReporter& m_errors;
 
-    // By path.
-    std::map<std::wstring, ImageSource, std::less<>> m_ownImages;
     // By path, color and width of the line.
     std::map<std::tuple<std::wstring, uint32_t, double>, ImageSource> m_outlined;
     // By path.

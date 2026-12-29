@@ -14,6 +14,7 @@ namespace skerry
 using winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer;
 using winrt::Microsoft::UI::Xaml::FrameworkElement;
 using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem;
+using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator;
 using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem;
 using winrt::Windows::Foundation::Point;
 
@@ -24,6 +25,40 @@ constexpr const wchar_t* ErrorContext = L"Context menu";
 // Most programs answer faster. A menu that appears later than this feels slow.
 constexpr std::chrono::milliseconds LongestWait{150};
 constexpr double IconSize = 20;
+// What acts on the selected entries. In the usual order, like the next one.
+constexpr std::pair<MenuEntry, slipway::CommandName> SelectionCommands[]{
+    {MenuEntry::Cut, CommandId::Cut},
+    {MenuEntry::Copy, CommandId::Copy},
+    {MenuEntry::Rename, CommandId::Rename},
+    {MenuEntry::Delete, CommandId::Delete},
+    {MenuEntry::Preview, CommandId::Preview},
+    {MenuEntry::CreateLink, CommandId::CreateLink},
+    {MenuEntry::PackAsZip, CommandId::PackAsZip},
+    {MenuEntry::Unpack, CommandId::Unpack},
+};
+// What acts on the entry, or the tile, that was clicked.
+constexpr std::pair<MenuEntry, slipway::CommandName> TargetCommands[]{
+    {MenuEntry::ShowInFolder, CommandId::ShowInFolder},
+    {MenuEntry::Open, CommandId::Open},
+    {MenuEntry::OpenInNewTab, CommandId::OpenInNewTab},
+    {MenuEntry::OpenBeside, CommandId::OpenBeside},
+    {MenuEntry::OpenInCalloo, CommandId::OpenInCalloo},
+    {MenuEntry::OpenInMirrie, CommandId::OpenInMirrie},
+    {MenuEntry::EditInTystie, CommandId::EditInTystie},
+    {MenuEntry::RunAsAdministrator, CommandId::RunAsAdministrator},
+    {MenuEntry::ShowTarget, CommandId::ShowTarget},
+    {MenuEntry::Eject, CommandId::Eject},
+    {MenuEntry::DisconnectDrive, CommandId::DisconnectDrive},
+    {MenuEntry::Pin, CommandId::Pin},
+    {MenuEntry::Pin, CommandId::Unpin},
+    {MenuEntry::AddToHub, CommandId::AddToHub},
+    {MenuEntry::ChangeLook, CommandId::ChangeLook},
+    {MenuEntry::CopyPath, CommandId::CopyPath},
+    {MenuEntry::StorageUse, CommandId::StorageUse},
+    {MenuEntry::FindDuplicates, CommandId::FindDuplicates},
+    {MenuEntry::CompareFolders, CommandId::CompareFolders},
+    {MenuEntry::Properties, CommandId::Properties},
+};
 
 winrt::Windows::Graphics::PointInt32 ScreenPosition(FrameworkElement const& owner,
                                                     std::optional<Point> position)
@@ -74,9 +109,11 @@ class OpeningMenu : public winrt::implements<OpeningMenu, winrt::Windows::Founda
 {
 public:
     OpeningMenu(ContextMenuKind kind, ContextMenu::Services& services, const CommandRegistry& commands,
-                ActionTarget target, FrameworkElement const& owner, std::optional<Point> position)
+                ActionTarget target, bool isExtended, FrameworkElement const& owner,
+                std::optional<Point> position)
         : m_kind{kind}, m_services{services}, m_commands{commands}, m_target{std::move(target)},
-          m_owner{owner}, m_position{position}, m_menu{services.icons, services.errors}
+          m_isExtended{isExtended}, m_owner{owner}, m_position{position},
+          m_menu{services.icons, services.errors}
     {
     }
 
@@ -92,9 +129,7 @@ public:
     {
         if (m_kind == ContextMenuKind::Entries)
         {
-            m_menu.AddQuickActions({Find(CommandId::Cut), Find(CommandId::Copy), Find(CommandId::Rename),
-                                    Find(CommandId::Delete)});
-            m_menu.Append(slipway::CommandMenu::CreateSeparator());
+            AddQuickActions();
         }
         m_first = m_menu.Size();
         AddOwnEntries();
@@ -174,6 +209,39 @@ private:
         }
     }
 
+    [[nodiscard]] slipway::Command QuickCommand(MenuEntry entry) const
+    {
+        const auto hasEntry = [entry](const auto& command) { return command.first == entry; };
+        const auto selection = std::ranges::find_if(SelectionCommands, hasEntry);
+        if (selection != std::end(SelectionCommands))
+        {
+            return Find(selection->second);
+        }
+        // Pinning has two commands, of which one is possible at a time.
+        std::optional<slipway::Command> found;
+        for (const auto& [own, id] : TargetCommands)
+        {
+            if (own == entry && !(found && found->canExecute()))
+            {
+                found = ForTarget(id);
+            }
+        }
+        FAIL_FAST_IF(!found);
+        return *found;
+    }
+
+    void AddQuickActions()
+    {
+        std::vector<slipway::Command> commands;
+        std::ranges::transform(m_services.options.QuickEntries(), std::back_inserter(commands),
+                               [this](MenuEntry entry) { return QuickCommand(entry); });
+        if (m_services.options.ShowsQuickEntries() && !commands.empty())
+        {
+            m_menu.AddQuickActions(commands);
+            m_menu.Append(slipway::CommandMenu::CreateSeparator());
+        }
+    }
+
     void AddOwnEntries()
     {
         const Texts& texts = CurrentTexts();
@@ -196,7 +264,8 @@ private:
                 AddOwn(MenuEntry::View,
                        m_menu.CreateOptions(texts.view(), Icon::View,
                                             {{Find(CommandId::ViewTiles), Find(CommandId::ViewList),
-                                              Find(CommandId::ViewDetails)}}));
+                                              Find(CommandId::ViewDetails)},
+                                             {Find(CommandId::ShowHiddenFiles)}}));
             }
             if (IsWanted(MenuEntry::Sort))
             {
@@ -210,35 +279,44 @@ private:
         }
         if (m_kind == ContextMenuKind::Entries)
         {
-            AddCommand(MenuEntry::ShowInFolder, ForTarget(CommandId::ShowInFolder));
-            AddCommand(MenuEntry::Preview, Find(CommandId::Preview));
-            AddCommand(MenuEntry::CreateLink, Find(CommandId::CreateLink));
-            AddCommand(MenuEntry::PackAsZip, Find(CommandId::PackAsZip));
-            AddCommand(MenuEntry::Unpack, Find(CommandId::Unpack));
+            for (const auto& [entry, id] : SelectionCommands)
+            {
+                AddCommand(entry, Find(id));
+            }
             // For a single entry, it would mean the whole folder.
             if (m_target.paths.size() > 1)
             {
                 AddCommand(MenuEntry::BulkRename, Find(CommandId::BulkRename));
             }
         }
-        for (const auto& [entry, id] :
-             {std::pair{MenuEntry::Open, CommandId::Open},
-              std::pair{MenuEntry::OpenInNewTab, CommandId::OpenInNewTab},
-              std::pair{MenuEntry::OpenBeside, CommandId::OpenBeside},
-              std::pair{MenuEntry::OpenInCalloo, CommandId::OpenInCalloo},
-              std::pair{MenuEntry::EditInTystie, CommandId::EditInTystie},
-              std::pair{MenuEntry::RunAsAdministrator, CommandId::RunAsAdministrator},
-              std::pair{MenuEntry::ShowTarget, CommandId::ShowTarget},
-              std::pair{MenuEntry::OpenTerminal, CommandId::OpenTerminal},
-              std::pair{MenuEntry::Pin, CommandId::Pin}, std::pair{MenuEntry::Pin, CommandId::Unpin},
-              std::pair{MenuEntry::AddToHub, CommandId::AddToHub},
-              std::pair{MenuEntry::ChangeLook, CommandId::ChangeLook},
-              std::pair{MenuEntry::CopyPath, CommandId::CopyPath},
-              std::pair{MenuEntry::Properties, CommandId::Properties}})
+        for (const auto& [entry, id] : TargetCommands)
         {
             AddCommand(entry, ForTarget(id));
         }
+        AddTerminals();
         AddPrograms();
+    }
+
+    void AddTerminals()
+    {
+        const slipway::Command open = ForTarget(CommandId::OpenTerminal);
+        if (!IsWanted(MenuEntry::OpenTerminal) || !open.canExecute())
+        {
+            return;
+        }
+        const MenuFlyoutSubItem group = m_menu.CreateGroup(open.name, m_services.icons.Get(Icon::Terminal));
+        std::vector<Terminal> terminals{Terminal::CommandPrompt, Terminal::PowerShell};
+        // It cannot be told the folder safely when it runs as administrator.
+        if (!m_isExtended && HasWindowsTerminal())
+        {
+            terminals.push_back(Terminal::WindowsTerminal);
+        }
+        for (const Terminal terminal : terminals)
+        {
+            group.Items().Append(
+                m_menu.CreateEntry(m_commands.ForTerminal(terminal, m_isExtended, m_target)));
+        }
+        AddOwn(MenuEntry::OpenTerminal, group);
     }
 
     void AddNewFiles()
@@ -370,61 +448,93 @@ private:
                                    .isChecked = [] { return false; }});
     }
 
-    struct Part
+    void AppendEntry(std::vector<slipway::CommandMenu::Element>& elements,
+                     const MenuOptions::Listed& entry) const
     {
-        slipway::CommandMenu::Element element;
-        // Empty for other programs.
-        std::optional<int> group;
-    };
-
-    [[nodiscard]] std::vector<Part> FindParts() const
-    {
-        const std::wstring kind = KindOf(m_target);
-        std::vector<Part> parts;
-        for (const MenuOptions::Listed& entry : m_services.options.All())
+        const auto& known = entry.own ? m_own : m_foreign;
+        if (const auto found = known.find(entry.id); found != known.end())
         {
-            const auto& known = entry.own ? m_own : m_foreign;
-            if (const auto found = known.find(entry.id); found != known.end())
-            {
-                for (const slipway::CommandMenu::Element& element : found->second)
-                {
-                    parts.push_back({element, entry.own ? std::optional{entry.own->group} : std::nullopt});
-                }
-            }
-            else if (!entry.own && m_waitsForForeign && m_services.options.IsVisible(entry.id) &&
-                     std::ranges::find(entry.targets, kind) != entry.targets.end())
-            {
-                parts.push_back({CreatePlaceholder(entry), std::nullopt});
-            }
+            elements.insert(elements.end(), found->second.begin(), found->second.end());
         }
-        return parts;
+        else if (!entry.own && m_waitsForForeign && m_services.options.IsVisible(entry.id) &&
+                 std::ranges::find(entry.targets, KindOf(m_target)) != entry.targets.end())
+        {
+            elements.push_back(CreatePlaceholder(entry));
+        }
+    }
+
+    // One line between entries is enough, and none belongs to the ends.
+    static void AppendSeparator(std::vector<slipway::CommandMenu::Element>& elements)
+    {
+        if (!elements.empty() && !elements.back().try_as<MenuFlyoutSeparator>())
+        {
+            elements.push_back(slipway::CommandMenu::CreateSeparator());
+        }
+    }
+
+    static void TrimSeparator(std::vector<slipway::CommandMenu::Element>& elements)
+    {
+        if (!elements.empty() && elements.back().try_as<MenuFlyoutSeparator>())
+        {
+            elements.pop_back();
+        }
+    }
+
+    // A group of the user. It stays the same while the menu is open.
+    void AppendGroup(std::vector<slipway::CommandMenu::Element>& elements, const std::wstring& id,
+                     std::vector<slipway::CommandMenu::Element> children)
+    {
+        TrimSeparator(children);
+        if (children.empty())
+        {
+            return;
+        }
+        auto [found, isNew] = m_groups.try_emplace(id, nullptr);
+        if (isNew)
+        {
+            found->second =
+                m_menu.CreateGroup(m_services.options.GroupName(id), m_services.icons.Get(Icon::MenuGroup));
+        }
+        const auto items = found->second.Items();
+        items.Clear();
+        for (const slipway::CommandMenu::Element& child : children)
+        {
+            items.Append(child);
+        }
+        elements.push_back(found->second);
     }
 
     void Arrange()
     {
-        std::vector<Part> parts = FindParts();
-        // Those that the user has moved between the own ones belong to what follows.
-        std::optional<int> following;
-        for (Part& part : parts | std::views::reverse)
+        std::map<std::wstring, MenuOptions::Listed> entries;
+        for (MenuOptions::Listed& entry : m_services.options.All())
         {
-            if (part.group)
-            {
-                following = part.group;
-            }
-            else
-            {
-                part.group = following;
-            }
+            entries.emplace(entry.id, std::move(entry));
         }
         std::vector<slipway::CommandMenu::Element> elements;
-        for (size_t index = 0; index < parts.size(); ++index)
+        std::vector<slipway::CommandMenu::Element> children;
+        std::vector<slipway::CommandMenu::Element>* current = &elements;
+        for (const MenuItem& item : m_services.options.Layout())
         {
-            if (index > 0 && parts[index].group != parts[index - 1].group)
+            switch (item.kind)
             {
-                elements.push_back(slipway::CommandMenu::CreateSeparator());
+            case MenuItemKind::Entry:
+                AppendEntry(*current, entries.at(item.id));
+                break;
+            case MenuItemKind::Separator:
+                AppendSeparator(*current);
+                break;
+            case MenuItemKind::GroupStart:
+                children.clear();
+                current = &children;
+                break;
+            case MenuItemKind::GroupEnd:
+                current = &elements;
+                AppendGroup(elements, item.id, std::move(children));
+                break;
             }
-            elements.push_back(parts[index].element);
         }
+        TrimSeparator(elements);
         if (!elements.empty())
         {
             elements.push_back(m_classicSeparator);
@@ -452,6 +562,8 @@ private:
     ContextMenu::Services& m_services;
     const CommandRegistry& m_commands;
     ActionTarget m_target;
+    // The user has held the shift key.
+    bool m_isExtended;
     FrameworkElement m_owner;
     std::optional<Point> m_position;
     slipway::CommandMenu m_menu;
@@ -460,6 +572,7 @@ private:
     // By id. One id may stand for several entries.
     std::map<std::wstring, std::vector<slipway::CommandMenu::Element>> m_own;
     std::map<std::wstring, std::vector<slipway::CommandMenu::Element>> m_foreign;
+    std::map<std::wstring, MenuFlyoutSubItem> m_groups;
     slipway::CommandMenu::Element m_classicMenu{nullptr};
     slipway::CommandMenu::Element m_classicSeparator{nullptr};
     // How many answers from other threads are still to come.
@@ -481,7 +594,9 @@ void ContextMenu::Show(ContextMenuKind kind, const CommandRegistry& commands, Ac
                        FrameworkElement const& owner, std::optional<Point> position)
 {
     target.menuPosition = ScreenPosition(owner, position);
-    m_menu = winrt::make_self<OpeningMenu>(kind, m_services, commands, std::move(target), owner, position);
+    const bool isExtended = GetKeyState(VK_SHIFT) < 0;
+    m_menu = winrt::make_self<OpeningMenu>(kind, m_services, commands, std::move(target), isExtended, owner,
+                                           position);
     m_menu->Begin();
 }
 

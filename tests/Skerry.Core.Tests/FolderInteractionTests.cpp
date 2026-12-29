@@ -10,7 +10,7 @@
 #include "Domain/EntryGrid.h"
 #include "Slipway.Core/Domain/FileName.h"
 #include "Domain/PathMap.h"
-#include "Domain/TypeAhead.h"
+#include "Slipway.Core/Domain/TypeAhead.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -168,8 +168,8 @@ TEST_CLASS(TypeAheadTests)
 public:
     static constexpr std::array Names{L"Apple", L"Banana", L"Berry", L"birch", L"Öl"};
 
-    TypeAhead typing;
-    TypeAhead::Time now{};
+    slipway::TypeAhead typing;
+    slipway::TypeAhead::Time now{};
 
     std::optional<int> Type(wchar_t letter, int current)
     {
@@ -196,7 +196,7 @@ public:
     {
         Assert::IsTrue(Type(L'b', -1) == 1);
         Assert::IsTrue(typing.IsTyping(now));
-        now += TypeAhead::Pause + std::chrono::milliseconds{1};
+        now += slipway::TypeAhead::Pause + std::chrono::milliseconds{1};
         Assert::IsFalse(typing.IsTyping(now));
         Assert::IsTrue(Type(L'a', 1) == 0);
     }
@@ -227,6 +227,26 @@ public:
     {
         Assert::IsTrue(ChooseDropAction({L"C:\\a\\x"}, L"C:\\b", true, false) == DropAction::Copy);
         Assert::IsTrue(ChooseDropAction({L"C:\\a\\x"}, L"D:\\b", false, true) == DropAction::Move);
+    }
+
+    TEST_METHOD(TheHabitOfTheUserComesFirst)
+    {
+        for (const wchar_t* folder : {L"C:\\b", L"D:\\b"})
+        {
+            const std::vector<std::wstring> paths{L"C:\\a\\x"};
+            Assert::IsTrue(ChooseDropAction(paths, folder, false, false, DropHabit::Move) ==
+                           DropAction::Move);
+            Assert::IsTrue(ChooseDropAction(paths, folder, false, true, DropHabit::Move) == DropAction::Copy);
+            Assert::IsTrue(ChooseDropAction(paths, folder, true, false, DropHabit::Move) == DropAction::Copy);
+            Assert::IsTrue(ChooseDropAction(paths, folder, false, false, DropHabit::Copy) ==
+                           DropAction::Copy);
+            Assert::IsTrue(ChooseDropAction(paths, folder, false, true, DropHabit::Copy) == DropAction::Move);
+        }
+        // Not even a copy, unless the user wants it with Ctrl.
+        Assert::IsTrue(ChooseDropAction({L"C:\\a\\x"}, L"C:\\a", false, false, DropHabit::Copy) ==
+                       DropAction::None);
+        Assert::IsTrue(ChooseDropAction({L"\\\\nas\\data"}, L"C:\\a", false, false, DropHabit::Move) ==
+                       DropAction::Copy);
     }
 
     TEST_METHOD(RefusesAFolderInItself)

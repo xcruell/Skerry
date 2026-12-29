@@ -2,6 +2,7 @@
 #include "Views/PropertiesDialog.h"
 
 #include "Domain/FileItemFormatter.h"
+#include "Slipway.Core/Domain/FileTime.h"
 #include "Language/Texts.h"
 #include "Slipway.Core/Domain/FileSize.h"
 #include "Slipway.Core/Domain/FolderPath.h"
@@ -75,10 +76,10 @@ public:
             Show(AddRow(texts.location()), folder);
         }
         m_linkTarget = AddRow(texts.linkTarget());
-        m_size = AddRow(texts.size());
+        m_size = AddRow(slipway::CurrentTexts().size());
         m_counts = AddRow(texts.content());
         m_created = AddRow(texts.created());
-        m_modified = AddRow(texts.modified());
+        m_modified = AddRow(slipway::CurrentTexts().modified());
         m_accessed = AddRow(texts.accessed());
 
         m_dialog = slipway::BuildDialog(
@@ -182,9 +183,9 @@ private:
             return;
         }
         const EntryDetails& entry = facts.entries.front();
-        Show(m_created, FormatTime(entry.created));
-        Show(m_modified, FormatTime(entry.item.modified));
-        Show(m_accessed, FormatTime(entry.accessed));
+        Show(m_created, slipway::FormatTime(entry.created));
+        Show(m_modified, slipway::FormatTime(entry.item.modified));
+        Show(m_accessed, slipway::FormatTime(entry.accessed));
         if (entry.item.isFolder)
         {
             Show(m_size, texts.counting());

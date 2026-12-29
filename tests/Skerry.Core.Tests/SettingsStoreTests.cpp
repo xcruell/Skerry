@@ -43,8 +43,11 @@ public:
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
         const Settings settings = SettingsStore{folder.Path() / L"settings.json"}.Load().Value();
+        const Settings expected = Settings::AtFirstStart();
         Assert::IsTrue(settings.shared.colorStyle.empty());
-        Assert::IsTrue(settings.shared.appearance == slipway::Appearance::System);
+        Assert::IsTrue(settings.shared.appearance == expected.shared.appearance);
+        Assert::AreEqual(expected.shared.backgroundImage, settings.shared.backgroundImage);
+        Assert::AreEqual(expected.shared.standard.scrollSpeed, settings.shared.standard.scrollSpeed);
     }
 
     TEST_METHOD(SavedSettingsAreLoadedAgain)
@@ -92,8 +95,10 @@ public:
         Assert::IsTrue(settings.remembersArrangements && settings.restoresTabs);
         Assert::IsFalse(settings.playsPreviewAtOnce);
         settings.remembersArrangements = false;
-        settings.arrangement = {ViewMode::List, {SortKey::Size, true}};
-        settings.folderArrangements = {{L"C:\\Bücher", {ViewMode::Details, {SortKey::Modified, true}}}};
+        settings.insideDrop = DropHabit::Copy;
+        settings.arrangement = {ViewMode::List, {slipway::SortKey::Size, true}};
+        settings.folderArrangements = {
+            {L"C:\\Bücher", {ViewMode::Details, {slipway::SortKey::Modified, true}}}};
         settings.folderLooks = {{L"D:\\a", {.color = 0x12AB34, .symbol = L"star"}},
                                 {L"D:\\b", {.image = L"D:\\b.png"}},
                                 {L"D:\\c", {.image = L"c.png", .outline = IconOutline{0x102030, 0.08}}},
@@ -101,6 +106,7 @@ public:
         Assert::IsFalse(store.Save(settings).has_value());
         const Settings loaded = store.Load().Value();
         Assert::IsFalse(loaded.remembersArrangements);
+        Assert::IsTrue(loaded.insideDrop == DropHabit::Copy);
         Assert::IsTrue(loaded.arrangement == settings.arrangement);
         Assert::IsTrue(loaded.folderArrangements == settings.folderArrangements);
         Assert::IsTrue(loaded.folderLooks == settings.folderLooks);
@@ -115,6 +121,34 @@ public:
         Assert::IsTrue(settings.shared.isFirstStart);
         Assert::IsFalse(store.Save(settings).has_value());
         Assert::IsFalse(store.Load().Value().shared.isFirstStart);
+    }
+
+    TEST_METHOD(TheLookOfTheFirstStartStays)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const SettingsStore store{folder.Path() / L"settings.json"};
+        const Settings first = store.Load().Value();
+        Assert::IsTrue(first.shared.appearance == slipway::Appearance::Dark);
+        Assert::IsFalse(first.shared.backgroundImage.empty());
+        Assert::IsFalse(store.Save(first).has_value());
+        const Settings second = store.Load().Value();
+        Assert::IsTrue(second.shared.appearance == first.shared.appearance);
+        Assert::IsTrue(second.shared.backgroundArea == first.shared.backgroundArea);
+        Assert::AreEqual(first.shared.backgroundImage, second.shared.backgroundImage);
+        Assert::IsTrue(second.hiddenParts == first.hiddenParts);
+    }
+
+    TEST_METHOD(ExistingSettingsKeepTheirLook)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto path = folder.Path() / L"settings.json";
+        WriteAll(path, "{}");
+        const Settings settings = SettingsStore{path}.Load().Value();
+        Assert::IsTrue(settings.shared.appearance == slipway::Appearance::System);
+        Assert::IsTrue(settings.shared.backgroundImage.empty());
+        Assert::IsTrue(settings.hiddenParts.empty());
     }
 
     TEST_METHOD(OutsideDropIsLoadedAgain)
@@ -251,20 +285,28 @@ public:
         Assert::IsFalse(standard.rowScale || standard.rowSpacing || standard.sidebarScale);
         Assert::IsFalse(standard.shared.usesRandomColorStyle);
         Assert::IsTrue(standard.searchesSubfolders);
+        Assert::IsFalse(standard.searchesContents || standard.showsHiddenFiles);
+        Assert::IsTrue(standard.tintsColumns && !standard.showsEntryLines);
 
         Assert::IsFalse(store
                             .Save({.shared = {.theme = L"glass",
                                               .usesRandomColorStyle = true,
                                               .expandedSections = {L"sizes"}},
                                    .searchesSubfolders = false,
+                                   .searchesContents = true,
+                                   .showsHiddenFiles = true,
                                    .rowScale = 1.25,
                                    .rowSpacing = 4,
+                                   .tintsColumns = false,
+                                   .showsEntryLines = true,
                                    .sidebarScale = 0.8})
                             .has_value());
         const Settings loaded = store.Load().Value();
         Assert::AreEqual(L"glass", loaded.shared.theme.c_str());
         Assert::IsTrue(loaded.shared.usesRandomColorStyle);
         Assert::IsFalse(loaded.searchesSubfolders);
+        Assert::IsTrue(loaded.searchesContents && loaded.showsHiddenFiles);
+        Assert::IsTrue(!loaded.tintsColumns && loaded.showsEntryLines);
         Assert::AreEqual(1.25, loaded.rowScale.value());
         Assert::AreEqual(4.0, loaded.rowSpacing.value());
         Assert::AreEqual(0.8, loaded.sidebarScale.value());
@@ -277,6 +319,24 @@ public:
         WriteAll(path, R"({"randomColorStyle":"true","rowScale":false})");
         Assert::IsFalse(store.Load().Value().shared.usesRandomColorStyle);
         Assert::IsFalse(store.Load().Value().rowScale.has_value());
+    }
+
+    TEST_METHOD(QuickMenuEntriesCanAllBeRemoved)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const auto path = folder.Path() / L"settings.json";
+        const SettingsStore store{path};
+        using Ids = std::vector<std::wstring>;
+        // Of an older version, which had the same four for everyone.
+        WriteAll(path, R"({"scrollSpeed":1})");
+        Assert::IsTrue(store.Load().Value().quickMenuEntries == Ids{L"cut", L"copy", L"rename", L"delete"});
+
+        for (const Ids& chosen : {Ids{L"properties", L"copy"}, Ids{}})
+        {
+            Assert::IsFalse(store.Save({.quickMenuEntries = chosen}).has_value());
+            Assert::IsTrue(store.Load().Value().quickMenuEntries == chosen);
+        }
     }
 
     TEST_METHOD(ScrollSpeedAndMenuEntriesAreLoadedAgain)
@@ -298,6 +358,28 @@ public:
         Assert::IsTrue(store.Load().Value().hiddenMenuEntries.empty());
     }
 
+    TEST_METHOD(RenameProfilesAreLoadedAgain)
+    {
+        const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
+        const TestFolder folder;
+        const SettingsStore store{folder.Path() / L"settings.json"};
+        const std::vector<RenameProfile> profiles{
+            {L"Fotos",
+             {.words = {{L"DSC_ IMG_ P10", true}},
+              .numbering = {{12, L"Urlaub 01", RenameRules::NumberPlace::InsteadOfName, L" - "}}}},
+            {L"Texturen",
+             {.replacement = {{L" ", L"_", false}},
+              .characters = {{RenameRules::Part::Before, 3, 5}},
+              .insertion = {{L" neu ", RenameRules::InsertPlace::After, 4}},
+              .order = {RenameRules::Kind::Numbering, RenameRules::Kind::Insertion, RenameRules::Kind::Words,
+                        RenameRules::Kind::Characters, RenameRules::Kind::Replacement}}},
+        };
+        Assert::IsFalse(store.Save({.renameProfiles = profiles}).has_value());
+        Assert::IsTrue(store.Load().Value().renameProfiles == profiles);
+        Assert::IsFalse(store.Save({}).has_value());
+        Assert::IsTrue(store.Load().Value().renameProfiles.empty());
+    }
+
     TEST_METHOD(ImageAndHiddenPartsAreLoadedAgain)
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
@@ -312,7 +394,8 @@ public:
                                               .backgroundArea = slipway::ImageArea::Content,
                                               .backgroundOpacity = 0.5,
                                               .glassClarity = 0.25,
-                                              .glassBlur = 1.5},
+                                              .glassBlur = 1.5,
+                                              .chooserFolder = L"C:\\Songs"},
                                    .playsPreviewAtOnce = true,
                                    .loadsWebsiteIcons = false,
                                    .suggestsWebsiteNames = false,
@@ -340,6 +423,7 @@ public:
         Assert::IsTrue(loaded.shared.backgroundArea == slipway::ImageArea::Content);
         Assert::AreEqual(0.5, loaded.shared.backgroundOpacity.value());
         Assert::AreEqual(0.25, loaded.shared.glassClarity.value());
+        Assert::AreEqual(L"C:\\Songs", loaded.shared.chooserFolder.c_str());
         Assert::AreEqual(1.5, loaded.shared.glassBlur.value());
     }
 

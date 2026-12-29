@@ -8,6 +8,7 @@
 #include "Slipway.Core/Domain/FileError.h"
 #include "Slipway.Core/Platform/ShellThread.h"
 #include "Shell/ProgramChoices.h"
+#include "Shell/Terminal.h"
 
 namespace skerry
 {
@@ -29,14 +30,15 @@ public:
     void OpenWith(std::wstring path, std::wstring programId, FailureHandler onFailure);
     // Starts a program with all of the files at once.
     void OpenIn(std::filesystem::path program, std::vector<std::wstring> paths, FailureHandler onFailure);
+    // In a Skerry of its own.
+    void OpenInNewWindow(std::wstring folder, FailureHandler onFailure);
     // found runs on the shell thread, too.
     void FindPrograms(std::wstring path, int iconSize, std::function<void(std::vector<ProgramChoice>)> found);
     // Where a shortcut leads to. found runs on the shell thread, too.
     void FindTarget(std::wstring link, std::function<void(std::wstring)> found, FailureHandler onFailure);
     // Windows asks the user for permission.
     void RunAsAdministrator(std::wstring path, FailureHandler onFailure);
-    // Windows Terminal, or PowerShell where it is not installed.
-    void OpenTerminal(std::wstring folder, FailureHandler onFailure);
+    void OpenTerminal(Terminal terminal, std::wstring folder, bool asAdministrator, FailureHandler onFailure);
     // Common properties if there are several paths. All must lie in the same folder.
     void ShowProperties(std::vector<std::wstring> paths, FailureHandler onFailure);
 

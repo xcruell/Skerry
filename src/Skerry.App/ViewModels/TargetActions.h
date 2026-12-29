@@ -2,12 +2,14 @@
 
 #include <winrt/Windows.Graphics.h>
 
+#include "Shell/DriveConnections.h"
 #include "Shell/ForeignMenu.h"
 #include "Shell/ShellContextMenu.h"
 #include "Shell/SiblingPrograms.h"
 #include "ViewModels/EntryProperties.h"
 #include "ViewModels/FolderViewModel.h"
 #include "ViewModels/HubViewModel.h"
+#include "ViewModels/PageRequests.h"
 #include "ViewModels/SidebarViewModel.h"
 
 namespace skerry
@@ -21,6 +23,8 @@ struct ActionTarget
     std::vector<std::wstring> paths;
     // There is exactly one path, and it is a folder.
     bool isFolder{};
+    // All of several paths are folders.
+    bool areFolders{};
     // The empty area inside of the open folder.
     bool isBackground{};
     // In pixels of the screen. Only while a menu is open.
@@ -33,19 +37,26 @@ class TargetActions
 public:
     TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
                   FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
-                  EntryProperties& properties, FileLauncher& launcher, ShellContextMenu& classicMenu,
-                  ForeignMenu& foreignMenu);
+                  EntryProperties& properties, FileLauncher& launcher, DriveConnections& connections,
+                  ShellContextMenu& classicMenu, ForeignMenu& foreignMenu,
+                  std::shared_ptr<const PageRequests> pages);
 
     [[nodiscard]] bool CanOpen(const ActionTarget& target) const;
     [[nodiscard]] bool CanShowInFolder(const ActionTarget& target) const;
     [[nodiscard]] bool IsLink(const ActionTarget& target) const;
     [[nodiscard]] bool IsProgram(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenTerminal(const ActionTarget& target) const;
+    [[nodiscard]] bool CanMeasure(const ActionTarget& target) const;
+    // Two folders, or the two halves of a split view.
+    [[nodiscard]] bool CanCompare(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenInNewTab(const ActionTarget& target) const;
     [[nodiscard]] bool CanOpenWith(const ActionTarget& target) const;
     // Only if the program is there.
     [[nodiscard]] bool CanOpenInCalloo(const ActionTarget& target) const;
+    [[nodiscard]] bool CanOpenInMirrie(const ActionTarget& target) const;
     [[nodiscard]] bool CanEditInTystie(const ActionTarget& target) const;
+    [[nodiscard]] bool CanEject(const ActionTarget& target) const;
+    [[nodiscard]] bool CanDisconnect(const ActionTarget& target) const;
     [[nodiscard]] bool CanPin(const ActionTarget& target) const;
     [[nodiscard]] bool CanUnpin(const ActionTarget& target) const;
     [[nodiscard]] bool CanAddToHub(const ActionTarget& target) const;
@@ -62,9 +73,34 @@ public:
     void ShowTarget(const ActionTarget& target) const;
     void RunAsAdministrator(const ActionTarget& target) const;
     void OpenInCalloo(const ActionTarget& target) const;
+    void OpenInMirrie(const ActionTarget& target) const;
     void EditInTystie(const ActionTarget& target) const;
+    // Windows Terminal, or PowerShell where it is not installed.
     void OpenTerminal(const ActionTarget& target) const;
+    void OpenThisTerminal(const ActionTarget& target, Terminal terminal, bool asAdministrator) const;
+    // For all drives together.
+    void OpenRecycleBin() const;
+    void ShowThisPc() const;
+    // Both leave the drive first.
+    void Eject(const ActionTarget& target) const;
+    void Disconnect(const ActionTarget& target) const;
+    void ConnectNetworkDrive() const;
+    // Shows what takes up the space in a folder or drive.
+    void Measure(const ActionTarget& target) const;
+    void FindDuplicates(const ActionTarget& target) const;
+    void Compare(const ActionTarget& target) const;
+
+    struct Place
+    {
+        std::wstring name;
+        std::wstring path;
+        winrt::Microsoft::UI::Xaml::Media::ImageSource icon;
+    };
+    // The folders of the user, and the drives.
+    [[nodiscard]] std::vector<Place> UserFolders() const;
+    [[nodiscard]] std::vector<Place> Drives() const;
     void OpenInNewTab(const ActionTarget& target) const;
+    void OpenInNewWindow(const ActionTarget& target) const;
     void OpenBeside(const ActionTarget& target) const;
     void OpenWith(const ActionTarget& target) const;
     void OpenWithProgram(const ActionTarget& target, const std::wstring& programId) const;
@@ -84,6 +120,10 @@ public:
     void ShowClassicMenu(const ActionTarget& target) const;
 
 private:
+    // Runs action with the parsed folders, or tells the user why one of them is none.
+    void WithFolders(
+        const std::vector<std::wstring>& paths,
+        const std::function<void(const std::vector<slipway::FolderPath>& folders)>& action) const;
     [[nodiscard]] bool CanOpenIn(const SiblingProgram& program, const ActionTarget& target) const;
     void OpenIn(const SiblingProgram& program, const ActionTarget& target) const;
 
@@ -94,8 +134,10 @@ private:
     winrt::com_ptr<HubViewModel> m_hub;
     EntryProperties& m_properties;
     FileLauncher& m_launcher;
+    DriveConnections& m_connections;
     ShellContextMenu& m_classicMenu;
     ForeignMenu& m_foreignMenu;
+    std::shared_ptr<const PageRequests> m_pages;
 };
 
 } // namespace skerry

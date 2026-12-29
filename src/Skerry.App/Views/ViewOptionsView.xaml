@@ -7,6 +7,8 @@
         <TextBlock x:Name="ModeHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <StackPanel x:Name="ModeChoices" Orientation="Horizontal" />
         <StackPanel x:Name="SizeSliders" Margin="{StaticResource SettingsContentMargin}" />
+        <!-- Only for the list and the details. -->
+        <StackPanel x:Name="RowSwitches" />
         <TextBlock x:Name="SortHeading" Style="{StaticResource SidebarHeadingStyle}" />
         <VariableSizedWrapGrid
             x:Name="SortChoices"

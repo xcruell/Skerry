@@ -38,7 +38,7 @@ PermittedOperation(winrt::Microsoft::UI::Xaml::DragEventArgs const& args,
 // Shows that the files cannot be dropped here. Without this, the caption of the last target would stay.
 void RefuseDrop(winrt::Microsoft::UI::Xaml::DragEventArgs const& args);
 
-// Copies or moves the files into folder. Drive and keys decide which, as in the Windows Explorer.
+// Copies or moves the files into folder. The habit of the user and the keys decide which.
 [[nodiscard]] std::optional<DropOffer> OfferFolder(winrt::Microsoft::UI::Xaml::DragEventArgs const& args,
                                                    const DraggedFiles& files, const std::wstring& folder,
                                                    std::wstring_view folderName,

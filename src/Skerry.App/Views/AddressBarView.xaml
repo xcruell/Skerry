@@ -29,12 +29,20 @@
                 VerticalAlignment="Stretch"
                 Background="Transparent"
                 Style="{StaticResource IconButtonStyle}" />
-            <Border x:Name="CrumbHost" Margin="{StaticResource CrumbsMargin}">
-                <StackPanel
-                    x:Name="Crumbs"
-                    HorizontalAlignment="Left"
-                    Orientation="Horizontal" />
-            </Border>
+            <Grid Margin="{StaticResource CrumbsMargin}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- Leads to the desktop, the drives and so on. -->
+                <Button x:Name="PlacesButton" Style="{StaticResource CrumbArrowStyle}" />
+                <Border x:Name="CrumbHost" Grid.Column="1">
+                    <StackPanel
+                        x:Name="Crumbs"
+                        HorizontalAlignment="Left"
+                        Orientation="Horizontal" />
+                </Border>
+            </Grid>
             <Canvas IsHitTestVisible="False">
                 <Border
                     x:Name="DropFrame"

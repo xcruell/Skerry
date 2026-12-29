@@ -6,7 +6,7 @@
 
 #include "Slipway.Core/Domain/Result.h"
 #include "Slipway.Core/Platform/ShellThread.h"
-#include "Shell/IconStore.h"
+#include "Slipway.Core/Platform/IconStore.h"
 #include "Websites/WebAddress.h"
 
 namespace skerry
@@ -21,7 +21,7 @@ public:
     // if stop is requested before.
     using Completion = std::function<void(slipway::Result<std::wstring> name)>;
 
-    WebsiteDetails(slipway::ShellThread& thread, const IconStore& store) noexcept;
+    WebsiteDetails(slipway::ShellThread& thread, const slipway::IconStore& store) noexcept;
 
     void LoadIcon(WebAddress address, std::stop_token stop, Completion completed) const;
     void LoadName(WebAddress address, std::stop_token stop, Completion completed) const;
@@ -31,7 +31,7 @@ private:
               Completion completed) const;
 
     slipway::ShellThread& m_thread;
-    const IconStore& m_store;
+    const slipway::IconStore& m_store;
 };
 
 } // namespace skerry

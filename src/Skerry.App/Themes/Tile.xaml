@@ -8,6 +8,22 @@
         <ResourceDictionary Source="ms-appx:///Themes/Metrics.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <!-- Behind every second column of the list and the details. -->
+    <Style x:Key="ColumnStripeStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource Surface}" />
+        <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+        <Setter Property="Opacity" Value="{StaticResource ColumnStripeOpacity}" />
+    </Style>
+
+    <!-- Between two entries there, if the user wants it. -->
+    <Style x:Key="EntryLineStyle" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Background" Value="{ThemeResource TextSecondary}" />
+        <Setter Property="Opacity" Value="{StaticResource EntryLineOpacity}" />
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
     <Style x:Key="TileStyle" TargetType="ItemContainer">
         <Setter Property="CornerRadius" Value="{StaticResource TileRadius}" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />

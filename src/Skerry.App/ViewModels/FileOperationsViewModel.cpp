@@ -9,6 +9,7 @@
 #include "Domain/FileItemFormatter.h"
 #include "Language/Texts.h"
 #include "ViewModels/FileItemViewModel.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace skerry
 {
@@ -35,10 +36,11 @@ FileOperationsViewModel::FileOperationsViewModel(winrt::com_ptr<FolderViewModel>
                                                  ArchiveService& archives, FileClipboard& clipboard,
                                                  std::shared_ptr<UndoHistory> undo, RenameFollower renamed,
                                                  DoneHandler done, Watching watching,
-                                                 slipway::ErrorReporter& errors)
+                                                 const UserSettings& settings, slipway::ErrorReporter& errors)
     : m_folder{std::move(folder)}, m_operations{operations}, m_archives{archives}, m_clipboard{clipboard},
       m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()}, m_undo{std::move(undo)},
-      m_renamed{std::move(renamed)}, m_done{std::move(done)}, m_watching{std::move(watching)}
+      m_settings{settings}, m_renamed{std::move(renamed)}, m_done{std::move(done)},
+      m_watching{std::move(watching)}
 {
     m_folderChanged = m_folder->Changed([this] { m_errors.Guard(ErrorContext, [&] { OnFolderChanged(); }); });
     // Weak, because this event outlives every window. It may come from another thread.
@@ -88,7 +90,7 @@ std::wstring FileOperationsViewModel::DescribeSelection() const
     uint64_t bytes = 0;
     for (const Item& entry : m_selection)
     {
-        const FileItem& item = winrt::get_self<ItemImplementation>(entry)->Item();
+        const slipway::FileItem& item = winrt::get_self<ItemImplementation>(entry)->Item();
         folders += item.isFolder ? 1 : 0;
         bytes += item.isFolder ? 0 : item.size;
     }
@@ -119,6 +121,11 @@ bool FileOperationsViewModel::CanUndo() const
     return !m_undo->empty();
 }
 
+DropHabit FileOperationsViewModel::Habit() const
+{
+    return m_settings.Current().insideDrop;
+}
+
 std::vector<std::wstring> FileOperationsViewModel::SelectedPaths() const
 {
     FAIL_FAST_IF(!HasSelection());
@@ -134,10 +141,12 @@ ActionTarget FileOperationsViewModel::Target() const
 {
     if (!HasSelection())
     {
-        return {{m_folder->Folder().Text()}, true, true};
+        return {.paths = {m_folder->Folder().Text()}, .isFolder = true, .isBackground = true};
     }
-    const bool isFolder = m_selection.size() == 1 && m_selection.front().IsFolder();
-    return {SelectedPaths(), isFolder};
+    const bool areFolders = std::ranges::all_of(m_selection, &Item::IsFolder);
+    return {.paths = SelectedPaths(),
+            .isFolder = areFolders && m_selection.size() == 1,
+            .areFolders = areFolders && m_selection.size() > 1};
 }
 
 void FileOperationsViewModel::Copy()
@@ -203,39 +212,40 @@ void FileOperationsViewModel::Paste()
     // Moving a file to where it is already would only cause a question.
     else if (std::ranges::none_of(paths, [&](const std::wstring& path) { return LiesIn(path, target); }))
     {
-        Transfer(paths, target, true, [this, version = m_clipboardFiles.version](const auto& outcome) {
-            if (!outcome.error && !outcome.wasCancelled)
-            {
-                m_clipboard.FinishMove(version, ReportFailure());
-            }
-        });
+        Transfer(paths, target, true, {[this, version = m_clipboardFiles.version](const auto& outcome) {
+                     if (!outcome.error && !outcome.wasCancelled)
+                     {
+                         m_clipboard.FinishMove(version, ReportFailure());
+                     }
+                 }});
     }
 }
 
 void FileOperationsViewModel::Transfer(std::vector<std::wstring> paths, std::wstring folder, bool isMove,
-                                       std::function<void(const slipway::FileOperationOutcome&)> finished)
+                                       Follower follower)
 {
     const std::wstring target = slipway::NameIn(folder);
     const std::wstring description = Describe(paths);
     if (isMove)
     {
-        const auto follow = [this,
-                             finished = std::move(finished)](const slipway::FileOperationOutcome& outcome) {
-            FollowMoves(outcome);
-            if (finished)
-            {
-                finished(outcome);
-            }
-        };
+        follower.finished =
+            [this, finished = std::move(follower.finished)](const slipway::FileOperationOutcome& outcome) {
+                FollowMoves(outcome);
+                if (finished)
+                {
+                    finished(outcome);
+                }
+            };
         const auto control = m_watching.begin(CurrentTexts().movingTo(description, target), target);
-        auto completed = Complete({CurrentTexts().cannotMove, folder, false, follow, paths}, true, control);
+        auto completed =
+            Complete({CurrentTexts().cannotMove, folder, false, std::move(follower), paths}, true, control);
         m_operations.Move(std::move(paths), std::move(folder), std::move(completed), control);
         return;
     }
     const bool isDuplicate =
         std::ranges::any_of(paths, [&](const std::wstring& path) { return LiesIn(path, folder); });
     const auto control = m_watching.begin(CurrentTexts().copyingTo(description, target), target);
-    auto completed = Complete({CurrentTexts().cannotCopy, folder, false, std::move(finished)}, true, control);
+    auto completed = Complete({CurrentTexts().cannotCopy, folder, false, std::move(follower)}, true, control);
     m_operations.Copy(std::move(paths), std::move(folder),
                       isDuplicate ? slipway::NameConflict::KeepBoth : slipway::NameConflict::Ask,
                       std::move(completed), control);
@@ -356,14 +366,14 @@ ArchiveService::Completion FileOperationsViewModel::CompleteArchive(slipway::Phr
     const auto finished = [this, rest](const slipway::FileOperationOutcome&) {
         if (!rest->incomplete.empty())
         {
-            AskForPermanentDeletion({rest->incomplete});
+            DeletePermanently({rest->incomplete}, Describe({rest->incomplete}), {});
         }
         if (rest->skippedLinks > 0)
         {
             m_folder->ShowNotice(CurrentTexts().linksLeftOut(rest->skippedLinks));
         }
     };
-    return [rest, complete = Complete({failure, std::move(folder), false, finished}, true,
+    return [rest, complete = Complete({failure, std::move(folder), false, {finished}}, true,
                                       std::move(control))](ArchiveOutcome outcome) {
         *rest = outcome;
         complete(std::move(outcome.operation));
@@ -388,7 +398,7 @@ void FileOperationsViewModel::Preview()
 void FileOperationsViewModel::Rename(Item const& item, std::wstring newName)
 {
     // The question for the name takes a while, but it closes when the folder changes.
-    const FileItem& file = winrt::get_self<ItemImplementation>(item)->Item();
+    const slipway::FileItem& file = winrt::get_self<ItemImplementation>(item)->Item();
     if (newName != file.name)
     {
         Rename(m_folder->FolderOf(file), {{m_folder->PathOf(file), std::move(newName)}}, [] {});
@@ -426,14 +436,15 @@ void FileOperationsViewModel::Rename(const slipway::FolderPath& folder,
     };
     std::vector<std::wstring> oldPaths;
     std::ranges::transform(renamings, std::back_inserter(oldPaths), &slipway::Renaming::path);
-    m_operations.Rename(std::move(renamings), Complete({CurrentTexts().cannotRename, folder.Text(), false,
-                                                        follow, std::move(oldPaths)}));
+    m_operations.Rename(
+        std::move(renamings),
+        Complete({CurrentTexts().cannotRename, folder.Text(), false, {follow}, std::move(oldPaths)}));
 }
 
 void FileOperationsViewModel::CreateFolder()
 {
     const std::wstring folder = m_folder->Folder().Text();
-    m_operations.CreateFolder(folder, CurrentTexts().newFolder(),
+    m_operations.CreateFolder(folder, slipway::CurrentTexts().newFolder(),
                               Complete({CurrentTexts().cannotCreate, folder, true}));
 }
 
@@ -461,44 +472,61 @@ void FileOperationsViewModel::CreateLinks()
 
 void FileOperationsViewModel::Recycle()
 {
-    const auto paths = SelectedPaths();
+    Recycle(SelectedPaths(), {});
+}
+
+void FileOperationsViewModel::Recycle(std::vector<std::wstring> paths, Follower follower)
+{
     const auto control = m_watching.begin(CurrentTexts().deletingItems(Describe(paths)), {});
-    m_operations.Recycle(paths,
-                         Complete({CurrentTexts().cannotDelete,
-                                   {},
-                                   false,
-                                   [this, paths](const auto& outcome) {
-                                       if (outcome.needsPermanentDeletion)
-                                       {
-                                           AskForPermanentDeletion(paths);
-                                       }
-                                       else if (!outcome.error && !outcome.undo.empty())
-                                       {
-                                           TellDone(CurrentTexts().recycled(Describe(paths)));
-                                       }
-                                   },
-                                   paths},
-                                  true, control),
-                         control);
+    const auto finished = [this, paths, follower](const slipway::FileOperationOutcome& outcome) {
+        if (outcome.needsPermanentDeletion)
+        {
+            DeletePermanently(paths, Describe(paths), follower);
+            return;
+        }
+        if (!outcome.error && !outcome.undo.empty())
+        {
+            TellDone(CurrentTexts().recycled(Describe(paths)));
+        }
+        if (follower.finished)
+        {
+            follower.finished(outcome);
+        }
+    };
+    m_operations.Recycle(
+        paths,
+        Complete({CurrentTexts().cannotDelete, {}, false, {finished, follower.failed}, paths}, true, control),
+        control);
 }
 
 void FileOperationsViewModel::DeletePermanently()
 {
-    AskForPermanentDeletion(SelectedPaths());
+    const auto paths = SelectedPaths();
+    DeletePermanently(paths, Describe(paths), {});
 }
 
-void FileOperationsViewModel::AskForPermanentDeletion(std::vector<std::wstring> paths)
+void FileOperationsViewModel::DeletePermanently(std::vector<std::wstring> paths, std::wstring description,
+                                                Follower follower)
 {
-    std::wstring description = Describe(paths);
-    m_permanentDeletionRequested(std::move(description), [weakSelf = get_weak(), paths = std::move(paths)] {
+    m_permanentDeletionRequested(description, [weakSelf = get_weak(), paths = std::move(paths), description,
+                                               follower = std::move(follower)] {
         if (const auto self = weakSelf.get())
         {
-            const auto control = self->m_watching.begin(CurrentTexts().deletingItems(Describe(paths)), {});
+            const auto control = self->m_watching.begin(CurrentTexts().deletingItems(description), {});
             self->m_operations.DeletePermanently(
-                paths, self->Complete({CurrentTexts().cannotDelete, {}, false, {}, paths}, true, control),
+                paths,
+                self->Complete({CurrentTexts().cannotDelete, {}, false, follower, paths}, true, control),
                 control);
         }
     });
+}
+
+void FileOperationsViewModel::Restore(std::vector<slipway::UndoStep> steps, Follower follower)
+{
+    const auto control = m_watching.begin(CurrentTexts().restoring(), {});
+    m_operations.Undo(
+        std::move(steps),
+        Complete({CurrentTexts().cannotRestore, {}, false, std::move(follower)}, false, control), control);
 }
 
 void FileOperationsViewModel::Undo()
@@ -535,12 +563,13 @@ void FileOperationsViewModel::Undo(const UndoEntry& entry)
         // Copies on a drive without a recycle bin.
         if (outcome.needsPermanentDeletion && !copies.empty())
         {
-            AskForPermanentDeletion(copies);
+            DeletePermanently(copies, Describe(copies), {});
         }
     };
     const auto control = m_watching.begin(CurrentTexts().restoring(), {});
     m_operations.Undo(std::move(steps),
-                      Complete({CurrentTexts().cannotRestore, {}, false, finished}, false, control), control);
+                      Complete({CurrentTexts().cannotRestore, {}, false, {finished}}, false, control),
+                      control);
 }
 
 slipway::FileOperationService::Completion FileOperationsViewModel::Complete(Plan plan, bool isUndoable,
@@ -578,13 +607,21 @@ void FileOperationsViewModel::Finish(const Plan& plan, const slipway::FileOperat
     }
     m_folder->RemoveFound(plan.oldPaths);
     m_folder->Reload(std::move(selection));
-    m_folder->ShowNotice(outcome.error
-                             ? std::format(L"{} {}", plan.failure(slipway::NameIn(outcome.error->path)),
-                                           outcome.error->Message())
-                             : std::wstring{});
-    if (plan.finished)
+    const std::wstring problem =
+        outcome.error ? std::format(L"{} {}", plan.failure(slipway::NameIn(outcome.error->path)),
+                                    outcome.error->Message())
+                      : std::wstring{};
+    if (!plan.follower.failed)
     {
-        plan.finished(outcome);
+        m_folder->ShowNotice(problem);
+    }
+    else if (!problem.empty())
+    {
+        plan.follower.failed(problem);
+    }
+    if (plan.follower.finished)
+    {
+        plan.follower.finished(outcome);
     }
     m_changed();
 }

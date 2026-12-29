@@ -16,6 +16,7 @@ struct RenameRowViewModel : RenameRowViewModelT<RenameRowViewModel>
     void Update(const skerry::BulkRenaming::Entry& entry);
 
     Microsoft::UI::Xaml::Media::ImageSource Icon() const;
+    Windows::Foundation::IReference<bool> IsChosen() const;
     hstring OldName() const;
     hstring ChangedName() const;
     hstring SameName() const;
@@ -30,6 +31,7 @@ private:
     std::wstring m_oldName;
     std::wstring m_newName;
     std::optional<slipway::FileErrorKind> m_problem;
+    Windows::Foundation::IReference<bool> m_isChosen;
     event<Microsoft::UI::Xaml::Data::PropertyChangedEventHandler> m_propertyChanged;
 };
 

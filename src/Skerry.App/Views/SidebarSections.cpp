@@ -110,7 +110,7 @@ void AddSidebarSections(StackPanel const& card, WindowParts& parts,
     }
     slipway::AddDraggableRows(
         card, rows, errors,
-        [sections, &parts](const std::vector<size_t>& places) {
+        [sections, &parts](const std::vector<size_t>& places, size_t) {
             std::vector<WindowPart> order;
             std::ranges::transform(places, std::back_inserter(order),
                                    [&](size_t place) { return sections[place]; });

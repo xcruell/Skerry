@@ -70,6 +70,7 @@
                         <ColumnDefinition Width="{StaticResource RowIconWidth}" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="2" Style="{StaticResource EntryLineStyle}" />
                     <Border
                         Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
                         Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
@@ -112,6 +113,7 @@
                         <ColumnDefinition Width="{StaticResource TypeColumnWidth}" />
                         <ColumnDefinition Width="{StaticResource SizeColumnWidth}" />
                     </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="5" Style="{StaticResource EntryLineStyle}" />
                     <Border
                         Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
                         Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
@@ -168,6 +170,8 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
+        <Canvas x:Name="Stripes" Grid.RowSpan="2" IsHitTestVisible="False" />
 
         <!-- Same columns as DetailsTemplate. -->
         <Grid

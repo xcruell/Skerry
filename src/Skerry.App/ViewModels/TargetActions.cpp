@@ -6,8 +6,11 @@
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Domain/PathMap.h"
 #include "Language/Texts.h"
+#include "Slipway/Composition/UiThread.h"
 #include "ViewModels/ClipboardText.h"
+#include "ViewModels/DriveViewModel.h"
 #include "ViewModels/FolderTabs.h"
+#include "ViewModels/PinnedFolderViewModel.h"
 
 namespace skerry
 {
@@ -15,10 +18,11 @@ namespace skerry
 TargetActions::TargetActions(winrt::com_ptr<FolderViewModel> folder, winrt::com_ptr<SidebarViewModel> sidebar,
                              FolderTabs& tabs, FolderLooks& looks, winrt::com_ptr<HubViewModel> hub,
                              EntryProperties& properties, FileLauncher& launcher,
-                             ShellContextMenu& classicMenu, ForeignMenu& foreignMenu)
+                             DriveConnections& connections, ShellContextMenu& classicMenu,
+                             ForeignMenu& foreignMenu, std::shared_ptr<const PageRequests> pages)
     : m_folder{std::move(folder)}, m_sidebar{std::move(sidebar)}, m_tabs{tabs}, m_looks{looks},
-      m_hub{std::move(hub)}, m_properties{properties}, m_launcher{launcher}, m_classicMenu{classicMenu},
-      m_foreignMenu{foreignMenu}
+      m_hub{std::move(hub)}, m_properties{properties}, m_launcher{launcher}, m_connections{connections},
+      m_classicMenu{classicMenu}, m_foreignMenu{foreignMenu}, m_pages{std::move(pages)}
 {
 }
 
@@ -53,6 +57,11 @@ bool TargetActions::CanOpenTerminal(const ActionTarget& target) const
     return target.isFolder && !slipway::IsServer(target.paths.front());
 }
 
+bool TargetActions::CanMeasure(const ActionTarget& target) const
+{
+    return target.isFolder && !slipway::IsServer(target.paths.front());
+}
+
 bool TargetActions::CanOpenInNewTab(const ActionTarget& target) const
 {
     return target.isFolder && !target.isBackground;
@@ -68,6 +77,11 @@ bool TargetActions::CanOpenInCalloo(const ActionTarget& target) const
     return CanOpenIn(Calloo, target);
 }
 
+bool TargetActions::CanOpenInMirrie(const ActionTarget& target) const
+{
+    return CanOpenIn(Mirrie, target);
+}
+
 bool TargetActions::CanEditInTystie(const ActionTarget& target) const
 {
     return CanOpenIn(Tystie, target);
@@ -77,6 +91,16 @@ bool TargetActions::CanOpenIn(const SiblingProgram& program, const ActionTarget&
 {
     return HasPaths(target) && !target.isFolder && !target.isBackground &&
            std::ranges::all_of(target.paths, program.takes) && Find(program).has_value();
+}
+
+bool TargetActions::CanEject(const ActionTarget& target) const
+{
+    return target.isFolder && !target.isBackground && skerry::CanEject(target.paths.front());
+}
+
+bool TargetActions::CanDisconnect(const ActionTarget& target) const
+{
+    return target.isFolder && !target.isBackground && skerry::CanDisconnect(target.paths.front());
 }
 
 bool TargetActions::CanPin(const ActionTarget& target) const
@@ -161,6 +185,11 @@ void TargetActions::OpenInCalloo(const ActionTarget& target) const
     OpenIn(Calloo, target);
 }
 
+void TargetActions::OpenInMirrie(const ActionTarget& target) const
+{
+    OpenIn(Mirrie, target);
+}
+
 void TargetActions::EditInTystie(const ActionTarget& target) const
 {
     OpenIn(Tystie, target);
@@ -179,12 +208,136 @@ void TargetActions::OpenIn(const SiblingProgram& program, const ActionTarget& ta
 
 void TargetActions::OpenTerminal(const ActionTarget& target) const
 {
-    m_launcher.OpenTerminal(target.paths.front(), m_folder->NoticeOnFailure(CurrentTexts().terminalFailed()));
+    OpenThisTerminal(target, HasWindowsTerminal() ? Terminal::WindowsTerminal : Terminal::PowerShell, false);
+}
+
+void TargetActions::OpenThisTerminal(const ActionTarget& target, Terminal terminal,
+                                     bool asAdministrator) const
+{
+    m_launcher.OpenTerminal(terminal, target.paths.front(), asAdministrator,
+                            m_folder->NoticeOnFailure(CurrentTexts().terminalFailed()));
+}
+
+void TargetActions::OpenRecycleBin() const
+{
+    m_pages->showRecycleBin();
+}
+
+void TargetActions::ShowThisPc() const
+{
+    m_pages->showThisPc();
+}
+
+void TargetActions::Eject(const ActionTarget& target) const
+{
+    const std::wstring& root = target.paths.front();
+    m_tabs.LeaveDrive(root);
+    m_connections.Eject(root, m_folder->NoticeOnFailure(CurrentTexts().cannotEject(root)));
+}
+
+void TargetActions::Disconnect(const ActionTarget& target) const
+{
+    const std::wstring& root = target.paths.front();
+    m_tabs.LeaveDrive(root);
+    m_connections.Disconnect(
+        root,
+        [dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread(),
+         weakSidebar = winrt::make_weak(m_sidebar)] {
+            slipway::PostToUiThread(dispatcher, [weakSidebar] {
+                if (const auto sidebar = weakSidebar.get())
+                {
+                    sidebar->Refresh();
+                }
+            });
+        },
+        m_folder->NoticeOnFailure(CurrentTexts().cannotDisconnect(root)));
+}
+
+void TargetActions::ConnectNetworkDrive() const
+{
+    m_pages->connectNetworkDrive();
+}
+
+void TargetActions::Measure(const ActionTarget& target) const
+{
+    WithFolders(target.paths, [&](const auto& folders) { m_pages->showStorage(folders.front()); });
+}
+
+void TargetActions::FindDuplicates(const ActionTarget& target) const
+{
+    WithFolders(target.paths, [&](const auto& folders) { m_pages->findDuplicates(folders.front()); });
+}
+
+bool TargetActions::CanCompare(const ActionTarget& target) const
+{
+    return target.isBackground ? m_tabs.Beside() != nullptr : target.areFolders && target.paths.size() == 2;
+}
+
+void TargetActions::Compare(const ActionTarget& target) const
+{
+    std::vector<std::wstring> paths = target.paths;
+    if (target.isBackground)
+    {
+        paths = {m_tabs.Active()->folder->Folder().Text(), m_tabs.Beside()->folder->Folder().Text()};
+        if (m_tabs.IsActiveOnRight())
+        {
+            std::ranges::reverse(paths);
+        }
+    }
+    WithFolders(paths,
+                [&](const auto& folders) { m_pages->compareFolders(folders.front(), folders.back()); });
+}
+
+void TargetActions::WithFolders(
+    const std::vector<std::wstring>& paths,
+    const std::function<void(const std::vector<slipway::FolderPath>& folders)>& action) const
+{
+    std::vector<slipway::FolderPath> folders;
+    for (const std::wstring& path : paths)
+    {
+        auto folder = slipway::FolderPath::Parse(path);
+        if (!folder.HasValue())
+        {
+            m_folder->ShowNotice(folder.Error().Message());
+            return;
+        }
+        folders.push_back(std::move(folder).Value());
+    }
+    action(folders);
+}
+
+std::vector<TargetActions::Place> TargetActions::UserFolders() const
+{
+    std::vector<Place> places;
+    for (const auto& entry : m_sidebar->UserFolders())
+    {
+        const auto folder = entry.as<winrt::Skerry::PinnedFolderViewModel>();
+        places.push_back({std::wstring{folder.Name()}, std::wstring{folder.Path()}, folder.Icon()});
+    }
+    return places;
+}
+
+std::vector<TargetActions::Place> TargetActions::Drives() const
+{
+    std::vector<Place> places;
+    for (const auto& entry : m_sidebar->Drives())
+    {
+        const auto drive = entry.as<winrt::Skerry::DriveViewModel>();
+        places.push_back({std::wstring{drive.Name()}, std::wstring{drive.Path()}, drive.Icon()});
+    }
+    return places;
 }
 
 void TargetActions::OpenInNewTab(const ActionTarget& target) const
 {
     m_tabs.OpenInBackground(target.paths.front());
+}
+
+void TargetActions::OpenInNewWindow(const ActionTarget& target) const
+{
+    const std::wstring& folder = target.paths.front();
+    m_launcher.OpenInNewWindow(folder,
+                               m_folder->NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(folder))));
 }
 
 void TargetActions::OpenBeside(const ActionTarget& target) const

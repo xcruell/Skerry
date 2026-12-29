@@ -55,6 +55,7 @@
     </UserControl.Resources>
     <!-- Transparent instead of empty, so that files can be dropped everywhere. -->
     <Grid x:Name="Root" Padding="{StaticResource SidebarPadding}" Background="Transparent">
+        <!-- The name of a section opens a page. It lies on the heading, whose arrow stays free. -->
         <!-- Every section scrolls for itself, so that a full quick access does not hide the other ones. -->
         <skerry:SectionStack x:Name="Sections">
             <Grid x:Name="FolderSection">
@@ -62,9 +63,10 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Border Margin="{StaticResource SidebarContentMargin}">
+                <Grid Margin="{StaticResource SidebarContentMargin}">
                     <ToggleButton x:Name="FolderHeading" Style="{StaticResource SidebarSectionStyle}" />
-                </Border>
+                    <Button x:Name="FolderPageButton" Style="{StaticResource SidebarPageStyle}" />
+                </Grid>
                 <ScrollView x:Name="FolderScroller" Grid.Row="1">
                     <ItemsRepeater x:Name="FolderTiles" Margin="{StaticResource SidebarContentMargin}" />
                 </ScrollView>
@@ -75,9 +77,10 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Border Margin="{StaticResource SidebarContentMargin}">
+                <Grid Margin="{StaticResource SidebarContentMargin}">
                     <ToggleButton x:Name="ComputerHeading" Style="{StaticResource SidebarSectionStyle}" />
-                </Border>
+                    <Button x:Name="ComputerPageButton" Style="{StaticResource SidebarPageStyle}" />
+                </Grid>
                 <ScrollView x:Name="ComputerScroller" Grid.Row="1">
                     <StackPanel Margin="{StaticResource SidebarContentMargin}">
                         <ItemsRepeater x:Name="ComputerTiles" />
@@ -91,9 +94,10 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Border Margin="{StaticResource SidebarContentMargin}">
+                <Grid Margin="{StaticResource SidebarContentMargin}">
                     <ToggleButton x:Name="DriveHeading" Style="{StaticResource SidebarSectionStyle}" />
-                </Border>
+                    <Button x:Name="DrivePageButton" Style="{StaticResource SidebarPageStyle}" />
+                </Grid>
                 <ScrollView x:Name="DriveScroller" Grid.Row="1">
                     <ItemsRepeater x:Name="DriveTiles" Margin="{StaticResource SidebarContentMargin}" />
                 </ScrollView>
@@ -104,9 +108,10 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Border Margin="{StaticResource SidebarContentMargin}">
+                <Grid Margin="{StaticResource SidebarContentMargin}">
                     <ToggleButton x:Name="CloudHeading" Style="{StaticResource SidebarSectionStyle}" />
-                </Border>
+                    <Button x:Name="CloudPageButton" Style="{StaticResource SidebarPageStyle}" />
+                </Grid>
                 <ScrollView x:Name="CloudScroller" Grid.Row="1">
                     <StackPanel Margin="{StaticResource SidebarContentMargin}">
                         <TextBlock

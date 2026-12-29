@@ -15,18 +15,22 @@ public:
 
     struct Entry
     {
-        FileItem item;
+        slipway::FileItem item;
+        // The present name if the entry is not chosen.
         std::wstring newName;
         // Empty if the name is fine.
         std::optional<slipway::FileErrorKind> problem;
+        // Only chosen ones get a new name and a number.
+        bool isChosen{true};
 
         [[nodiscard]] bool IsChanged() const noexcept;
     };
 
-    // "12 items in ...".
+    // "12 items in ...", of the chosen ones.
     [[nodiscard]] std::wstring Scope() const;
     // In the order of the folder.
     [[nodiscard]] const std::vector<Entry>& Entries() const noexcept;
+    [[nodiscard]] size_t CountChosen() const;
     [[nodiscard]] size_t CountChanged() const;
     [[nodiscard]] size_t CountProblems() const;
     [[nodiscard]] bool CanApply() const noexcept;
@@ -35,6 +39,8 @@ public:
     void Refresh();
     [[nodiscard]] bool IncludesFolders() const noexcept;
     void IncludeFolders(bool areIncluded);
+    // Both are places in Entries, and both count as well.
+    void Choose(size_t first, size_t last, bool areChosen);
     // Without rules, all names stay the same.
     void Follow(const RenameRules& rules);
     void Apply();
@@ -46,6 +52,8 @@ private:
     winrt::com_ptr<FileOperationsViewModel> m_files;
     // Empty if the whole folder is meant.
     std::set<std::wstring> m_selected;
+    // Names that the user has left out.
+    std::set<std::wstring> m_leftOut;
     bool m_includesFolders;
     RenameRules m_rules;
     std::vector<Entry> m_entries;

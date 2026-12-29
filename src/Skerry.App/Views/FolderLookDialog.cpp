@@ -1,16 +1,15 @@
 #include "pch.h"
 #include "Views/FolderLookDialog.h"
 
-#include "Slipway/Composition/UiThread.h"
-#include "Slipway/Controls/ChoiceButton.h"
 #include "Slipway/Controls/ColorButton.h"
+#include "Slipway/Controls/LookChoices.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Controls/SwitchButton.h"
 #include "Slipway/Controls/ValueSlider.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Slipway.Core/Language/Language.h"
 #include "Language/Texts.h"
-#include "Themes/FolderChoices.h"
+#include "Platform/ProgramLayout.h"
 #include "Slipway/Themes/ThemeResource.h"
 
 namespace skerry
@@ -72,113 +71,6 @@ struct Draft
     }
 };
 using SharedDraft = std::shared_ptr<Draft>;
-
-VariableSizedWrapGrid CreateChoices()
-{
-    VariableSizedWrapGrid choices;
-    choices.Orientation(Orientation::Horizontal);
-    choices.HorizontalAlignment(HorizontalAlignment::Left);
-    return choices;
-}
-
-RadioButton AddChoice(Panel const& panel, std::wstring_view name, UIElement const& content, bool isChosen,
-                      slipway::ErrorReporter& errors, std::function<void()> choose)
-{
-    const auto choice =
-        slipway::CreateChoiceButton(winrt::hstring{name}, content, isChosen, errors, std::move(choose));
-    choice.Width(slipway::ThemeResource<double>(L"LookChoiceSize"));
-    choice.Height(slipway::ThemeResource<double>(L"LookChoiceSize"));
-    panel.Children().Append(choice);
-    return choice;
-}
-
-// Choosing it brings back the last own color, and a click also opens the choice of another one.
-void AddOwnColor(Panel const& colors, const SharedDraft& draft, slipway::ErrorReporter& errors)
-{
-    const auto current = draft->look.color;
-    const auto own = std::make_shared<uint32_t>(current.value_or(FolderColors.front()));
-    const slipway::ColorFlyout picker{errors, [draft, own](uint32_t color) {
-                                          *own = color;
-                                          draft->Pick(color);
-                                      }};
-    picker.Show(*own);
-    Shapes::Ellipse dot;
-    dot.Style(slipway::ThemeResource<Style>(L"RainbowDotStyle"));
-    const winrt::hstring name{CurrentTexts().ownColor()};
-    const auto choice = AddChoice(colors, name, dot,
-                                  current && std::ranges::find(FolderColors, *current) == FolderColors.end(),
-                                  errors, [draft, own] { draft->Pick(*own); });
-    ToolTipService::SetToolTip(choice, winrt::box_value(name));
-    choice.Click([&errors, picker](winrt::Windows::Foundation::IInspectable const& sender, auto&&) {
-        errors.Guard(ErrorContext, [&] { picker.Element().ShowAt(sender.as<FrameworkElement>()); });
-    });
-}
-
-UIElement CreateColors(const SharedDraft& draft, slipway::ErrorReporter& errors)
-{
-    const auto colors = CreateChoices();
-    const auto pick = [draft](std::optional<uint32_t> color) { draft->Pick(color); };
-    AddChoice(colors, CurrentTexts().usualColor(),
-              slipway::CreateIcon(draft->icons.Get(Icon::Folder), L"ColorDotSize"), !draft->look.color,
-              errors, [pick] { pick(std::nullopt); });
-    for (const uint32_t color : FolderColors)
-    {
-        Shapes::Ellipse dot;
-        dot.Style(slipway::ThemeResource<Style>(L"ColorDotStyle"));
-        dot.Fill(Media::SolidColorBrush{slipway::ToColor(color)});
-        AddChoice(colors, std::format(L"#{:06X}", color), dot, draft->look.color == color, errors,
-                  [pick, color] { pick(color); });
-    }
-    AddOwnColor(colors, draft, errors);
-    return colors;
-}
-
-UIElement CreateSymbols(const SharedDraft& draft, slipway::ErrorReporter& errors)
-{
-    const auto symbols = CreateChoices();
-    const auto pick = [draft](const std::wstring& symbol) {
-        draft->look.symbol = symbol;
-        draft->RemoveImage();
-    };
-    AddChoice(symbols, CurrentTexts().noSymbol(), slipway::CreateText(L"–", L"FormTextStyle"),
-              draft->look.symbol.empty(), errors, [pick] { pick({}); });
-    for (const wchar_t* symbol : FolderSymbols)
-    {
-        AddChoice(symbols, symbol, slipway::CreateIcon(draft->icons.ForSymbol(symbol), L"ColorDotSize"),
-                  draft->look.symbol == symbol, errors, [pick, symbol] { pick(symbol); });
-    }
-    return symbols;
-}
-
-void ChooseImage(const SharedDraft& draft, const IconStore& store, const slipway::FileChooser& chooser,
-                 slipway::ErrorReporter& errors)
-{
-    chooser.Choose(slipway::ChoiceKind::Image,
-                   [weakDraft = std::weak_ptr{draft}, &store, &errors,
-                    dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()](
-                       const std::wstring& path) {
-                       slipway::PostToUiThread(dispatcher, [weakDraft, &errors, name = store.KeepFile(path)] {
-                           errors.Guard(ErrorContext, [&] {
-                               const auto target = weakDraft.lock();
-                               if (!target)
-                               {
-                                   return;
-                               }
-                               if (!name.HasValue())
-                               {
-                                   target->Show(name.Error().kind == slipway::FileErrorKind::Damaged
-                                                    ? CurrentTexts().notAnImage()
-                                                    : name.Error().Message());
-                                   return;
-                               }
-                               target->look = {.hasPlate = target->look.hasPlate,
-                                               .image = name.Value(),
-                                               .outline = target->look.outline};
-                               target->Show();
-                           });
-                       });
-                   });
-}
 
 Button CreateButton(const wchar_t* name, slipway::ErrorReporter& errors, std::function<void()> click)
 {
@@ -246,10 +138,12 @@ StackPanel CreateOutlineChoices(const SharedDraft& draft, slipway::ErrorReporter
 } // namespace
 
 void AskForFolderLook(FrameworkElement const& owner, const std::wstring& path, FolderLooks& looks,
-                      IconProvider& icons, const IconStore& store, const slipway::FileChooser& chooser,
-                      slipway::DialogQueue& dialogs, slipway::ErrorReporter& errors)
+                      IconProvider& icons, const slipway::IconStore& store,
+                      const slipway::FileChooser& chooser, slipway::DialogQueue& dialogs,
+                      slipway::ErrorReporter& errors)
 {
     const Texts& texts = CurrentTexts();
+    const slipway::Texts& common = slipway::CurrentTexts();
     const auto preview = slipway::CreateIcon(nullptr, L"LookPreviewSize");
     const auto notice = slipway::CreateText({}, L"FormTextStyle");
     const auto draft = std::make_shared<Draft>(looks.Of(path), icons, winrt::make_weak(preview),
@@ -257,16 +151,35 @@ void AskForFolderLook(FrameworkElement const& owner, const std::wstring& path, F
     StackPanel content;
     content.Spacing(slipway::ThemeResource<double>(L"LookSpacing"));
     content.Children().Append(preview);
-    content.Children().Append(CreateButton(texts.ownImage(), errors, [draft, &store, &chooser, &errors] {
-        ChooseImage(draft, store, chooser, errors);
+    content.Children().Append(CreateButton(common.ownImage(), errors, [draft, &store, &chooser, &errors] {
+        slipway::ChooseOwnImage(
+            store, chooser, errors,
+            [weakDraft = std::weak_ptr{draft}](const slipway::Result<std::wstring>& name) {
+                const auto target = weakDraft.lock();
+                if (!target)
+                {
+                    return;
+                }
+                if (!name.HasValue())
+                {
+                    target->Show(slipway::DescribeImageError(name.Error(), Identity.name));
+                    return;
+                }
+                target->look = {.hasPlate = target->look.hasPlate,
+                                .image = name.Value(),
+                                .outline = target->look.outline};
+                target->Show();
+            });
     }));
     content.Children().Append(notice);
     const auto outline = CreateOutlineChoices(draft, errors);
     draft->outline = winrt::make_weak(outline);
     content.Children().Append(outline);
-    content.Children().Append(slipway::CreateText(texts.folderColor(), L"FormHeadingStyle"));
-    content.Children().Append(CreateColors(draft, errors));
-    content.Children().Append(slipway::CreateText(texts.folderSymbol(), L"FormHeadingStyle"));
+    content.Children().Append(slipway::CreateText(common.lookColor(), L"FormHeadingStyle"));
+    content.Children().Append(slipway::CreateColorChoices(
+        draft->look.color, slipway::CreateIcon(icons.Get(Icon::Folder), L"ColorDotSize"), errors,
+        [draft](std::optional<uint32_t> color) { draft->Pick(color); }));
+    content.Children().Append(slipway::CreateText(common.lookSymbol(), L"FormHeadingStyle"));
     const auto plate =
         slipway::CreateSwitchButton(texts.symbolPlate(), draft->look.hasPlate, errors, [draft](bool isOn) {
             draft->look.hasPlate = isOn;
@@ -274,13 +187,17 @@ void AskForFolderLook(FrameworkElement const& owner, const std::wstring& path, F
         });
     draft->plate = winrt::make_weak(plate.as<Control>());
     content.Children().Append(plate);
-    content.Children().Append(CreateSymbols(draft, errors));
+    content.Children().Append(
+        slipway::CreateSymbolChoices(draft->look.symbol, icons, errors, [draft](const std::wstring& symbol) {
+            draft->look.symbol = symbol;
+            draft->RemoveImage();
+        }));
     draft->Show();
 
     const auto dialog = slipway::BuildDialog(owner, texts.lookOf(slipway::NameIn(path)), content);
-    dialog.PrimaryButtonText(texts.done());
-    dialog.SecondaryButtonText(texts.resetLook());
-    dialog.CloseButtonText(slipway::CurrentTexts().cancel());
+    dialog.PrimaryButtonText(common.done());
+    dialog.SecondaryButtonText(common.resetLook());
+    dialog.CloseButtonText(common.cancel());
     dialogs.Show(dialog, [draft, path, &looks](ContentDialogResult chosen) {
         if (chosen == ContentDialogResult::None)
         {

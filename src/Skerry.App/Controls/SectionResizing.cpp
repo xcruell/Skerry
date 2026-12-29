@@ -2,6 +2,7 @@
 #include "Controls/SectionResizing.h"
 
 #include "Slipway/Controls/CommandMenu.h"
+#include "Slipway/Controls/RightClick.h"
 #include "Language/Texts.h"
 #include "Slipway/Themes/ThemeResource.h"
 
@@ -47,20 +48,16 @@ void SectionResizing::Connect()
     {
         m_frames.push_back(CreateFrame(index));
         m_sections[index].root.Children().Append(m_frames[index].element);
-        m_sections[index].heading.ContextRequested(
-            [weakSelf = weak_from_this(), index,
-             &errors = m_errors](UIElement const& sender, Input::ContextRequestedEventArgs const& args) {
-                errors.Guard(ErrorContext, [&] {
-                    if (const auto self = weakSelf.lock())
-                    {
-                        args.Handled(true);
-                        winrt::Windows::Foundation::Point position;
-                        // No position if a key was used.
-                        const bool hasPosition = args.TryGetPosition(sender, position);
-                        self->ShowMenu(index, hasPosition ? std::optional{position} : std::nullopt);
-                    }
-                });
-            });
+        for (const auto& element : {m_sections[index].heading, m_sections[index].name})
+        {
+            slipway::OnMenuRequested(element, m_errors,
+                                     [weakSelf = weak_from_this(), index](auto&&, auto position) {
+                                         if (const auto self = weakSelf.lock())
+                                         {
+                                             self->ShowMenu(index, position);
+                                         }
+                                     });
+        }
         m_sections[index].content.RegisterPropertyChangedCallback(
             UIElement::VisibilityProperty(),
             [weakSelf = weak_from_this(), &errors = m_errors](auto&&, auto&&) {

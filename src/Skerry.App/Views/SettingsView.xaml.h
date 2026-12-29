@@ -7,7 +7,7 @@
 #include "Slipway/Controls/WheelScrolling.h"
 #include "Slipway/Controls/Slipway.TopicsPage.xaml.h"
 #include "Shell/ExplorerShortcut.h"
-#include "Slipway.Core/Shell/FileChooser.h"
+#include "Slipway/Files/FileChooser.h"
 #include "Shell/FileLauncher.h"
 #include "Slipway/Themes/BackgroundImage.h"
 #include "Slipway/Themes/ThemeService.h"
@@ -46,6 +46,7 @@ struct SettingsView : SettingsViewT<SettingsView>
         com_ptr<skerry::SidebarViewModel> sidebar;
         com_ptr<skerry::CloudFoldersViewModel> cloud;
         com_ptr<skerry::HubViewModel> hub;
+        slipway::DialogQueue& dialogs;
         slipway::WheelScrolling& scrolling;
         slipway::CollapsibleSections& sections;
         skerry::ViewOptions& options;
@@ -57,6 +58,7 @@ struct SettingsView : SettingsViewT<SettingsView>
         slipway::CustomShortcuts& shortcuts;
         skerry::IconProvider& icons;
         slipway::ErrorReporter& errors;
+        slipway::PagePlace& place;
     };
 
     SettingsView(Services services, WindowActions window);
@@ -75,9 +77,10 @@ private:
     void ShowFolders();
     void ShowHub();
     void ShowInput();
+    void ShowStart();
     void ShowExplorerShortcut();
+    void AddDragging(Microsoft::UI::Xaml::Controls::StackPanel const& card);
     void ShowMenu();
-    void ListMenuEntries(Microsoft::UI::Xaml::Controls::StackPanel const& list);
     void ShowLanguage();
     void ShowAbout();
 

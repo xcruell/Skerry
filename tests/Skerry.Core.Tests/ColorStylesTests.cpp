@@ -193,6 +193,19 @@ public:
         Assert::AreEqual(4.54, slipway::Contrast({255, 0x76, 0x76, 0x76}, {255, 255, 255, 255}), 0.01);
     }
 
+    TEST_METHOD(OneStyleTurnsIntoAnother)
+    {
+        const slipway::ColorPalette& from = slipway::ColorStyles().front().dark;
+        const slipway::ColorPalette& to = slipway::ColorStyles().back().light;
+        Assert::IsTrue(slipway::Between(from, to, 0) == from);
+        Assert::IsTrue(slipway::Between(from, to, 1) == to);
+        slipway::ColorPalette black = from;
+        slipway::ColorPalette white = from;
+        black.accent = {255, 0, 0, 0};
+        white.accent = {255, 255, 255, 255};
+        Assert::AreEqual<int>(128, slipway::Between(black, white, 0.5).accent.green);
+    }
+
     TEST_METHOD(TheAccentIsVisible)
     {
         ForEachPalette([](const slipway::ColorPalette& palette, const std::wstring& name) {

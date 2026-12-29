@@ -89,6 +89,11 @@ void FolderTabs::OpenHome()
     Activate(Add(m_home));
 }
 
+void FolderTabs::Duplicate(const Tab& tab)
+{
+    Activate(Add(tab->folder->Folder()));
+}
+
 std::optional<slipway::FolderPath> FolderTabs::ParseOrTell(const std::wstring& folder) const
 {
     auto path = slipway::FolderPath::Parse(folder);
@@ -120,6 +125,24 @@ FolderTabs::Tab FolderTabs::Add(slipway::FolderPath folder)
     });
     m_tabs.Add(tab);
     return tab;
+}
+
+void FolderTabs::LeaveDrive(const std::wstring& root)
+{
+    // A copy, because the tabs report the change.
+    for (const Tab& tab : std::vector<Tab>{m_tabs.All()})
+    {
+        if (slipway::IsInside(tab->folder->Folder().Text(), root))
+        {
+            // Ends watching at once, not only after the home folder was read.
+            tab->folder->Pause();
+            tab->folder->GoTo(m_home);
+            if (tab == Active() || tab == m_beside)
+            {
+                tab->folder->Resume();
+            }
+        }
+    }
 }
 
 void FolderTabs::Activate(const Tab& tab)
@@ -167,6 +190,20 @@ void FolderTabs::ToggleSplit()
     m_changed();
 }
 
+void FolderTabs::ShowBeside(const Tab& tab)
+{
+    // The active one is visible anyway, so it gets a neighbor.
+    if (tab != Active())
+    {
+        m_beside = tab;
+        m_changed();
+    }
+    else if (!m_beside)
+    {
+        ToggleSplit();
+    }
+}
+
 void FolderTabs::OpenBeside(const std::wstring& folder)
 {
     if (m_beside)
@@ -194,8 +231,10 @@ void FolderTabs::EndSplit() noexcept
     m_isActiveOnRight = false;
 }
 
-void FolderTabs::Close(Tab tab)
+void FolderTabs::Close(const Tab& wanted)
 {
+    // A copy, because it may be one of the members that change.
+    Tab tab = wanted;
     const bool isActive = tab == Active();
     if (!HasSeveral() || !m_tabs.Remove(tab))
     {
@@ -219,6 +258,30 @@ void FolderTabs::Close(Tab tab)
 void FolderTabs::CloseActive()
 {
     Close(Active());
+}
+
+void FolderTabs::CloseOthers(const Tab& tab)
+{
+    // Copies, because closing changes the tabs.
+    const Tab kept = tab;
+    const std::vector<Tab> all = All();
+    for (const Tab& other : all)
+    {
+        if (other != kept)
+        {
+            Close(other);
+        }
+    }
+}
+
+void FolderTabs::CloseToTheRight(const Tab& tab)
+{
+    const std::vector<Tab> all = All();
+    const auto place = std::ranges::find(all, tab);
+    for (auto other = place == all.end() ? place : place + 1; other != all.end(); ++other)
+    {
+        Close(*other);
+    }
 }
 
 void FolderTabs::ReopenClosed()

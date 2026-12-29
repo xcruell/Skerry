@@ -9,6 +9,7 @@
 #include "Language/Texts.h"
 #include "Views/AddressBarView.xaml.h"
 #include "Views/FolderItemsView.xaml.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -79,7 +80,7 @@ void FolderView::InitializeComponent()
     m_loadingHint.Tick(Guarded([](FolderView& self, auto&&, auto&&) {
         if (self.m_folder->State() == FolderState::Loading)
         {
-            self.PlaceholderText().Text(skerry::CurrentTexts().loading());
+            self.PlaceholderText().Text(slipway::CurrentTexts().loading());
         }
     }));
 
@@ -290,10 +291,10 @@ void FolderView::UpdatePlaceholder()
         m_loadingHint.Start();
         break;
     case FolderState::Ready:
-        PlaceholderText().Text(m_folder->Items().Size() > 0 ? L""
-                               : m_folder->IsSearching()    ? skerry::CurrentTexts().searchingSubfolders()
-                               : m_folder->Search().empty() ? skerry::CurrentTexts().emptyFolder()
-                                                            : skerry::CurrentTexts().nothingFound());
+        PlaceholderText().Text(m_folder->Items().Size() > 0 ? hstring{}
+                               : m_folder->IsSearching()    ? hstring{m_folder->DescribeSearching()}
+                               : m_folder->Search().empty() ? hstring{slipway::CurrentTexts().emptyFolder()}
+                                                            : hstring{skerry::CurrentTexts().nothingFound()});
         break;
     case FolderState::Failed:
         PlaceholderText().Text(m_folder->Status());

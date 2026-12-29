@@ -22,9 +22,10 @@ struct SiblingProgram
 };
 
 inline constexpr SiblingProgram Calloo{{L"Calloo", L"xcruell/Calloo"}, &IsMidiFile};
+inline constexpr SiblingProgram Mirrie{{L"Mirrie", L"xcruell/Mirrie"}, &IsSongFile};
 inline constexpr SiblingProgram Tystie{{L"Tystie", L"xcruell/Tystie"}, &IsTextFile};
 
-// Empty if the user does not let other programs find it, or if its file is gone.
+// Where the program is registered, or where it unpacks itself. Empty if there is no file.
 [[nodiscard]] std::optional<std::filesystem::path> Find(const SiblingProgram& program);
 
 // The files as arguments of its command line.

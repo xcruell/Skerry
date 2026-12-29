@@ -12,17 +12,17 @@ namespace winrt::Skerry::implementation
 
 using namespace Microsoft::UI::Xaml;
 
-DriveViewModel::DriveViewModel(skerry::Drive drive, Media::ImageSource icon)
+DriveViewModel::DriveViewModel(slipway::Drive drive, Media::ImageSource icon)
     : m_drive{std::move(drive)}, m_icon{std::move(icon)}
 {
 }
 
-const skerry::Drive& DriveViewModel::Drive() const noexcept
+const slipway::Drive& DriveViewModel::Drive() const noexcept
 {
     return m_drive;
 }
 
-void DriveViewModel::ShowSpace(const slipway::Result<skerry::DriveSpace>& space)
+void DriveViewModel::ShowSpace(const slipway::Result<slipway::DriveSpace>& space)
 {
     if (space.HasValue())
     {
@@ -52,8 +52,8 @@ std::wstring DriveViewModel::Label() const
     {
         return m_label;
     }
-    return m_drive.kind == skerry::DriveKind::Network ? skerry::CurrentTexts().networkDrive()
-                                                      : skerry::CurrentTexts().localDrive();
+    return m_drive.kind == slipway::DriveKind::Network ? skerry::CurrentTexts().networkDrive()
+                                                       : skerry::CurrentTexts().localDrive();
 }
 
 hstring DriveViewModel::Name() const

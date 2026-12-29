@@ -122,7 +122,7 @@ std::optional<DropOffer> OfferFolder(DragEventArgs const& args, const DraggedFil
         return (args.Modifiers() & key) != DragDropModifiers::None;
     };
     DropAction action = ChooseDropAction(files.paths, folder, isDown(DragDropModifiers::Control),
-                                         isDown(DragDropModifiers::Shift));
+                                         isDown(DragDropModifiers::Shift), operations->Habit());
     if (action == DropAction::None)
     {
         return std::nullopt;

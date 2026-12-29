@@ -3,7 +3,7 @@
 
 #include "Slipway/Composition/UiThread.h"
 #include "Domain/FileTypes.h"
-#include "FileSystem/TextStart.h"
+#include "FileSystem/TextFile.h"
 #include "Slipway/Themes/PictureBitmap.h"
 
 namespace skerry
@@ -25,8 +25,8 @@ FilePreview::FilePreview(ThumbnailService& thumbnails, IconProvider& icons, slip
 {
 }
 
-void FilePreview::Load(const std::wstring& path, const FileItem& item, Space space, std::stop_token stop,
-                       Shown shown)
+void FilePreview::Load(const std::wstring& path, const slipway::FileItem& item, Space space,
+                       std::stop_token stop, Shown shown)
 {
     Request request{path, item, space, std::move(stop), std::move(shown)};
     // Reading the text of a cloud file would download it.

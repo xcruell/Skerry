@@ -2,7 +2,7 @@
 
 #include "FileItemViewModel.g.h"
 
-#include "Domain/FileItem.h"
+#include "Slipway.Core/Domain/FileItem.h"
 #include "Shell/ThumbnailLoader.h"
 
 namespace winrt::Skerry::implementation
@@ -10,10 +10,10 @@ namespace winrt::Skerry::implementation
 
 struct FileItemViewModel : FileItemViewModelT<FileItemViewModel>
 {
-    explicit FileItemViewModel(skerry::FileItem item);
+    explicit FileItemViewModel(slipway::FileItem item);
     ~FileItemViewModel();
 
-    [[nodiscard]] const skerry::FileItem& Item() const noexcept;
+    [[nodiscard]] const slipway::FileItem& Item() const noexcept;
 
     hstring Name() const;
     bool IsFolder() const noexcept;
@@ -30,7 +30,7 @@ struct FileItemViewModel : FileItemViewModelT<FileItemViewModel>
     double ImageOpacity() const;
 
     // The same entry after it was changed. The name stays.
-    void Update(skerry::FileItem item);
+    void Update(slipway::FileItem item);
     // The entry lies on the clipboard and will be moved.
     void IsCut(bool isCut);
 
@@ -51,7 +51,7 @@ struct FileItemViewModel : FileItemViewModelT<FileItemViewModel>
 private:
     void RaiseThumbnailChanged();
 
-    skerry::FileItem m_item;
+    slipway::FileItem m_item;
     std::optional<slipway::PixelSize> m_imageSize;
     bool m_hasThumbnailFailed{};
     Microsoft::UI::Xaml::Media::ImageSource m_thumbnail{nullptr};

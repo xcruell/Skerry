@@ -50,10 +50,20 @@ constexpr std::pair<slipway::CommandName, slipway::IconName> Icons[]{
     {CommandId::ShowTarget, Icon::Folder},
     {CommandId::RunAsAdministrator, Icon::Administrator},
     {CommandId::OpenInCalloo, Icon::Calloo},
+    {CommandId::OpenInMirrie, Icon::Mirrie},
     {CommandId::EditInTystie, Icon::Tystie},
     {CommandId::OpenTerminal, Icon::Terminal},
+    {CommandId::OpenRecycleBin, Icon::RecycleBin},
+    {CommandId::Eject, Icon::Eject},
+    {CommandId::DisconnectDrive, Icon::NetworkDrive},
+    {CommandId::ConnectNetworkDrive, Icon::NetworkDrive},
+    {CommandId::ThisPc, Icon::ThisPc},
+    {CommandId::StorageUse, Icon::StorageUse},
+    {CommandId::FindDuplicates, Icon::Duplicates},
+    {CommandId::CompareFolders, Icon::CompareFolders},
     {CommandId::CreateLink, Icon::Shortcut},
     {CommandId::OpenInNewTab, Icon::NewTab},
+    {CommandId::OpenInNewWindow, Icon::Open},
     {CommandId::OpenBeside, Icon::Split},
     {CommandId::OpenWith, Icon::OpenWith},
     {CommandId::Pin, Icon::Pin},
@@ -156,7 +166,7 @@ void CommandRegistry::AddNavigation()
     m_commands.push_back(
         {CommandId::Forward, texts.forward(), slipway::Shortcut{VirtualKey::Right, VirtualKeyModifiers::Menu},
          [folder] { return folder->CanGoForward(); }, [folder] { folder->GoForward(); }, Never});
-    m_commands.push_back({CommandId::Up, texts.up(),
+    m_commands.push_back({CommandId::Up, slipway::CurrentTexts().up(),
                           slipway::Shortcut{VirtualKey::Up, VirtualKeyModifiers::Menu},
                           [folder] { return folder->CanGoUp(); }, [folder] { folder->GoUp(); }, Never});
     m_commands.push_back({CommandId::Refresh, texts.refresh(),
@@ -167,16 +177,17 @@ void CommandRegistry::AddNavigation()
 void CommandRegistry::AddSorting()
 {
     const Texts& texts = CurrentTexts();
-    const auto addKey = [this, folder = m_folder](slipway::CommandName id, const wchar_t* name, SortKey key) {
+    const auto addKey = [this, folder = m_folder](slipway::CommandName id, const wchar_t* name,
+                                                  slipway::SortKey key) {
         m_commands.push_back(
             {id, name, std::nullopt, Always,
              [folder, key] { folder->Order({key, folder->Arrangement().order.isDescending}); },
              [folder, key] { return folder->Arrangement().order.key == key; }});
     };
-    addKey(CommandId::SortByName, texts.name(), SortKey::Name);
-    addKey(CommandId::SortByModified, texts.modified(), SortKey::Modified);
-    addKey(CommandId::SortByType, texts.type(), SortKey::Type);
-    addKey(CommandId::SortBySize, texts.size(), SortKey::Size);
+    addKey(CommandId::SortByName, slipway::CurrentTexts().name(), slipway::SortKey::Name);
+    addKey(CommandId::SortByModified, slipway::CurrentTexts().modified(), slipway::SortKey::Modified);
+    addKey(CommandId::SortByType, texts.type(), slipway::SortKey::Type);
+    addKey(CommandId::SortBySize, slipway::CurrentTexts().size(), slipway::SortKey::Size);
 
     const auto addDirection = [this, folder = m_folder](slipway::CommandName id, const wchar_t* name,
                                                         bool isDescending) {
@@ -202,6 +213,11 @@ void CommandRegistry::AddViews()
     addMode(CommandId::ViewTiles, texts.tiles(), ViewMode::Tiles, VirtualKey::Number1);
     addMode(CommandId::ViewList, texts.list(), ViewMode::List, VirtualKey::Number2);
     addMode(CommandId::ViewDetails, texts.details(), ViewMode::Details, VirtualKey::Number3);
+
+    m_commands.push_back({CommandId::ShowHiddenFiles, texts.showHiddenFiles(),
+                          slipway::Shortcut{VirtualKey::H, VirtualKeyModifiers::Control}, Always,
+                          [folder = m_folder] { folder->ToggleHiddenFiles(); },
+                          [folder = m_folder] { return folder->ShowsHiddenFiles(); }});
 
     const auto addSize = [this, folder = m_folder, &options = m_options](
                              slipway::CommandName id, const wchar_t* name, VirtualKey key,
@@ -232,8 +248,8 @@ void CommandRegistry::AddFileOperations()
     };
     constexpr auto Control = VirtualKeyModifiers::Control;
     constexpr auto Shift = VirtualKeyModifiers::Shift;
-    add(CommandId::NewFolder, texts.newFolder(), slipway::Shortcut{VirtualKey::N, Control | Shift},
-        &Model::CanCreate, &Model::CreateFolder);
+    add(CommandId::NewFolder, slipway::CurrentTexts().newFolder(),
+        slipway::Shortcut{VirtualKey::N, Control | Shift}, &Model::CanCreate, &Model::CreateFolder);
     add(CommandId::Cut, texts.cut(), slipway::Shortcut{VirtualKey::X, Control}, &Model::CanChangeSelection,
         &Model::Cut);
     add(CommandId::Copy, texts.copy(), slipway::Shortcut{VirtualKey::C, Control}, &Model::HasSelection,
@@ -310,7 +326,7 @@ void CommandRegistry::AddTargetActions()
     constexpr auto Shift = VirtualKeyModifiers::Shift;
     m_targetCommands = {
         // The list opens its entries itself.
-        {CommandId::Open, texts.open(),
+        {CommandId::Open, CurrentTexts().open(),
          slipway::Shortcut{VirtualKey::None, VirtualKeyModifiers::None, slipway::CurrentTexts().enterKey()},
          &Actions::CanOpen, &Actions::Open},
         {CommandId::ShowInFolder, texts.showInFolder(), std::nullopt, &Actions::CanShowInFolder,
@@ -321,6 +337,8 @@ void CommandRegistry::AddTargetActions()
          &Actions::RunAsAdministrator},
         {CommandId::OpenInCalloo, texts.openInCalloo(), std::nullopt, &Actions::CanOpenInCalloo,
          &Actions::OpenInCalloo},
+        {CommandId::OpenInMirrie, texts.openInMirrie(), std::nullopt, &Actions::CanOpenInMirrie,
+         &Actions::OpenInMirrie},
         {CommandId::EditInTystie, texts.editInTystie(), std::nullopt, &Actions::CanEditInTystie,
          &Actions::EditInTystie},
         {CommandId::OpenTerminal, texts.openTerminal(), std::nullopt, &Actions::CanOpenTerminal,
@@ -328,15 +346,25 @@ void CommandRegistry::AddTargetActions()
         {CommandId::OpenInNewTab, texts.openInNewTab(),
          slipway::Shortcut{VirtualKey::None, VirtualKeyModifiers::None, CurrentTexts().middleClick()},
          &Actions::CanOpenInNewTab, &Actions::OpenInNewTab},
+        {CommandId::OpenInNewWindow, texts.openInNewWindow(), std::nullopt, &Actions::CanOpenInNewTab,
+         &Actions::OpenInNewWindow},
         {CommandId::OpenBeside, texts.openBeside(), std::nullopt, &Actions::CanOpenInNewTab,
          &Actions::OpenBeside},
         {CommandId::OpenWith, texts.openWith(), std::nullopt, &Actions::CanOpenWith, &Actions::OpenWith},
+        {CommandId::Eject, texts.eject(), std::nullopt, &Actions::CanEject, &Actions::Eject},
+        {CommandId::DisconnectDrive, texts.disconnectDrive(), std::nullopt, &Actions::CanDisconnect,
+         &Actions::Disconnect},
         {CommandId::Pin, texts.pin(), slipway::Shortcut{VirtualKey::D, Control}, &Actions::CanPin,
          &Actions::Pin},
         {CommandId::Unpin, texts.unpin(), std::nullopt, &Actions::CanUnpin, &Actions::Unpin},
         {CommandId::AddToHub, texts.addToHub(), std::nullopt, &Actions::CanAddToHub, &Actions::AddToHub},
         {CommandId::ChangeLook, texts.changeLook(), std::nullopt, &Actions::CanChangeLook,
          &Actions::ChangeLook},
+        {CommandId::StorageUse, texts.storageUse(), std::nullopt, &Actions::CanMeasure, &Actions::Measure},
+        {CommandId::FindDuplicates, texts.findDuplicates(), std::nullopt, &Actions::CanMeasure,
+         &Actions::FindDuplicates},
+        {CommandId::CompareFolders, texts.compareFolders(), std::nullopt, &Actions::CanCompare,
+         &Actions::Compare},
         {CommandId::CopyPath, texts.copyPath(), slipway::Shortcut{VirtualKey::C, Control | Shift},
          &Actions::HasPaths, &Actions::CopyPath},
         {CommandId::Properties, texts.properties(),
@@ -345,6 +373,12 @@ void CommandRegistry::AddTargetActions()
         {CommandId::ClassicMenu, texts.classicMenu(), std::nullopt, &Actions::CanShowClassicMenu,
          &Actions::ShowClassicMenu},
     };
+    m_commands.push_back({CommandId::OpenRecycleBin, texts.openRecycleBin(), std::nullopt, Always,
+                          [this] { m_actions.OpenRecycleBin(); }, Never});
+    m_commands.push_back({CommandId::ThisPc, CurrentTexts().thisPc(), std::nullopt, Always,
+                          [this] { m_actions.ShowThisPc(); }, Never});
+    m_commands.push_back({CommandId::ConnectNetworkDrive, texts.connectNetworkDrive(), std::nullopt, Always,
+                          [this] { m_actions.ConnectNetworkDrive(); }, Never});
     // The shortcuts refer to the selection at the time when they are pressed.
     for (const TargetCommand& command : m_targetCommands)
     {
@@ -365,6 +399,26 @@ slipway::Command CommandRegistry::ForTarget(slipway::CommandName id, ActionTarge
     return command;
 }
 
+std::vector<std::vector<slipway::Command>> CommandRegistry::ForPlaces() const
+{
+    const auto commandsFor = [this](std::vector<TargetActions::Place> places) {
+        std::vector<slipway::Command> commands;
+        for (TargetActions::Place& place : places)
+        {
+            commands.push_back({.name = std::move(place.name),
+                                .canExecute = Always,
+                                .execute = [this, path = std::move(place.path)] { m_folder->GoTo(path); },
+                                .isChecked = Never,
+                                .image = place.icon});
+        }
+        return commands;
+    };
+    return {{Find(CommandId::ThisPc)},
+            commandsFor(m_actions.UserFolders()),
+            commandsFor(m_actions.Drives()),
+            {Find(CommandId::OpenRecycleBin)}};
+}
+
 slipway::Command CommandRegistry::ForNewFile(slipway::NewFileType type) const
 {
     const std::wstring name = type.name;
@@ -382,6 +436,23 @@ slipway::Command CommandRegistry::ForProgram(ProgramChoice program, ActionTarget
                         target = std::move(target)] { m_actions.OpenWithProgram(target, id); },
             .isChecked = Never,
             .image = program.icon ? slipway::CreateBitmap(*program.icon) : nullptr};
+}
+
+slipway::Command CommandRegistry::ForTerminal(Terminal terminal, bool asAdministrator,
+                                              ActionTarget target) const
+{
+    const Texts& texts = CurrentTexts();
+    const std::wstring name = terminal == Terminal::CommandPrompt ? texts.commandPrompt()
+                              : terminal == Terminal::PowerShell  ? L"PowerShell"
+                                                                  : L"Windows Terminal";
+    return {.name = asAdministrator ? texts.asAdministrator(name) : name,
+            .canExecute = Always,
+            .execute =
+                [this, terminal, asAdministrator, target = std::move(target)] {
+                    m_actions.OpenThisTerminal(target, terminal, asAdministrator);
+                },
+            .isChecked = Never,
+            .icon = asAdministrator ? Icon::Administrator : Icon::Terminal};
 }
 
 slipway::Command CommandRegistry::ForForeignEntry(const ForeignEntry& entry) const

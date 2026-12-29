@@ -6,12 +6,13 @@
 #include "Domain/BatchNames.h"
 #include "Slipway.Core/Domain/FileAddress.h"
 #include "Domain/FileItemFormatter.h"
+#include "Slipway.Core/Domain/FileTime.h"
 #include "Domain/FileTypes.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Domain/NavigationHistory.h"
 #include "Domain/SectionHeights.h"
 #include "Domain/SectionOrder.h"
-#include "Domain/SortOrder.h"
+#include "Slipway.Core/Domain/SortOrder.h"
 #include "Slipway.Core/Themes/ShippedBackgrounds.h"
 #include "TestFolder.h"
 
@@ -33,7 +34,7 @@ void AssertParses(std::wstring_view input, const wchar_t* expected)
     Assert::AreEqual(expected, Folder(input).Text().c_str());
 }
 
-std::vector<std::wstring> SortedNames(std::vector<FileItem> items, SortOrder order)
+std::vector<std::wstring> SortedNames(std::vector<slipway::FileItem> items, slipway::SortOrder order)
 {
     Sort(items, order);
     std::vector<std::wstring> names;
@@ -133,30 +134,31 @@ TEST_CLASS(SortOrderTests)
 public:
     TEST_METHOD(PutsFoldersFirstAndSortsNumbersNaturally)
     {
-        const std::vector<FileItem> items{
+        const std::vector<slipway::FileItem> items{
             {.name = L"b10.txt"}, {.name = L"z", .isFolder = true}, {.name = L"b2.txt"}, {.name = L"A.txt"}};
         Assert::IsTrue(SortedNames(items, {}) ==
                        std::vector<std::wstring>{L"z", L"A.txt", L"b2.txt", L"b10.txt"});
-        Assert::IsTrue(SortedNames(items, {SortKey::Name, true}) ==
+        Assert::IsTrue(SortedNames(items, {slipway::SortKey::Name, true}) ==
                        std::vector<std::wstring>{L"z", L"b10.txt", L"b2.txt", L"A.txt"});
     }
 
     TEST_METHOD(SortsBySizeDateAndTypeAndThenByName)
     {
-        const std::vector<FileItem> items{{.name = L"c.txt", .size = 5, .modified = 1},
-                                          {.name = L"a.txt", .size = 5, .modified = 3},
-                                          {.name = L"b.png", .size = 9, .modified = 2}};
+        const std::vector<slipway::FileItem> items{{.name = L"c.txt", .size = 5, .modified = 1},
+                                                   {.name = L"a.txt", .size = 5, .modified = 3},
+                                                   {.name = L"b.png", .size = 9, .modified = 2}};
         using Names = std::vector<std::wstring>;
-        Assert::IsTrue(SortedNames(items, {SortKey::Size}) == Names{L"a.txt", L"c.txt", L"b.png"});
-        Assert::IsTrue(SortedNames(items, {SortKey::Modified, true}) == Names{L"a.txt", L"b.png", L"c.txt"});
-        Assert::IsTrue(SortedNames(items, {SortKey::Type}) == Names{L"b.png", L"a.txt", L"c.txt"});
+        Assert::IsTrue(SortedNames(items, {slipway::SortKey::Size}) == Names{L"a.txt", L"c.txt", L"b.png"});
+        Assert::IsTrue(SortedNames(items, {slipway::SortKey::Modified, true}) ==
+                       Names{L"a.txt", L"b.png", L"c.txt"});
+        Assert::IsTrue(SortedNames(items, {slipway::SortKey::Type}) == Names{L"b.png", L"a.txt", L"c.txt"});
     }
 
     TEST_METHOD(SameNamesInDifferentFoldersHaveAnOrder)
     {
-        const FileItem here{.name = L"a"};
-        const FileItem below{.name = L"a", .location = L"x\\y"};
-        Assert::IsTrue(ComesBefore(here, below, {}) && !ComesBefore(below, here, {}));
+        const slipway::FileItem here{.name = L"a"};
+        const slipway::FileItem below{.name = L"a", .location = L"x\\y"};
+        Assert::IsTrue(slipway::ComesBefore(here, below, {}) && !slipway::ComesBefore(below, here, {}));
         Assert::AreEqual(L"x\\y\\a", below.RelativePath().c_str());
         Assert::AreEqual(L"a", here.RelativePath().c_str());
     }
@@ -211,15 +213,15 @@ public:
         FILETIME time{};
         Assert::IsTrue(SystemTimeToFileTime(&utc, &time));
         const std::wstring text =
-            FormatTime(ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart);
+            slipway::FormatTime(ULARGE_INTEGER{{time.dwLowDateTime, time.dwHighDateTime}}.QuadPart);
         Assert::IsTrue(text.find(L"2026") != std::wstring::npos, text.c_str());
         Assert::IsTrue(text.find(L":05") != std::wstring::npos, text.c_str());
     }
 
     TEST_METHOD(ImpossibleTimesAreUnknown)
     {
-        Assert::IsTrue(FormatTime(0).empty());
-        Assert::IsTrue(FormatTime(UINT64_MAX).empty());
+        Assert::IsTrue(slipway::FormatTime(0).empty());
+        Assert::IsTrue(slipway::FormatTime(UINT64_MAX).empty());
     }
 
     TEST_METHOD(LargeCountsAreGrouped)
@@ -346,16 +348,6 @@ public:
         Assert::IsTrue(CompleteOrder({}, {L"a", L"b"}) == std::vector<std::wstring>{L"a", L"b"});
     }
 
-    TEST_METHOD(NewEntriesKeepTheirNeighbors)
-    {
-        using Ids = std::vector<std::wstring>;
-        Assert::IsTrue(MergeOrder({}, {L"a", L"b"}) == Ids{L"a", L"b"});
-        Assert::IsTrue(MergeOrder({L"c", L"a", L"old", L"a"}, {L"a", L"b", L"c", L"d"}) ==
-                       Ids{L"c", L"d", L"a", L"b"});
-        Assert::IsTrue(MergeOrder({L"b"}, {L"a", L"b"}) == Ids{L"a", L"b"});
-        Assert::IsTrue(MergeOrder({L"a"}, {}).empty());
-    }
-
     TEST_METHOD(RepairsDamagedLists)
     {
         Assert::IsTrue(CompleteOrder({L"b", L"old", L"b"}, {L"a", L"b", L"c"}) ==
@@ -419,9 +411,9 @@ TEST_CLASS(BatchNamesTests)
     using Names = std::vector<std::wstring>;
     using Steps = std::vector<RenameStep>;
 
-    static std::vector<FileItem> Files(const Names& names)
+    static std::vector<slipway::FileItem> Files(const Names& names)
     {
-        std::vector<FileItem> items;
+        std::vector<slipway::FileItem> items;
         for (const std::wstring& name : names)
         {
             items.push_back({.name = name});
@@ -430,6 +422,23 @@ TEST_CLASS(BatchNamesTests)
     }
 
 public:
+    TEST_METHOD(ProfilesAreOrderedAndHaveDifferentNames)
+    {
+        std::vector<RenameProfile> profiles;
+        for (const wchar_t* name : {L"Music 10", L"photos", L"Music 2"})
+        {
+            PutProfile(profiles, {name, {}});
+        }
+        PutProfile(profiles, {L"Photos", {.words = {{L"DSC_"}}}});
+        Assert::AreEqual(size_t{3}, profiles.size());
+        Assert::AreEqual(L"Music 2", profiles[0].name.c_str());
+        Assert::AreEqual(L"Music 10", profiles[1].name.c_str());
+        Assert::AreEqual(L"Photos", profiles[2].name.c_str());
+        Assert::IsTrue(profiles[2].rules.words.has_value());
+        Assert::IsTrue(FindProfile(profiles, L"MUSIC 2") == profiles.cbegin());
+        Assert::IsTrue(FindProfile(profiles, L"Music") == profiles.cend());
+    }
+
     TEST_METHOD(TextIsReplacedEverywhereInTheName)
     {
         const auto replace = [](const wchar_t* name, const wchar_t* text, const wchar_t* replacement,
@@ -496,6 +505,46 @@ public:
                                 .numbering{{1, L"01", RenameRules::NumberPlace::BeforeName, L" "}}};
         Assert::IsTrue(NewNames(Files({L"xabc.txt"}), rules) == Names{L"01 bc.txt"});
         Assert::IsTrue(NewNames(Files({L" a.txt"}), {}) == Names{L" a.txt"});
+    }
+
+    TEST_METHOD(RenameRulesApplyInTheirOrder)
+    {
+        using Kind = RenameRules::Kind;
+        RenameRules rules{.characters{{RenameRules::Part::First, 2}},
+                          .insertion{{L"xyz ", RenameRules::InsertPlace::Start}}};
+        Assert::IsTrue(NewNames(Files({L"abcd.txt"}), rules) == Names{L"xyz cd.txt"});
+        rules.Arrange({Kind::Insertion, Kind::Characters});
+        Assert::IsTrue(NewNames(Files({L"abcd.txt"}), rules) == Names{L"z abcd.txt"});
+
+        // The replacement also reaches what was added before it.
+        rules = {.replacement{{L"0", L"o"}}, .numbering{{1, L"001", RenameRules::NumberPlace::AfterName}}};
+        rules.Arrange({Kind::Numbering, Kind::Numbering});
+        Assert::IsTrue(rules.order == std::vector{Kind::Numbering, Kind::Replacement, Kind::Words,
+                                                  Kind::Characters, Kind::Insertion});
+        Assert::IsTrue(NewNames(Files({L"a.txt", L"b.txt"}), rules) == Names{L"aoo1.txt", L"boo2.txt"});
+
+        // An order alone changes nothing.
+        Assert::IsFalse(rules.AreEmpty());
+        Assert::IsTrue(RenameRules{.order = rules.order}.AreEmpty());
+    }
+
+    TEST_METHOD(WordsAreAddedWhereTheUserWants)
+    {
+        using enum RenameRules::InsertPlace;
+        const auto add = [](const wchar_t* name, RenameRules::Insertion insertion) {
+            return NewNames(Files({name}), {.insertion{std::move(insertion)}}).front();
+        };
+        Assert::AreEqual(L"Urlaub foto.jpg", add(L"foto.jpg", {L"Urlaub ", Start}).c_str());
+        Assert::AreEqual(L"foto Urlaub.jpg", add(L"foto.jpg", {L" Urlaub", End}).c_str());
+        Assert::AreEqual(L"fo-to.jpg", add(L"foto.jpg", {L"-", After, 2}).c_str());
+        Assert::AreEqual(L"foto-.jpg", add(L"foto.jpg", {L"-", After, 99}).c_str());
+        // An emoji counts as one character.
+        Assert::AreEqual(L"\U0001F600-a.jpg", add(L"\U0001F600a.jpg", {L"-", After, 1}).c_str());
+        // After removing, and before numbering.
+        const RenameRules all{.words{{L"DSC_"}},
+                              .insertion{{L"Urlaub ", Start}},
+                              .numbering{{1, L"1", RenameRules::NumberPlace::AfterName, L"_"}}};
+        Assert::AreEqual(L"Urlaub 77_1.jpg", NewNames(Files({L"DSC_77.jpg"}), all).front().c_str());
     }
 
     TEST_METHOD(OccupiedNamesAreFreedFirst)

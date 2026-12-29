@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Skerry.MarkedListView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:skerry="using:Skerry">
+    <Grid Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid Padding="{StaticResource PageHeaderPadding}" ColumnSpacing="{StaticResource ToolbarSpacing}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="PageHeading" Style="{StaticResource PageHeadingStyle}" />
+            <!-- What the page is about. -->
+            <TextBlock
+                x:Name="PlaceText"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Style="{StaticResource SettingValueStyle}"
+                TextTrimming="CharacterEllipsis" />
+            <StackPanel
+                x:Name="Tools"
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="{StaticResource LookSpacing}" />
+            <Button
+                x:Name="CloseButton"
+                Grid.Column="3"
+                Style="{StaticResource ToolbarButtonStyle}">
+                <PathIcon
+                    Width="{StaticResource CaptionGlyphSize}"
+                    Height="{StaticResource CaptionGlyphSize}"
+                    Data="M0.9,0 L5,4.1 L9.1,0 L10,0.9 L5.9,5 L10,9.1 L9.1,10 L5,5.9 L0.9,10 L0,9.1 L4.1,5 L0,0.9 Z" />
+            </Button>
+        </Grid>
+
+        <StackPanel
+            Grid.Row="1"
+            Margin="{StaticResource BulkRenameMargin}"
+            Spacing="{StaticResource LookSpacing}">
+            <TextBlock
+                x:Name="StateText"
+                AutomationProperties.LiveSetting="Polite"
+                Style="{StaticResource SettingNameStyle}"
+                TextWrapping="Wrap" />
+            <TextBlock
+                x:Name="HintText"
+                Style="{StaticResource SettingValueStyle}"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+            <TextBlock
+                x:Name="ProblemText"
+                AutomationProperties.LiveSetting="Assertive"
+                Style="{StaticResource ProblemTextStyle}"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+        </StackPanel>
+
+        <Border
+            x:Name="ListPart"
+            Grid.Row="2"
+            Margin="{StaticResource StorageListMargin}"
+            Style="{StaticResource SettingsCardStyle}"
+            Visibility="Collapsed">
+            <Grid RowSpacing="{StaticResource LookSpacing}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Padding="{StaticResource StorageRowPadding}" ColumnSpacing="{StaticResource RowColumnSpacing}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="{StaticResource MarkValueColumn}" />
+                        <ColumnDefinition Width="{StaticResource MarkValueColumn}" />
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="MarkAllButton" Style="{StaticResource CheckStyle}" />
+                    <TextBlock
+                        x:Name="NameHeading"
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SettingValueStyle}" />
+                    <TextBlock
+                        x:Name="FirstHeading"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SettingValueStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        x:Name="SecondHeading"
+                        Grid.Column="3"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SettingValueStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                </Grid>
+                <ScrollView x:Name="RowScroller" Grid.Row="1">
+                    <ItemsRepeater x:Name="Rows">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="skerry:MarkRowViewModel">
+                                <Grid Background="Transparent">
+                                    <TextBlock
+                                        Margin="{StaticResource MarkHeadingMargin}"
+                                        Style="{StaticResource SettingValueStyle}"
+                                        Text="{x:Bind Name}"
+                                        Visibility="{x:Bind IsHeading}" />
+                                    <Grid
+                                        Padding="{StaticResource StorageRowPadding}"
+                                        ColumnSpacing="{StaticResource RowColumnSpacing}"
+                                        Visibility="{x:Bind IsEntry}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="{StaticResource MarkValueColumn}" />
+                                            <ColumnDefinition Width="{StaticResource MarkValueColumn}" />
+                                        </Grid.ColumnDefinitions>
+                                        <ToggleButton
+                                            AutomationProperties.HelpText="{x:Bind Detail}"
+                                            AutomationProperties.Name="{x:Bind Name}"
+                                            IsChecked="{x:Bind IsMarked, Mode=OneWay}"
+                                            Style="{StaticResource CheckStyle}" />
+                                        <Image
+                                            Grid.Column="1"
+                                            Width="{StaticResource RowIconSize}"
+                                            Height="{StaticResource RowIconSize}"
+                                            VerticalAlignment="Center"
+                                            Source="{x:Bind Icon}" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock
+                                                Style="{StaticResource SettingNameStyle}"
+                                                Text="{x:Bind Name}"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{x:Bind Name}" />
+                                            <TextBlock
+                                                FontSize="{StaticResource CaptionFontSize}"
+                                                Style="{StaticResource SettingValueStyle}"
+                                                Text="{x:Bind Detail}"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{x:Bind Detail}"
+                                                Visibility="{x:Bind HasDetail}" />
+                                        </StackPanel>
+                                        <TextBlock
+                                            Grid.Column="3"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource SettingNameStyle}"
+                                            Text="{x:Bind FirstValue}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Grid.Column="4"
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource SettingNameStyle}"
+                                            Text="{x:Bind SecondValue}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollView>
+            </Grid>
+        </Border>
+
+        <Grid
+            x:Name="Footer"
+            Grid.Row="3"
+            Margin="{StaticResource MarkFooterMargin}"
+            ColumnSpacing="{StaticResource ToolbarSpacing}"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                x:Name="SummaryText"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                AutomationProperties.LiveSetting="Polite"
+                Style="{StaticResource FormTextStyle}" />
+            <StackPanel
+                x:Name="Actions"
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="{StaticResource LookSpacing}" />
+        </Grid>
+    </Grid>
+</UserControl>

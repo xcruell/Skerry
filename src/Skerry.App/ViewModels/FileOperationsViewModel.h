@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Archives/ArchiveService.h"
+#include "Composition/UserSettings.h"
 #include "Domain/BatchNames.h"
 #include "Language/Texts.h"
 #include "Slipway.Core/Operations/FileOperationService.h"
@@ -45,7 +46,7 @@ public:
     FileOperationsViewModel(winrt::com_ptr<FolderViewModel> folder, slipway::FileOperationService& operations,
                             ArchiveService& archives, FileClipboard& clipboard,
                             std::shared_ptr<UndoHistory> undo, RenameFollower renamed, DoneHandler done,
-                            Watching watching, slipway::ErrorReporter& errors);
+                            Watching watching, const UserSettings& settings, slipway::ErrorReporter& errors);
     ~FileOperationsViewModel();
 
     void Select(std::vector<Item> items);
@@ -58,6 +59,8 @@ public:
     // How many entries are selected and how large they are, as a text. Empty without a selection.
     [[nodiscard]] std::wstring DescribeSelection() const;
     [[nodiscard]] bool CanRename() const;
+    // What the user wants to happen to files that are dropped without a key.
+    [[nodiscard]] DropHabit Habit() const;
     [[nodiscard]] bool CanCreate() const;
     [[nodiscard]] bool CanPaste() const;
     [[nodiscard]] bool CanUndo() const;
@@ -65,9 +68,15 @@ public:
     void Copy();
     void Cut();
     void Paste();
+    // For whoever wants to show the result itself, instead of the folder.
+    struct Follower
+    {
+        std::function<void(const slipway::FileOperationOutcome&)> finished;
+        // Gets a sentence for the user, before finished runs.
+        std::function<void(std::wstring problem)> failed;
+    };
     // Copies or moves files from anywhere into a folder.
-    void Transfer(std::vector<std::wstring> paths, std::wstring folder, bool isMove,
-                  std::function<void(const slipway::FileOperationOutcome&)> finished = {});
+    void Transfer(std::vector<std::wstring> paths, std::wstring folder, bool isMove, Follower follower = {});
     // Asks the view for the new name, or opens the page for several entries.
     void BeginRename();
     // For the selected entries, or for all of the folder.
@@ -90,7 +99,13 @@ public:
     // For the selected entries, in the open folder.
     void CreateLinks();
     void Recycle();
+    void Recycle(std::vector<std::wstring> paths, Follower follower);
     void DeletePermanently();
+    // Asks the user before. description says what will be lost, because the paths may mean nothing to
+    // anybody.
+    void DeletePermanently(std::vector<std::wstring> paths, std::wstring description, Follower follower);
+    // Out of the recycle bin.
+    void Restore(std::vector<slipway::UndoStep> steps, Follower follower);
     void Undo();
     // Asks the view to do it.
     [[nodiscard]] bool CanSelect() const;
@@ -112,7 +127,7 @@ private:
         // The folder that contains the new entries.
         std::wstring targetFolder;
         bool renamesAfterwards{};
-        std::function<void(const slipway::FileOperationOutcome&)> finished;
+        Follower follower;
         // Where there should be nothing afterwards.
         std::vector<std::wstring> oldPaths;
     };
@@ -131,7 +146,6 @@ private:
     void MarkCutItems();
     // Whatever belongs to the old paths, such as the color of a folder, moves along.
     void FollowMoves(const slipway::FileOperationOutcome& outcome) const;
-    void AskForPermanentDeletion(std::vector<std::wstring> paths);
     [[nodiscard]] slipway::FileOperationService::Completion Complete(Plan plan, bool isUndoable = true,
                                                                      Watching::Control control = {});
     void Finish(const Plan& plan, const slipway::FileOperationOutcome& outcome, bool isUndoable);
@@ -152,6 +166,7 @@ private:
     ClipboardFiles m_clipboardFiles;
     FolderViewModel::ItemList m_markedItems{nullptr};
     std::shared_ptr<UndoHistory> m_undo;
+    const UserSettings& m_settings;
     RenameFollower m_renamed;
     DoneHandler m_done;
     Watching m_watching;

@@ -22,6 +22,8 @@ struct TabStripView : TabStripViewT<TabStripView>
 
 private:
     void Update();
+    void ShowMenu(const skerry::FolderTabs::Tab& tab, Microsoft::UI::Xaml::FrameworkElement const& owner,
+                  std::optional<Windows::Foundation::Point> position);
     // Files can be dropped into the folder of a tab.
     [[nodiscard]] std::optional<skerry::DropOffer> OfferDrop(Microsoft::UI::Xaml::DragEventArgs const& args,
                                                              const skerry::DraggedFiles& files) const;

@@ -18,6 +18,8 @@
     <Thickness x:Key="CrumbsMargin">4,0,48,0</Thickness>
     <Thickness x:Key="CrumbInset">0,3,0,3</Thickness>
     <Thickness x:Key="CrumbTextMargin">7,0,7,3</Thickness>
+    <x:Double x:Key="CrumbArrowWidth">16</x:Double>
+    <x:Double x:Key="CrumbArrowSize">8</x:Double>
     <x:Double x:Key="AddressButtonWidth">34</x:Double>
     <x:Double x:Key="AddressButtonHeight">32</x:Double>
     <Thickness x:Key="AddressButtonInset">3</Thickness>
@@ -35,13 +37,18 @@
 
     <!-- Including the gap to the content. The scroll bars lie in this gap, beside the entries. -->
     <x:Double x:Key="SidebarMinWidth">180</x:Double>
-    <x:Double x:Key="SidebarWidth">260</x:Double>
+    <x:Double x:Key="SidebarWidth">250</x:Double>
     <x:Double x:Key="SidebarMaxWidth">440</x:Double>
+    <!-- Can be dragged. Lies mostly over the content, so that the scroll bars stay within reach. -->
+    <x:Double x:Key="SidebarBorderWidth">10</x:Double>
+    <Thickness x:Key="SidebarBorderMargin">-3,0,0,12</Thickness>
     <Thickness x:Key="SidebarPadding">12,0,0,12</Thickness>
     <Thickness x:Key="SidebarContentMargin">0,0,12,0</Thickness>
     <!-- This PC and the drives stay visible at the bottom, and scroll if they need more than this. The share
          is that of the height of the sidebar. -->
     <x:Double x:Key="SidebarPartMaxHeight">260</x:Double>
+    <!-- As SidebarSectionMargin, but beside the arrow. -->
+    <Thickness x:Key="SidebarPageMargin">0,6,26,4</Thickness>
     <!-- The user cannot make a section smaller. -->
     <x:Double x:Key="SidebarSectionMinHeight">76</x:Double>
     <x:Double x:Key="SectionGripHeight">12</x:Double>
@@ -52,7 +59,7 @@
     <x:Double x:Key="SidebarPartShare">0.32</x:Double>
     <Thickness x:Key="SidebarHeadingMargin">6,10,0,8</Thickness>
     <x:Double x:Key="SidebarMinSpacing">0</x:Double>
-    <x:Double x:Key="SidebarSpacing">6</x:Double>
+    <x:Double x:Key="SidebarSpacing">5</x:Double>
     <x:Double x:Key="SidebarMaxSpacing">24</x:Double>
     <!-- Between the icon and the name of a tile. -->
     <x:Double x:Key="SidebarLineSpacing">6</x:Double>
@@ -62,6 +69,7 @@
     <x:Double x:Key="SidebarTextMinScale">0.75</x:Double>
     <x:Double x:Key="SidebarTextMaxScale">2</x:Double>
     <x:Double x:Key="SidebarMinPaddingScale">0</x:Double>
+    <x:Double x:Key="SidebarPaddingScale">0.5</x:Double>
     <x:Double x:Key="SidebarMaxPaddingScale">2.5</x:Double>
     <!-- The height of a line of text compared to its font size. -->
     <x:Double x:Key="TextLineRatio">1.4</x:Double>
@@ -94,8 +102,6 @@
     <CornerRadius x:Key="SpaceBarRadius">3</CornerRadius>
     <x:Double x:Key="SpaceBarFillRadius">3</x:Double>
     <Thickness x:Key="FolderRowPathMargin">4,0,12,0</Thickness>
-    <x:Double x:Key="LookPreviewSize">88</x:Double>
-    <x:Double x:Key="LookChoiceSize">44</x:Double>
     <!-- Of the window that a preview fills. -->
     <x:Double x:Key="PreviewShare">0.72</x:Double>
     <!-- The controls below a video or a sound. -->
@@ -108,15 +114,20 @@
     <x:Double x:Key="BulkRenameWidth">340</x:Double>
     <!-- Below this width, the preview lies below the blocks. -->
     <x:Double x:Key="BulkRenameWideMinWidth">640</x:Double>
+    <x:Double x:Key="ProfileNameMaxWidth">160</x:Double>
     <Thickness x:Key="BulkRenameMargin">24,4,24,0</Thickness>
     <!-- For the scroll bar. -->
     <Thickness x:Key="BulkRenameRulesMargin">0,0,14,0</Thickness>
+    <Thickness x:Key="RenameBlockMargin">0,0,0,12</Thickness>
     <Thickness x:Key="BulkRenameBlockMargin">6,4,6,6</Thickness>
+    <x:Double x:Key="RenameBlockIconSize">20</x:Double>
+    <x:Double x:Key="RenameBlockPlateSize">32</x:Double>
+    <!-- In the padding of the card. -->
+    <Thickness x:Key="RenameBlockBarMargin">-9,2,0,2</Thickness>
     <Thickness x:Key="BulkRenameFooterMargin">24,12,24,16</Thickness>
     <Thickness x:Key="RenameRowPadding">4,5,14,5</Thickness>
     <x:Double x:Key="PropertiesWidth">460</x:Double>
     <GridLength x:Key="PropertiesNameWidth">130</GridLength>
-    <x:Double x:Key="LookSpacing">8</x:Double>
     <x:Double x:Key="ClashSpacing">14</x:Double>
 
     <!-- The cells of the grid. -->
@@ -181,7 +192,31 @@
     <x:Double x:Key="RowMaxScale">2.5</x:Double>
     <GridLength x:Key="RowIconWidth">22</GridLength>
     <Thickness x:Key="RowPadding">8,0,12,0</Thickness>
+    <!-- What takes up the space in a folder. -->
+    <Thickness x:Key="StorageListMargin">24,12,24,16</Thickness>
+    <Thickness x:Key="StorageRowPadding">6,5,14,5</Thickness>
+    <GridLength x:Key="StorageBarColumn">140</GridLength>
+    <GridLength x:Key="StorageSizeColumn">84</GridLength>
+    <GridLength x:Key="StorageChevronColumn">10</GridLength>
+    <x:Double x:Key="StorageNameMaxWidth">420</x:Double>
+    <x:Double x:Key="StorageLevelWidth">22</x:Double>
+
+    <!-- A page with a list whose entries can be marked. -->
+    <GridLength x:Key="MarkValueColumn">190</GridLength>
+    <Thickness x:Key="MarkHeadingMargin">6,14,6,4</Thickness>
+    <Thickness x:Key="MarkFooterMargin">24,0,24,16</Thickness>
+
+    <!-- The page "This PC". -->
+    <Thickness x:Key="PlacesMargin">24,0,24,16</Thickness>
+    <Thickness x:Key="PlacesButtonMargin">0,10,0,0</Thickness>
+    <x:Double x:Key="PlacesSpacing">10</x:Double>
+    <x:Double x:Key="PlacesDriveMinWidth">260</x:Double>
+    <x:Double x:Key="PlacesFolderMinWidth">130</x:Double>
+
     <x:Double x:Key="RowColumnSpacing">10</x:Double>
+    <!-- The background image, or the desktop, stays visible through every second column. -->
+    <x:Double x:Key="ColumnStripeOpacity">0.3</x:Double>
+    <x:Double x:Key="EntryLineOpacity">0.22</x:Double>
     <x:Double x:Key="ListItemWidth">230</x:Double>
     <GridLength x:Key="ModifiedColumnWidth">130</GridLength>
     <GridLength x:Key="TypeColumnWidth">170</GridLength>
@@ -196,6 +231,7 @@
 
     <!-- Entries that were cut, until they are pasted. -->
     <x:Double x:Key="CutOpacity">0.4</x:Double>
+    <x:Double x:Key="HiddenOpacity">0.6</x:Double>
     <x:Double x:Key="RenameWidth">260</x:Double>
     <Thickness x:Key="RenamePadding">8</Thickness>
     <Thickness x:Key="RenameHintMargin">4,6,4,2</Thickness>
@@ -204,4 +240,8 @@
     <Thickness x:Key="SelectionRectangleBorder">1</Thickness>
     <CornerRadius x:Key="SelectionRectangleRadius">4</CornerRadius>
     <x:Double x:Key="SelectionRectangleOpacity">0.15</x:Double>
+
+    <!-- The list of all entries of the context menu, in the settings. -->
+    <x:Double x:Key="EntryChooserWidth">340</x:Double>
+    <x:Double x:Key="EntryChooserMaxHeight">480</x:Double>
 </ResourceDictionary>

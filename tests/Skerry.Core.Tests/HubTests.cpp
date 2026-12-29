@@ -10,7 +10,7 @@
 #include "Domain/FolderDrawing.h"
 #include "Domain/HubGrid.h"
 #include "Shell/HubSources.h"
-#include "Shell/IconStore.h"
+#include "Slipway.Core/Platform/IconStore.h"
 #include "TestFolder.h"
 #include "Websites/PageHead.h"
 #include "Websites/WebAddress.h"
@@ -308,7 +308,7 @@ public:
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
-        const IconStore store{folder.Path() / L"new" / L"icons"};
+        const slipway::IconStore store{folder.Path() / L"new" / L"icons"};
         const auto name = store.Keep(BitmapBytes());
         Assert::IsTrue(name.HasValue());
         Assert::IsTrue(store.Contains(name.Value()));
@@ -325,7 +325,7 @@ public:
     {
         const auto com = wil::CoInitializeEx(COINIT_APARTMENTTHREADED);
         const TestFolder folder;
-        const IconStore store{folder.Path()};
+        const slipway::IconStore store{folder.Path()};
         Assert::IsFalse(store.Keep({}).HasValue());
         Assert::IsFalse(store.Keep(std::string_view{"<html>"}).HasValue());
         Assert::IsFalse(store.Keep(BitmapBytes().first(20)).HasValue());
@@ -335,7 +335,7 @@ public:
 
     TEST_METHOD(NamesNeverLeaveTheFolder)
     {
-        const IconStore store{L"C:\\icons"};
+        const slipway::IconStore store{L"C:\\icons"};
         Assert::AreEqual(L"C:\\icons\\a.png", store.PathOf(L"..\\..\\a.png").c_str());
         Assert::AreEqual(L"C:\\icons\\a.png", store.PathOf(L"D:\\a.png").c_str());
         Assert::IsFalse(store.Contains(L""));

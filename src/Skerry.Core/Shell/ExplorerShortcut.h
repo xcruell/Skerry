@@ -23,6 +23,9 @@ public:
     [[nodiscard]] bool IsOn() const;
     // AlreadyExists if a different program has taken Win+E. Its entry is not touched.
     [[nodiscard]] std::optional<slipway::FileError> TurnOn() const;
+    // If Win+E opens a copy of Skerry in this folder, it opens this program from now on. Otherwise it stays
+    // as it is.
+    [[nodiscard]] std::optional<slipway::FileError> TakeOverFrom(const std::filesystem::path& folder) const;
     // Does nothing if Win+E does not open Skerry.
     [[nodiscard]] std::optional<slipway::FileError> TurnOff() const;
 

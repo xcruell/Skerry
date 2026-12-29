@@ -41,7 +41,7 @@ void AddValues(StackPanel const& content, const SharedDraft& draft, slipway::Err
             })));
     }
     slipway::AddDraggableRows(
-        content, rows, errors, [draft, values = draft->order](const std::vector<size_t>& places) {
+        content, rows, errors, [draft, values = draft->order](const std::vector<size_t>& places, size_t) {
             std::ranges::transform(places, draft->order.begin(), [&](size_t place) { return values[place]; });
         });
 }

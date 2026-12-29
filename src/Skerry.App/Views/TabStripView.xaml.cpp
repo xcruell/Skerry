@@ -4,6 +4,9 @@
 #include "TabStripView.g.cpp"
 #endif
 
+#include "Language/Texts.h"
+#include "Slipway/Controls/CommandMenu.h"
+
 namespace winrt::Skerry::implementation
 {
 
@@ -40,7 +43,15 @@ void TabStripView::InitializeComponent()
                             size_t index) { tabs->Activate(skerry::FolderTabs::Tab{tabs->All()[index]}); },
             .close = [tabs = m_tabs](size_t index) { tabs->Close(tabs->All()[index]); },
             // Not the command itself, because that belongs to a tab that may be closed.
-            .openNew = [tabs = m_tabs] { tabs->OpenHome(); }},
+            .openNew = [tabs = m_tabs] { tabs->OpenHome(); },
+            .showMenu =
+                [weakSelf = get_weak()](size_t index, FrameworkElement const& owner,
+                                        std::optional<Windows::Foundation::Point> position) {
+                    if (const auto self = weakSelf.get())
+                    {
+                        self->ShowMenu(skerry::FolderTabs::Tab{self->m_tabs->All()[index]}, owner, position);
+                    }
+                }},
         m_icons, m_errors);
     StripHost().Child(m_strip->Element());
 
@@ -61,6 +72,52 @@ void TabStripView::InitializeComponent()
     // The commands belong to tabs that exist already, so they are up to date by then.
     m_shortcutsChanged = m_shortcuts.Changed(update);
     Update();
+}
+
+void TabStripView::ShowMenu(const skerry::FolderTabs::Tab& tab, FrameworkElement const& owner,
+                            std::optional<Windows::Foundation::Point> position)
+{
+    using Tabs = skerry::FolderTabs;
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    slipway::CommandMenu menu{m_icons, m_errors};
+    const auto add = [&](const wchar_t* name, slipway::IconName icon,
+                         void (Tabs::*execute)(const Tabs::Tab&)) {
+        menu.Add({.name = name,
+                  .canExecute = [] { return true; },
+                  .execute =
+                      [tabs = m_tabs, tab, execute] {
+                          // It may have been closed while the menu was open.
+                          if (std::ranges::find(tabs->All(), tab) != tabs->All().end())
+                          {
+                              ((*tabs).*execute)(tab);
+                          }
+                      },
+                  .isChecked = [] { return false; },
+                  .icon = icon});
+    };
+    const auto& commands = *m_tabs->Active()->commands;
+    if (m_tabs->Beside() && (tab == m_tabs->Active() || tab == m_tabs->Beside()))
+    {
+        // Ends it.
+        menu.Add(commands.Find(skerry::CommandId::SplitView));
+    }
+    else
+    {
+        add(texts.openBeside(), skerry::Icon::Split, &Tabs::ShowBeside);
+    }
+    add(texts.duplicateTab(), skerry::Icon::Copy, &Tabs::Duplicate);
+    const skerry::ActionTarget folder{.paths = {tab->folder->Folder().Text()}, .isFolder = true};
+    menu.Add(commands.ForTarget(skerry::CommandId::OpenInNewWindow, folder));
+    menu.Add(commands.ForTarget(skerry::CommandId::CopyPath, folder));
+    menu.AddSeparator();
+    add(slipway::CurrentTexts().closeTab(), skerry::Icon::CloseTab, &Tabs::Close);
+    add(texts.closeOtherTabs(), skerry::Icon::CloseTab, &Tabs::CloseOthers);
+    if (tab != m_tabs->All().back())
+    {
+        add(texts.closeTabsToRight(), skerry::Icon::CloseTab, &Tabs::CloseToTheRight);
+    }
+    menu.AddIfAvailable(commands.Find(skerry::CommandId::ReopenTab));
+    menu.Show(owner, position);
 }
 
 void TabStripView::Update()

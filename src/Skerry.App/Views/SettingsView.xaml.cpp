@@ -4,7 +4,6 @@
 #include "SettingsView.g.cpp"
 #endif
 
-#include "Slipway/Controls/DraggableRows.h"
 #include "Slipway/Controls/SettingsCard.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Controls/SwitchButton.h"
@@ -18,6 +17,8 @@
 #include "Slipway/Settings/Slipway.AppearanceView.xaml.h"
 #include "Views/QuickAccessView.xaml.h"
 #include "Views/FixedShortcuts.h"
+#include "Views/MenuCard.h"
+#include "Views/QuickActionsCard.h"
 #include "Views/SidebarSections.h"
 
 namespace winrt::Skerry::implementation
@@ -82,15 +83,16 @@ void SettingsView::InitializeComponent()
             }
         });
     };
-    const auto first = add(slipway::CurrentTexts().appearance(), Icon::Look, &SettingsView::ShowAppearance);
+    add(slipway::CurrentTexts().appearance(), Icon::Look, &SettingsView::ShowAppearance);
     add(texts.sidebar(), Icon::Sidebar, &SettingsView::ShowSidebar);
     add(texts.folderView(), Icon::Files, &SettingsView::ShowFolders);
     add(texts.hub(), Icon::Hub, &SettingsView::ShowHub);
-    add(slipway::CurrentTexts().mouseAndKeyboard(), Icon::Mouse, &SettingsView::ShowInput);
     add(texts.contextMenu(), Icon::Keyboard, &SettingsView::ShowMenu);
+    add(slipway::CurrentTexts().mouseAndKeyboard(), Icon::Mouse, &SettingsView::ShowInput);
+    add(texts.startAndWindows(), Icon::Desktop, &SettingsView::ShowStart);
     m_languageTopic = add(slipway::CurrentTexts().language(), Icon::Language, &SettingsView::ShowLanguage);
     add(slipway::CurrentTexts().about(skerry::Identity.name).c_str(), Icon::Update, &SettingsView::ShowAbout);
-    m_page->Open(first);
+    m_page->OpenLast(m_services.place);
 }
 
 void SettingsView::GoToLanguage()
@@ -210,22 +212,39 @@ void SettingsView::ShowFolders()
     });
 
     const auto behavior = slipway::AddCard(m_page->Page(), sections, texts.behavior(), L"settings.behavior");
-    AddSwitch(behavior, texts.restoreTabs(), &skerry::Settings::restoresTabs);
     AddSwitch(behavior, texts.playPreviewAtOnce(), &skerry::Settings::playsPreviewAtOnce);
     AddSwitch(behavior, texts.rememberViews(), m_services.arrangements.AreRemembered(),
               [&arrangements = m_services.arrangements](bool isOn) { arrangements.AreRemembered(isOn); });
-    std::vector<slipway::SettingChoice> drops;
-    for (const auto& [drop, name] : {std::pair{skerry::OutsideDrop::Copy, texts.copy()},
-                                     std::pair{skerry::OutsideDrop::Move, texts.move()},
-                                     std::pair{skerry::OutsideDrop::Ask, texts.ask()}})
-    {
-        drops.push_back({name, m_services.settings.Current().outsideDrop == drop,
-                         [&settings = m_services.settings, drop] {
-                             settings.Change([drop](skerry::Settings& values) { values.outsideDrop = drop; });
-                         }});
-    }
-    slipway::AddChoices(behavior, texts.outsideDrop(), std::move(drops), m_services.errors);
-    slipway::AddHint(behavior, texts.outsideDropHint());
+    AddSwitch(behavior, texts.showHiddenFiles(), m_services.arrangements.ShowsHiddenFiles(),
+              [&arrangements = m_services.arrangements](bool isOn) { arrangements.ShowsHiddenFiles(isOn); });
+    AddDragging(behavior);
+}
+
+void SettingsView::AddDragging(Microsoft::UI::Xaml::Controls::StackPanel const& card)
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const auto add = [&](const wchar_t* name, auto skerry::Settings::* setting, const auto& choices) {
+        std::vector<slipway::SettingChoice> drops;
+        for (const auto& [drop, choice] : choices)
+        {
+            drops.push_back({choice, m_services.settings.Current().*setting == drop,
+                             [&settings = m_services.settings, setting, drop] {
+                                 settings.Change(
+                                     [setting, drop](skerry::Settings& values) { values.*setting = drop; });
+                             }});
+        }
+        slipway::AddChoices(card, name, std::move(drops), m_services.errors);
+    };
+    add(texts.insideDrop(), &skerry::Settings::insideDrop,
+        std::array{std::pair{skerry::DropHabit::LikeExplorer, texts.likeExplorer()},
+                   std::pair{skerry::DropHabit::Move, texts.move()},
+                   std::pair{skerry::DropHabit::Copy, texts.copy()}});
+    slipway::AddHint(card, texts.insideDropHint());
+    add(texts.outsideDrop(), &skerry::Settings::outsideDrop,
+        std::array{std::pair{skerry::OutsideDrop::Copy, texts.copy()},
+                   std::pair{skerry::OutsideDrop::Move, texts.move()},
+                   std::pair{skerry::OutsideDrop::Ask, texts.ask()}});
+    slipway::AddHint(card, texts.outsideDropHint());
 }
 
 void SettingsView::ShowHub()
@@ -233,7 +252,6 @@ void SettingsView::ShowHub()
     const skerry::Texts& texts = skerry::CurrentTexts();
     auto& sections = m_services.sections;
     const auto view = slipway::AddCard(m_page->Page(), sections, texts.view(), L"settings.hubView");
-    AddSwitch(view, texts.startWithHub(), &skerry::Settings::startsWithHub);
     std::vector<slipway::SettingChoice> placements;
     for (const auto& [placement, name] : {std::pair{skerry::HubPlacement::InOrder, texts.placeInOrder()},
                                           std::pair{skerry::HubPlacement::Free, texts.placeFreely()}})
@@ -258,6 +276,16 @@ void SettingsView::ShowInput()
     slipway::AddShortcutsCard(*m_page, sections, m_window.readCommands,
                               skerry::FixedShortcuts(m_services.commands), m_services.shortcuts,
                               m_services.icons, m_services.errors);
+}
+
+void SettingsView::ShowStart()
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    const auto start =
+        slipway::AddCard(m_page->Page(), m_services.sections, skerry::Identity.name, L"settings.start");
+    AddSwitch(start, texts.restoreTabs(), &skerry::Settings::restoresTabs);
+    AddSwitch(start, texts.startWithHub(), &skerry::Settings::startsWithHub);
+    slipway::AddStandbySwitch(start, skerry::Identity, m_services.settings, m_services.errors);
     ShowExplorerShortcut();
 }
 
@@ -287,56 +315,9 @@ void SettingsView::ShowExplorerShortcut()
 
 void SettingsView::ShowMenu()
 {
-    const skerry::Texts& texts = skerry::CurrentTexts();
-    const auto card =
-        slipway::AddCard(m_page->Page(), m_services.sections, texts.contextMenu(), L"settings.contextMenu");
-    AddSwitch(card, texts.foreignEntries(), m_services.menu.ShowsForeignEntries(),
-              [&menu = m_services.menu](bool isOn) { menu.ShowForeignEntries(isOn); });
-    slipway::AddHint(card, texts.foreignEntriesHint());
-    slipway::AddHint(card, texts.contextMenuHint());
-    const Controls::StackPanel list;
-    const auto addButton = [&](Controls::Panel const& panel, const wchar_t* name,
-                               void (*change)(skerry::MenuOptions&)) {
-        slipway::AddButton(panel, name, m_services.errors,
-                           [weakSelf = get_weak(), weakList = make_weak(list), change] {
-                               const auto self = weakSelf.get();
-                               if (const auto entries = weakList.get(); self && entries)
-                               {
-                                   change(self->m_services.menu);
-                                   entries.Children().Clear();
-                                   self->ListMenuEntries(entries);
-                               }
-                           });
-    };
-    Controls::StackPanel buttons;
-    buttons.Orientation(Controls::Orientation::Horizontal);
-    buttons.Spacing(slipway::ThemeResource<double>(L"ToolbarTextSpacing"));
-    addButton(buttons, texts.showAll(), [](skerry::MenuOptions& menu) { menu.ShowAll(true); });
-    addButton(buttons, texts.hideAll(), [](skerry::MenuOptions& menu) { menu.ShowAll(false); });
-    card.Children().Append(buttons);
-    ListMenuEntries(list);
-    card.Children().Append(list);
-    addButton(card, texts.resetOrder(), [](skerry::MenuOptions& menu) { menu.Arrange({}); });
-}
-
-void SettingsView::ListMenuEntries(Controls::StackPanel const& list)
-{
-    std::vector<std::wstring> ids;
-    std::vector<Controls::StackPanel> rows;
-    for (const skerry::MenuOptions::Listed& entry : m_services.menu.All())
-    {
-        rows.push_back(slipway::CreateDraggableRow(slipway::CreateSwitchButton(
-            hstring{entry.name}, m_services.menu.IsVisible(entry.id), m_services.errors,
-            [&menu = m_services.menu, id = entry.id](bool isOn) { menu.Show(id, isOn); })));
-        ids.push_back(entry.id);
-    }
-    slipway::AddDraggableRows(list, rows, m_services.errors,
-                              [&menu = m_services.menu, ids](const std::vector<size_t>& places) {
-                                  std::vector<std::wstring> order;
-                                  std::ranges::transform(places, std::back_inserter(order),
-                                                         [&](size_t place) { return ids[place]; });
-                                  menu.Arrange(std::move(order));
-                              });
+    skerry::AddQuickActionsCard(m_page->Page(), m_services.menu, m_services.sections, m_services.errors);
+    skerry::AddMenuCard(m_page->Page(), {m_services.menu, m_services.sections, m_services.scrolling,
+                                         m_services.icons, m_services.errors});
 }
 
 void SettingsView::ShowLanguage()
@@ -360,8 +341,8 @@ void SettingsView::ShowAbout()
                                    action((slipway::ProgramDirectory() / L"licenses").wstring());
                                }},
                           m_services.icons, m_services.errors);
-    slipway::AddUpdateCard(*m_page, m_services.sections, m_services.updates, m_services.errors,
-                           m_window.closeProgram);
+    slipway::AddUpdateCard(*m_page, m_services.sections, m_services.updates, m_services.dialogs,
+                           m_services.scrolling, m_services.errors, m_window.closeProgram);
 }
 
 } // namespace winrt::Skerry::implementation

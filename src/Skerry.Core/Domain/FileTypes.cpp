@@ -18,6 +18,8 @@ constexpr std::wstring_view DecodedImages{L" .png .bmp .gif .jpg .jpeg .jfif .ti
 constexpr std::wstring_view OtherImages{L" .svg .ico .heic .heif .avif "};
 // Without .ts, which is far more often TypeScript.
 constexpr std::wstring_view Videos{L" .mp4 .m4v .mov .mkv .webm .avi .wmv .mpg .mpeg .3gp .3g2 .mts .m2ts "};
+// What a player for music takes, in contrast to recordings and rare formats.
+constexpr std::wstring_view Songs{L" .mp3 .m4a .aac .flac .ogg .wav .wma .m3u8 .m3u "};
 constexpr std::wstring_view Sounds{L" .mp3 .m4a .aac .flac .wav .wma .ogg .oga .opus .amr "};
 constexpr std::wstring_view Texts{
     L" .txt .text .log .md .markdown .rst .adoc .tex .bib .srt .vtt .csv .tsv .diff .patch"
@@ -90,7 +92,12 @@ bool IsMidiFile(std::wstring_view path)
     return HasExtension(path, L".mid") || HasExtension(path, L".midi");
 }
 
-PreviewKind PreviewKindOf(const FileItem& item)
+bool IsSongFile(std::wstring_view path)
+{
+    return Contains(Songs, ExtensionOf(path));
+}
+
+PreviewKind PreviewKindOf(const slipway::FileItem& item)
 {
     if (item.isFolder)
     {

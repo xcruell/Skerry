@@ -7,12 +7,18 @@
 #include "Controls/FileDrag.h"
 #include "Language/Texts.h"
 #include "Slipway.Core/Language/Language.h"
-#include "Platform/KnownFolders.h"
+#include "Slipway.Core/Platform/ProgramStart.h"
+#include "Slipway.Core/Platform/StandbyProcess.h"
+#include "Slipway.Core/Platform/KnownFolders.h"
 #include "Slipway/Themes/ThemeResource.h"
+#include "Slipway/Composition/UiThread.h"
 #include "Slipway/Controls/CommandButton.h"
 #include "Slipway/Controls/CommandSearch.h"
+#include "Slipway/Controls/DraggableBorder.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Settings/Welcome.h"
+#include "Slipway/Settings/WhatsNew.h"
+#include "ProgramVersion.h"
 #include "Platform/ProgramLayout.h"
 #include "ViewModels/CommandLists.h"
 #include "Views/BulkRenameView.xaml.h"
@@ -20,9 +26,15 @@
 #include "Views/PropertiesDialog.h"
 #include "Views/FolderView.xaml.h"
 #include "Views/HubView.xaml.h"
+#include "Views/NetworkDriveDialog.h"
 #include "Views/SearchView.xaml.h"
+#include "Views/PlacesView.xaml.h"
 #include "Views/SettingsView.xaml.h"
 #include "Views/SidebarView.xaml.h"
+#include "Views/ComparisonPage.h"
+#include "Views/DuplicatesPage.h"
+#include "Views/RecycleBinPage.h"
+#include "Views/StorageView.xaml.h"
 #include "Views/TabStripView.xaml.h"
 #include "Views/ViewOptionsView.xaml.h"
 
@@ -30,8 +42,9 @@ namespace winrt::Skerry::implementation
 {
 
 MainWindow::MainWindow(skerry::AppServices& services, std::function<void()> changeLanguage,
-                       std::optional<Takeover> takeover)
-    : m_services{services}, m_changeLanguage{std::move(changeLanguage)}, m_takeover{std::move(takeover)},
+                       std::optional<std::wstring> onlyFolder, std::optional<Takeover> takeover)
+    : m_services{services}, m_isForOneFolder{onlyFolder.has_value()},
+      m_changeLanguage{std::move(changeLanguage)}, m_takeover{std::move(takeover)},
       m_sidebar{make_self<skerry::SidebarViewModel>(services.quickAccess, services.icons, services.looks,
                                                     services.settings, services.errors)},
       m_cloud{make_self<skerry::CloudFoldersViewModel>(services.directoryReader, services.thumbnails,
@@ -39,10 +52,12 @@ MainWindow::MainWindow(skerry::AppServices& services, std::function<void()> chan
                                                        services.errors)},
       m_hub{make_self<skerry::HubViewModel>(services.settings, services.websites, services.shellThread,
                                             services.errors)},
+      m_measurement{services.errors},
       m_tabs{make_self<skerry::FolderTabs>(
-          TabCreator(services, m_sidebar, m_hub),
-          slipway::FolderPath::Parse(skerry::UserDirectory().wstring()).Value(),
+          TabCreator(services, m_sidebar, m_hub, m_pageRequests),
+          slipway::FolderPath::Parse(slipway::UserDirectory().wstring()).Value(),
           m_takeover                                 ? m_takeover->tabs
+          : onlyFolder                               ? skerry::OpenTabs{.folders = {*std::move(onlyFolder)}}
           : services.settings.Current().restoresTabs ? services.settings.Current().openTabs
                                                      : skerry::OpenTabs{},
           services.errors)}
@@ -51,10 +66,11 @@ MainWindow::MainWindow(skerry::AppServices& services, std::function<void()> chan
 
 skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& services,
                                                      com_ptr<skerry::SidebarViewModel> sidebar,
-                                                     com_ptr<skerry::HubViewModel> hub)
+                                                     com_ptr<skerry::HubViewModel> hub,
+                                                     std::shared_ptr<const skerry::PageRequests> pages)
 {
-    return [&services, sidebar = std::move(sidebar), hub = std::move(hub)](skerry::FolderTabs& tabs,
-                                                                           slipway::FolderPath start) {
+    return [&services, sidebar = std::move(sidebar), hub = std::move(hub),
+            pages = std::move(pages)](skerry::FolderTabs& tabs, slipway::FolderPath start) {
         auto tab = std::make_shared<skerry::FolderTab>();
         tab->folder = make_self<skerry::FolderViewModel>(
             std::move(start), services.directoryReader, services.thumbnails, services.fileLauncher,
@@ -78,11 +94,12 @@ skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& servic
                     [&services](const skerry::RunningOperations::Control& control) {
                         services.operations.End(control);
                     }},
-            services.errors);
+            services.settings, services.errors);
         tab->commands = std::make_unique<skerry::CommandRegistry>(
             tab->folder, tab->files, services.viewOptions, tabs,
             skerry::TargetActions{tab->folder, sidebar, tabs, services.looks, hub, services.properties,
-                                  services.fileLauncher, services.classicMenu, services.foreignMenu},
+                                  services.fileLauncher, services.driveConnections, services.classicMenu,
+                                  services.foreignMenu, pages},
             services.shortcuts);
         return tab;
     };
@@ -115,6 +132,7 @@ void MainWindow::InitializeComponent()
     SidebarHost().Child(make<SidebarView>(
         m_sidebar, m_cloud, m_tabs, m_services.contextMenu, m_services.scrolling, m_services.sections,
         m_services.viewOptions, m_services.parts, m_services.settings, m_services.icons, m_services.errors,
+        m_pageRequests,
         SidebarView::Hub{
             .acceptsEntries =
                 [weakWindow = get_weak()] {
@@ -138,6 +156,7 @@ void MainWindow::InitializeComponent()
                     }
                 }}));
 
+    ConnectSidebarBorder();
     m_panes.emplace(std::vector{SurfaceHost(), ContentHost()}, m_services.settings, m_services.errors);
 
     m_glass = make_self<slipway::DesktopGlass>(AppWindow(), m_frame->Backdrop(), DesktopLayer(),
@@ -151,11 +170,13 @@ void MainWindow::InitializeComponent()
                                       skerry::RefuseDrop(args);
                                   }));
     m_services.notices.Connect(WindowSurface());
+    m_services.fileChooser.Connect(WindowSurface());
     TitleBarView().Logo(m_services.icons.Get(skerry::Icon::Skerry));
     ConnectParts();
     ConnectViewButton();
     ConnectBulkRenameButton();
     AddCommands();
+    ConnectPageRequests();
     m_propertiesAsked = m_services.properties.Asked([weakWindow = get_weak()](const auto& paths) {
         if (const auto self = weakWindow.get())
         {
@@ -235,6 +256,9 @@ bool MainWindow::MayClose()
 
 void MainWindow::ShowFirstContent()
 {
+    slipway::TellAboutUpdate(WindowSurface(), skerry::Identity.name, L"" SKERRY_VERSION_TEXT,
+                             {m_services.settings, m_services.dialogs, m_services.notices,
+                              m_services.scrolling, m_services.errors});
     slipway::WelcomeAtFirstStart(
         WindowSurface(), skerry::Identity.name, skerry::Icon::Skerry,
         {m_services.settings, m_services.themes, m_services.icons, m_services.dialogs, m_services.errors},
@@ -256,12 +280,40 @@ void MainWindow::ShowFirstContent()
     }
     m_frame->Restore(m_services.settings.Current().shared.window);
     // Whoever starts Skerry for the first time gets to know the hub, which creates its tiles then.
+    if (m_isForOneFolder)
+    {
+        ShowTabs();
+        return;
+    }
     if (m_services.settings.Current().startsWithHub || !m_services.settings.Current().hub)
     {
         ShowPage(PageKind::Hub);
         return;
     }
     ShowTabs();
+}
+
+void MainWindow::Prepare()
+{
+    m_isPrepared = true;
+    m_sidebar->Refresh();
+    m_cloud->Refresh();
+    // Nobody looks, and a folder that is being watched cannot be ejected.
+    for (const auto& [tab, view] : m_views)
+    {
+        tab->folder->Pause();
+    }
+    m_frame->Prepare();
+}
+
+void MainWindow::Appear()
+{
+    m_isPrepared = false;
+    for (const auto& [tab, view] : m_views)
+    {
+        tab->folder->Resume();
+    }
+    m_frame->Appear();
 }
 
 MainWindow::Takeover MainWindow::HandOver(std::function<void()> arrived)
@@ -289,7 +341,8 @@ void MainWindow::Finish()
     }
     // Shows in the log whether an error belongs to closing.
     m_services.logger.Write(slipway::LogLevel::Info, L"Main window", L"Window closed");
-    if (m_isReplaced)
+    // Above all, a process that is no longer needed must not start the next one.
+    if (m_isReplaced || m_isPrepared)
     {
         return;
     }
@@ -298,12 +351,27 @@ void MainWindow::Finish()
     m_services.dialogs.Clear();
     m_services.operations.Disconnect();
     m_services.errors.Guard(L"Notices", [&] { m_services.notices.Disconnect(); });
-    m_services.errors.Guard(L"Window", [&] {
-        m_services.settings.Change(
-            [&](skerry::Settings& settings) { settings.shared.window = m_frame->Position(); });
-    });
+    if (!m_isForOneFolder)
+    {
+        m_services.errors.Guard(L"Window", [&] {
+            m_services.settings.Change(
+                [&](skerry::Settings& settings) { settings.shared.window = m_frame->Position(); });
+        });
+    }
     m_services.errors.Guard(L"Settings", [&] { m_services.settings.SaveNow(); });
-    m_services.errors.Guard(L"Update", [&] { m_services.updates.InstallAfterClosing(); });
+    m_services.errors.Guard(L"Update", [&] {
+        const bool isUpdating = m_services.updates.InstallAfterClosing();
+        if (m_services.settings.Current().shared.staysReady && !isUpdating &&
+            !slipway::IsWindowsShuttingDown())
+        {
+            // Takes a moment if another process is waiting.
+            AppWindow().Hide();
+            if (const auto error = slipway::StandbyProcess::Start(skerry::Identity))
+            {
+                m_services.errors.Report(L"Standby", error->Message());
+            }
+        }
+    });
 }
 
 void MainWindow::ConnectParts()
@@ -348,7 +416,29 @@ void MainWindow::ShowSidebarWidth()
                              ? slipway::ThemeResource<Microsoft::UI::Xaml::Thickness>(L"ContentMargin").Right
                              : m_services.viewOptions.Size(skerry::SizeKind::SidebarWidth);
     SidebarHost().Width(width);
+    m_sidebarBorder.Visibility(isEmpty ? Microsoft::UI::Xaml::Visibility::Collapsed
+                                       : Microsoft::UI::Xaml::Visibility::Visible);
     TitleBarView().TitleWidth(std::max(0.0, width - slipway::ThemeResource<double>(L"NavigationWidth")));
+}
+
+void MainWindow::ConnectSidebarBorder()
+{
+    using Microsoft::UI::Xaml::Controls::Grid;
+    auto& options = m_services.viewOptions;
+    m_sidebarBorder = slipway::CreateDraggableBorder(
+        skerry::CurrentTexts().sidebar(), m_services.errors,
+        [&options](double distance) {
+            options.Size(skerry::SizeKind::SidebarWidth,
+                         options.Size(skerry::SizeKind::SidebarWidth) + distance);
+        },
+        [&options] { options.ResetSize(skerry::SizeKind::SidebarWidth); });
+    m_sidebarBorder.HorizontalAlignment(Microsoft::UI::Xaml::HorizontalAlignment::Left);
+    m_sidebarBorder.Width(slipway::ThemeResource<double>(L"SidebarBorderWidth"));
+    m_sidebarBorder.Margin(slipway::ThemeResource<Microsoft::UI::Xaml::Thickness>(L"SidebarBorderMargin"));
+    Grid::SetRow(m_sidebarBorder, 1);
+    Grid::SetRowSpan(m_sidebarBorder, 2);
+    Grid::SetColumn(m_sidebarBorder, 1);
+    WindowSurface().Children().Append(m_sidebarBorder);
 }
 
 void MainWindow::ConnectViewButton()
@@ -459,6 +549,7 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateSettings()
                                m_sidebar,
                                m_cloud,
                                m_hub,
+                               m_services.dialogs,
                                m_services.scrolling,
                                m_services.sections,
                                m_services.viewOptions,
@@ -469,7 +560,8 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateSettings()
                                *m_tabs->Active()->commands,
                                m_services.shortcuts,
                                m_services.icons,
-                               m_services.errors},
+                               m_services.errors,
+                               m_services.settingsPlace},
         SettingsView::WindowActions{.closePage = withWindow([](MainWindow& self) { self.ClosePage(); }),
                                     .openFolder = withWindow([](MainWindow& self, std::wstring path) {
                                         self.m_tabs->Active()->folder->GoTo(path);
@@ -490,23 +582,156 @@ Microsoft::UI::Xaml::Controls::Control MainWindow::CreateHub()
                                            m_services.fileChooser,
                                            m_services.dialogs,
                                            m_services.viewOptions},
-                         m_hub, m_sidebar, m_tabs, [weakWindow = get_weak()] {
-                             if (const auto self = weakWindow.get())
-                             {
-                                 self->ClosePage();
-                             }
-                         });
+                         m_hub, m_sidebar, m_tabs, PageClosing());
 }
 
 Microsoft::UI::Xaml::Controls::Control MainWindow::CreateBulkRename()
 {
-    return make<BulkRenameView>(m_tabs->Active(), m_services.scrolling, m_services.icons, m_services.errors,
-                                [weakWindow = get_weak()] {
-                                    if (const auto self = weakWindow.get())
-                                    {
-                                        self->ClosePage();
-                                    }
-                                });
+    return make<BulkRenameView>(m_tabs->Active(), m_services.settings, m_services.scrolling, m_services.icons,
+                                m_services.dialogs, m_services.errors, PageClosing());
+}
+
+void MainWindow::ConnectPageRequests()
+{
+    const auto shows = [weakWindow = get_weak()](PageKind kind) {
+        return [weakWindow, kind] {
+            if (const auto self = weakWindow.get())
+            {
+                self->ShowPage(kind);
+            }
+        };
+    };
+    m_pageRequests->showThisPc = shows(PageKind::ThisPc);
+    m_pageRequests->showQuickAccess = shows(PageKind::QuickAccess);
+    m_pageRequests->showCloudFolders = [weakWindow = get_weak()] {
+        if (const auto self = weakWindow.get())
+        {
+            self->ShowCloudFolders();
+        }
+    };
+    m_pageRequests->showStorage = [weakWindow = get_weak()](const slipway::FolderPath& folder) {
+        if (const auto self = weakWindow.get())
+        {
+            self->m_measurement.Show(folder);
+            self->ShowPage(PageKind::Storage);
+        }
+    };
+    m_pageRequests->showRecycleBin = shows(PageKind::RecycleBin);
+    m_pageRequests->findDuplicates = [weakWindow = get_weak()](const slipway::FolderPath& folder) {
+        if (const auto self = weakWindow.get())
+        {
+            self->m_pageFolders = {folder};
+            self->ShowPage(PageKind::Duplicates);
+        }
+    };
+    m_pageRequests->compareFolders = [weakWindow = get_weak()](const slipway::FolderPath& left,
+                                                               const slipway::FolderPath& right) {
+        if (const auto self = weakWindow.get())
+        {
+            self->m_pageFolders = {left, right};
+            self->ShowPage(PageKind::Comparison);
+        }
+    };
+    m_pageRequests->connectNetworkDrive = [weakWindow = get_weak()] {
+        if (const auto self = weakWindow.get())
+        {
+            self->ConnectNetworkDrive();
+        }
+    };
+}
+
+void MainWindow::ConnectNetworkDrive()
+{
+    skerry::AskForNetworkDrive(WindowSurface(), m_services.icons, m_services.dialogs, m_services.errors,
+                               [weakWindow = get_weak()](const skerry::NetworkDrive& drive) {
+                                   const auto self = weakWindow.get();
+                                   if (!self)
+                                   {
+                                       return;
+                                   }
+                                   const std::wstring root{drive.letter, L':', L'\\'};
+                                   self->m_services.driveConnections.Connect(
+                                       drive,
+                                       [weakWindow, root, dispatcher = self->DispatcherQueue()] {
+                                           slipway::PostToUiThread(dispatcher, [weakWindow, root] {
+                                               if (const auto window = weakWindow.get())
+                                               {
+                                                   window->m_services.errors.Guard(
+                                                       L"Drives", [&] { window->OpenNetworkDrive(root); });
+                                               }
+                                           });
+                                       },
+                                       self->m_tabs->Active()->folder->NoticeOnFailure(
+                                           skerry::CurrentTexts().cannotConnect(drive.address)));
+                               });
+}
+
+void MainWindow::OpenNetworkDrive(const std::wstring& root)
+{
+    // Whoever has just connected one wants to see it.
+    m_services.settings.Change([](skerry::Settings& settings) { settings.showsNetworkDrives = true; });
+    m_sidebar->Refresh();
+    m_tabs->Active()->folder->GoTo(root);
+}
+
+void MainWindow::ShowCloudFolders()
+{
+    const std::vector<skerry::PinnedFolder> services = m_cloud->WantedFolders();
+    if (services.size() != 1)
+    {
+        ShowPage(PageKind::CloudFolders);
+        return;
+    }
+    m_tabs->Active()
+        ->commands->ForTarget(skerry::CommandId::Open, {.paths = {services.front().path}, .isFolder = true})
+        .Run();
+}
+
+Microsoft::UI::Xaml::Controls::Control MainWindow::CreatePlaces(PageKind kind)
+{
+    const skerry::Texts& texts = skerry::CurrentTexts();
+    // The free space may have changed since the start.
+    m_sidebar->Refresh();
+    PlacesView::Content content =
+        kind == PageKind::ThisPc ? PlacesView::Content{skerry::CurrentTexts().thisPc(),
+                                                       m_sidebar->UserFolders(), m_sidebar->Drives()}
+        : kind == PageKind::QuickAccess
+            ? PlacesView::Content{texts.quickAccess(), m_sidebar->PinnedFolders()}
+            : PlacesView::Content{.heading = m_cloud->Title(),
+                                  .folders = m_sidebar->EntriesFor(m_cloud->WantedFolders()),
+                                  .note = m_cloud->Note()};
+    return make<PlacesView>(std::move(content), m_tabs, m_services.contextMenu, m_services.scrolling,
+                            m_services.errors, PageClosing());
+}
+
+Microsoft::UI::Xaml::Controls::Control MainWindow::CreateStorage()
+{
+    return make<StorageView>(m_tabs->Active(), m_measurement, m_services.scrolling, m_services.icons,
+                             m_services.errors, PageClosing());
+}
+
+Microsoft::UI::Xaml::Controls::Control MainWindow::CreateMarkedList(PageKind kind)
+{
+    const MarkedListView::Services services{m_services.scrolling, m_services.icons, m_services.errors};
+    const auto& tab = m_tabs->Active();
+    if (kind == PageKind::RecycleBin)
+    {
+        return skerry::CreateRecycleBinPage(tab, m_services.shellThread, services, PageClosing());
+    }
+    return kind == PageKind::Duplicates
+               ? skerry::CreateDuplicatesPage(tab, m_pageFolders.front(), services, PageClosing())
+               : skerry::CreateComparisonPage(tab, m_pageFolders.front(), m_pageFolders.back(), services,
+                                              PageClosing());
+}
+
+std::function<void()> MainWindow::PageClosing()
+{
+    return [weakWindow = get_weak()] {
+        if (const auto self = weakWindow.get())
+        {
+            self->ClosePage();
+        }
+    };
 }
 
 com_ptr<HubView> MainWindow::EditedHub()
@@ -538,13 +763,35 @@ void MainWindow::ShowPage(PageKind kind)
                       tab->folder->Notice(),
                       tab->folder->State() != skerry::FolderState::Loading};
     ShowTabs();
-    const auto page = kind == PageKind::Hub          ? CreateHub()
-                      : kind == PageKind::BulkRename ? CreateBulkRename()
-                                                     : CreateSettings();
+    const auto page = CreatePage(kind);
     PageHost().Child(page);
     PageHost().Visibility(Microsoft::UI::Xaml::Visibility::Visible);
     PageHost().UpdateLayout();
     page.Focus(Microsoft::UI::Xaml::FocusState::Programmatic);
+}
+
+Microsoft::UI::Xaml::Controls::Control MainWindow::CreatePage(PageKind kind)
+{
+    switch (kind)
+    {
+    case PageKind::Settings:
+        return CreateSettings();
+    case PageKind::Hub:
+        return CreateHub();
+    case PageKind::BulkRename:
+        return CreateBulkRename();
+    case PageKind::ThisPc:
+    case PageKind::QuickAccess:
+    case PageKind::CloudFolders:
+        return CreatePlaces(kind);
+    case PageKind::Storage:
+        return CreateStorage();
+    case PageKind::RecycleBin:
+    case PageKind::Duplicates:
+    case PageKind::Comparison:
+        return CreateMarkedList(kind);
+    }
+    FAIL_FAST();
 }
 
 void MainWindow::ClosePage()
@@ -647,6 +894,10 @@ void MainWindow::RemoveClosedViews()
 
 void MainWindow::RememberTabs()
 {
+    if (m_isForOneFolder)
+    {
+        return;
+    }
     skerry::OpenTabs open = m_tabs->Remember();
     if (open != m_services.settings.Current().openTabs)
     {

@@ -5,7 +5,7 @@
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Language/Texts.h"
 #include "Slipway.Core/Language/Language.h"
-#include "Platform/KnownFolders.h"
+#include "Slipway/Files/SpecialFolders.h"
 #include "ViewModels/DriveViewModel.h"
 #include "ViewModels/PinnedFolderViewModel.h"
 
@@ -34,29 +34,6 @@ const PinnedFolder& FolderOf(const IInspectable& entry)
     return ImplementationOf(entry)->Folder();
 }
 
-const wchar_t* NameOf(SpecialFolder folder)
-{
-    const Texts& texts = CurrentTexts();
-    switch (folder)
-    {
-    case SpecialFolder::Desktop:
-        return texts.desktop();
-    case SpecialFolder::Documents:
-        return texts.documents();
-    case SpecialFolder::Downloads:
-        return texts.downloads();
-    case SpecialFolder::Music:
-        return texts.music();
-    case SpecialFolder::Pictures:
-        return slipway::CurrentTexts().pictures();
-    case SpecialFolder::Videos:
-        return texts.videos();
-    case SpecialFolder::Home:
-        break; // Not one of the folders of the computer.
-    }
-    FAIL_FAST();
-}
-
 } // namespace
 
 SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconProvider& icons,
@@ -74,9 +51,9 @@ SidebarViewModel::SidebarViewModel(QuickAccessService& windowsQuickAccess, IconP
             m_pinnedFolders.Append(CreateEntry(folder));
         }
     }
-    for (const auto& [folder, path] : skerry::ComputerFolders())
+    for (const auto& [folder, path] : slipway::ComputerFolders())
     {
-        m_computerFolders.Append(CreateEntry({NameOf(folder), path.wstring()}));
+        m_computerFolders.Append(CreateEntry({slipway::NameOf(folder), path.wstring()}));
     }
     m_computerFolderCount = m_computerFolders.Size();
     m_looksChanged = m_looks.Changed([this] { m_errors.Guard(ErrorContext, [&] { ShowLooks(); }); });
@@ -108,6 +85,27 @@ SidebarViewModel::ItemList SidebarViewModel::PinnedFolders() const
 SidebarViewModel::ItemList SidebarViewModel::ComputerFolders() const
 {
     return m_computerFolders;
+}
+
+winrt::Windows::Foundation::Collections::IVector<IInspectable> SidebarViewModel::UserFolders() const
+{
+    const auto folders = winrt::single_threaded_vector<IInspectable>();
+    for (uint32_t index = 0; index < m_computerFolderCount; ++index)
+    {
+        folders.Append(m_computerFolders.GetAt(index));
+    }
+    return folders;
+}
+
+winrt::Windows::Foundation::Collections::IVector<IInspectable> SidebarViewModel::EntriesFor(
+    const std::vector<PinnedFolder>& folders)
+{
+    const auto entries = winrt::single_threaded_vector<IInspectable>();
+    for (const PinnedFolder& folder : folders)
+    {
+        entries.Append(CreateEntry(folder));
+    }
+    return entries;
 }
 
 SidebarViewModel::ItemList SidebarViewModel::Drives() const
@@ -252,7 +250,7 @@ IInspectable SidebarViewModel::CreateEntry(const PinnedFolder& folder)
 
 void SidebarViewModel::RefreshDrives()
 {
-    auto [drives, error] = ListDrives(m_settings.Current().showsNetworkDrives);
+    auto [drives, error] = slipway::ListDrives(m_settings.Current().showsNetworkDrives);
     // This runs whenever the window comes to the front. One message is enough.
     if (error && !std::exchange(m_isDriveErrorReported, true))
     {
@@ -262,15 +260,15 @@ void SidebarViewModel::RefreshDrives()
     {
         m_shownDrives = std::move(drives);
         m_drives.Clear();
-        for (const Drive& drive : m_shownDrives)
+        for (const slipway::Drive& drive : m_shownDrives)
         {
             const slipway::IconName icon =
-                drive.kind == DriveKind::Network ? Icon::NetworkDrive : Icon::LocalDrive;
+                drive.kind == slipway::DriveKind::Network ? Icon::NetworkDrive : Icon::LocalDrive;
             m_drives.Append(winrt::make<DriveImplementation>(drive, m_icons.Get(icon)));
         }
         UpdateDriveFolders();
     }
-    for (const Drive& drive : m_shownDrives)
+    for (const slipway::Drive& drive : m_shownDrives)
     {
         if (std::ranges::find(m_drivesBeingRead, drive) == m_drivesBeingRead.end())
         {
@@ -281,15 +279,16 @@ void SidebarViewModel::RefreshDrives()
 }
 
 winrt::fire_and_forget SidebarViewModel::ReadSpaceInBackground(winrt::weak_ref<SidebarViewModel> weakSelf,
-                                                               DispatcherQueue dispatcher, Drive drive)
+                                                               DispatcherQueue dispatcher,
+                                                               slipway::Drive drive)
 {
     co_await winrt::resume_background();
 
-    std::optional<slipway::Result<DriveSpace>> space;
+    std::optional<slipway::Result<slipway::DriveSpace>> space;
     std::exception_ptr unexpectedError;
     try
     {
-        space = ReadDriveSpace(drive);
+        space = slipway::ReadDriveSpace(drive);
     }
     catch (...)
     {
@@ -310,7 +309,8 @@ winrt::fire_and_forget SidebarViewModel::ReadSpaceInBackground(winrt::weak_ref<S
     });
 }
 
-void SidebarViewModel::ShowSpace(const Drive& drive, const slipway::Result<DriveSpace>& space)
+void SidebarViewModel::ShowSpace(const slipway::Drive& drive,
+                                 const slipway::Result<slipway::DriveSpace>& space)
 {
     for (const auto& entry : m_drives)
     {

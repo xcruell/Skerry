@@ -6,12 +6,14 @@
 
 #include "Slipway/Controls/InstantToolTip.h"
 #include "Slipway/Controls/MiddleClick.h"
+#include "Slipway/Controls/RightClick.h"
 #include "Slipway/Controls/RepeaterElements.h"
 #include "Slipway/Controls/TileReordering.h"
 #include "Controls/TileCarrying.h"
 #include "Controls/WheelSizing.h"
 #include "Language/Texts.h"
 #include "Slipway/Themes/ThemeResource.h"
+#include "Slipway.Core/Language/Language.h"
 
 namespace winrt::Skerry::implementation
 {
@@ -25,10 +27,12 @@ SidebarView::SidebarView(com_ptr<skerry::SidebarViewModel> sidebar,
                          skerry::ContextMenu& contextMenu, slipway::WheelScrolling& scrolling,
                          slipway::CollapsibleSections& sections, skerry::ViewOptions& options,
                          skerry::WindowParts& parts, skerry::UserSettings& settings,
-                         skerry::IconProvider& icons, slipway::ErrorReporter& errors, Hub hub)
+                         skerry::IconProvider& icons, slipway::ErrorReporter& errors,
+                         std::shared_ptr<const skerry::PageRequests> pages, Hub hub)
     : m_sidebar{std::move(sidebar)}, m_cloud{std::move(cloud)}, m_tabs{std::move(tabs)},
       m_contextMenu{contextMenu}, m_scrolling{scrolling}, m_sections{sections}, m_options{options},
-      m_parts{parts}, m_settings{settings}, m_icons{icons}, m_errors{errors}, m_hub{std::move(hub)}
+      m_parts{parts}, m_settings{settings}, m_icons{icons}, m_errors{errors}, m_pages{std::move(pages)},
+      m_hub{std::move(hub)}
 {
 }
 
@@ -36,10 +40,14 @@ void SidebarView::InitializeComponent()
 {
     SidebarViewT::InitializeComponent();
     const skerry::Texts& texts = skerry::CurrentTexts();
-    m_sections.Connect(FolderHeading(), texts.quickAccess(), L"quickAccess", FolderScroller());
-    m_sections.Connect(ComputerHeading(), texts.thisPc(), L"thisPc", ComputerScroller());
-    m_sections.Connect(DriveHeading(), texts.drives(), L"drives", DriveScroller());
-    m_sections.Connect(CloudHeading(), texts.cloudFolders(), L"cloudFolders", CloudScroller());
+    ConnectSection(FolderHeading(), FolderPageButton(), FolderScroller(), texts.quickAccess(), L"quickAccess",
+                   &skerry::PageRequests::showQuickAccess);
+    ConnectSection(ComputerHeading(), ComputerPageButton(), ComputerScroller(),
+                   skerry::CurrentTexts().thisPc(), L"thisPc", &skerry::PageRequests::showThisPc);
+    ConnectSection(DriveHeading(), DrivePageButton(), DriveScroller(), texts.drives(), L"drives",
+                   &skerry::PageRequests::showThisPc);
+    ConnectSection(CloudHeading(), CloudPageButton(), CloudScroller(), texts.cloudFolders(), L"cloudFolders",
+                   &skerry::PageRequests::showCloudFolders);
     ShowCloudTexts();
     m_scrolling.Enable(FolderScroller());
     m_scrolling.Enable(ComputerScroller());
@@ -83,6 +91,26 @@ void SidebarView::InitializeComponent()
         // Then the same movement leads to the hub.
         [acceptsEntries = m_hub.acceptsEntries](auto&&) { return acceptsEntries(); });
     ConnectHub();
+}
+
+void SidebarView::ConnectSection(Primitives::ToggleButton const& heading, Button const& name,
+                                 UIElement const& content, const wchar_t* text, const wchar_t* id,
+                                 std::function<void()> skerry::PageRequests::* showPage)
+{
+    m_sections.Connect(heading, text, id, content);
+    NameSection(heading, name, text);
+    name.Click(m_errors.Handler(get_weak(), L"Sidebar", [showPage](SidebarView& self, auto&&, auto&&) {
+        ((*self.m_pages).*showPage)();
+    }));
+}
+
+void SidebarView::NameSection(Primitives::ToggleButton const& heading, Button const& name,
+                              std::wstring_view text)
+{
+    // Only the button shows the name. The heading keeps the arrow.
+    heading.Content(box_value(L""));
+    Automation::AutomationProperties::SetName(heading, text);
+    name.Content(box_value(hstring{text}));
 }
 
 void SidebarView::ConnectHub()
@@ -145,10 +173,13 @@ void SidebarView::ConnectParts()
     m_resizing = std::make_shared<skerry::SectionResizing>(
         get_self<SectionStack>(Sections())->get_strong(),
         std::vector<skerry::SectionResizing::Section>{
-            {FolderSection(), FolderHeading(), FolderScroller(), nullptr},
-            {ComputerSection(), ComputerHeading(), ComputerScroller(), &Settings::computerSectionHeight},
-            {DriveSection(), DriveHeading(), DriveScroller(), &Settings::driveSectionHeight},
-            {CloudSection(), CloudHeading(), CloudScroller(), &Settings::cloudSectionHeight}},
+            {FolderSection(), FolderHeading(), FolderPageButton(), FolderScroller(), nullptr},
+            {ComputerSection(), ComputerHeading(), ComputerPageButton(), ComputerScroller(),
+             &Settings::computerSectionHeight},
+            {DriveSection(), DriveHeading(), DrivePageButton(), DriveScroller(),
+             &Settings::driveSectionHeight},
+            {CloudSection(), CloudHeading(), CloudPageButton(), CloudScroller(),
+             &Settings::cloudSectionHeight}},
         m_settings, m_icons, m_errors);
     m_resizing->Connect();
     ShowParts();
@@ -197,7 +228,7 @@ void SidebarView::ArrangeSections()
 
 void SidebarView::ShowCloudTexts()
 {
-    CloudHeading().Content(box_value(hstring{m_cloud->Title()}));
+    NameSection(CloudHeading(), CloudPageButton(), m_cloud->Title());
     const std::wstring note = m_cloud->Note();
     CloudNote().Text(note);
     CloudNote().Visibility(note.empty() ? Visibility::Collapsed : Visibility::Visible);
@@ -465,44 +496,44 @@ void SidebarView::ConnectTiles(ItemsRepeater const& tiles)
             });
         }
     };
-    const Windows::Foundation::TypedEventHandler<UIElement, Input::ContextRequestedEventArgs> showMenu =
-        [weakSelf = get_weak()](UIElement const& sender, Input::ContextRequestedEventArgs const& args) {
-            if (const auto self = weakSelf.get())
-            {
-                self->m_errors.Guard(L"Sidebar",
-                                     [&] { self->ShowMenu(sender.as<FrameworkElement>(), args); });
-            }
-        };
     // Tiles are reused. Every one gets the handlers only once, when it is created.
-    tiles.ElementPrepared([open, showMenu, weakSelf = get_weak(), &errors = m_errors,
-                           connected = std::vector<weak_ref<Button>>{}](
-                              auto&&, ItemsRepeaterElementPreparedEventArgs const& args) mutable {
-        const auto button = args.Element().as<Button>();
-        if (std::ranges::none_of(connected, [&](const auto& known) { return known.get() == button; }))
-        {
-            button.Click(open);
-            button.ContextRequested(showMenu);
-            // Only the tiles without a visible name have one that can be opened. The others wait as
-            // usual.
-            if (const auto toolTip = ToolTipService::GetToolTip(button).try_as<ToolTip>())
+    tiles.ElementPrepared(
+        [open, weakSelf = get_weak(), &errors = m_errors, connected = std::vector<weak_ref<Button>>{}](
+            auto&&, ItemsRepeaterElementPreparedEventArgs const& args) mutable {
+            const auto button = args.Element().as<Button>();
+            if (std::ranges::none_of(connected, [&](const auto& known) { return known.get() == button; }))
             {
-                slipway::ShowInstantly(toolTip, button, errors);
+                button.Click(open);
+                slipway::OnMenuRequested(button, errors,
+                                         [weakSelf, weakButton = make_weak(button)](auto&&, auto position) {
+                                             const auto self = weakSelf.get();
+                                             const auto tile = weakButton.get();
+                                             if (self && tile)
+                                             {
+                                                 self->ShowMenu(tile, position);
+                                             }
+                                         });
+                // Only the tiles without a visible name have one that can be opened. The others wait as
+                // usual.
+                if (const auto toolTip = ToolTipService::GetToolTip(button).try_as<ToolTip>())
+                {
+                    slipway::ShowInstantly(toolTip, button, errors);
+                }
+                slipway::OnMiddleClick(button, errors, [weakSelf, weakButton = make_weak(button)](auto&&) {
+                    const auto self = weakSelf.get();
+                    const auto tile = weakButton.get();
+                    if (!self || !tile)
+                    {
+                        return;
+                    }
+                    if (const skerry::ActionTarget target = self->TargetOf(tile); target.isFolder)
+                    {
+                        self->m_tabs->OpenInBackground(target.paths.front());
+                    }
+                });
+                connected.push_back(button);
             }
-            slipway::OnMiddleClick(button, errors, [weakSelf, weakButton = make_weak(button)](auto&&) {
-                const auto self = weakSelf.get();
-                const auto tile = weakButton.get();
-                if (!self || !tile)
-                {
-                    return;
-                }
-                if (const skerry::ActionTarget target = self->TargetOf(tile); target.isFolder)
-                {
-                    self->m_tabs->OpenInBackground(target.paths.front());
-                }
-            });
-            connected.push_back(button);
-        }
-    });
+        });
 }
 
 skerry::ActionTarget SidebarView::TargetOf(FrameworkElement const& tile) const
@@ -512,14 +543,10 @@ skerry::ActionTarget SidebarView::TargetOf(FrameworkElement const& tile) const
     return {.paths = {path}, .isFolder = !m_cloud->IsFile(path)};
 }
 
-void SidebarView::ShowMenu(FrameworkElement const& tile, Input::ContextRequestedEventArgs const& args)
+void SidebarView::ShowMenu(FrameworkElement const& tile, std::optional<Windows::Foundation::Point> position)
 {
-    args.Handled(true);
-    // No position if a key was used.
-    Windows::Foundation::Point position;
-    const bool hasPosition = args.TryGetPosition(tile, position);
     m_contextMenu.Show(skerry::ContextMenuKind::SidebarTile, *m_tabs->Active()->commands, TargetOf(tile),
-                       tile, hasPosition ? std::optional{position} : std::nullopt);
+                       tile, position);
 }
 
 } // namespace winrt::Skerry::implementation

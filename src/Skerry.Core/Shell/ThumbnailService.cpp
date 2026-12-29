@@ -9,7 +9,7 @@
 #include <wil/result.h>
 
 #include "Domain/FileTypes.h"
-#include "FileSystem/DirectoryReader.h"
+#include "Slipway.Core/FileSystem/DirectoryReader.h"
 #include "Slipway.Core/Platform/LocalContent.h"
 
 namespace skerry

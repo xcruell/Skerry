@@ -1,8 +1,8 @@
 #include "pch.h"
 #include "ViewModels/FolderLooks.h"
 
-#include "FileSystem/DriveReader.h"
-#include "Platform/KnownFolders.h"
+#include "Slipway.Core/FileSystem/DriveReader.h"
+#include "Slipway/Files/SpecialFolders.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 
 namespace skerry
@@ -13,31 +13,13 @@ namespace
 
 slipway::IconName UsualIcon(const std::wstring& path)
 {
-    const auto special = IdentifySpecialFolder(path);
-    if (!special)
+    if (const auto special = slipway::IdentifySpecialFolder(path))
     {
-        return !slipway::IsRoot(path)                    ? Icon::Folder
-               : KindOfDrive(path) == DriveKind::Network ? Icon::NetworkDrive
-                                                         : Icon::LocalDrive;
+        return slipway::IconOf(*special);
     }
-    switch (*special)
-    {
-    case SpecialFolder::Home:
-        return Icon::Home;
-    case SpecialFolder::Desktop:
-        return Icon::Desktop;
-    case SpecialFolder::Documents:
-        return Icon::Documents;
-    case SpecialFolder::Downloads:
-        return Icon::Downloads;
-    case SpecialFolder::Music:
-        return Icon::Music;
-    case SpecialFolder::Pictures:
-        return Icon::Pictures;
-    case SpecialFolder::Videos:
-        return Icon::Videos;
-    }
-    FAIL_FAST();
+    return !slipway::IsRoot(path)                                      ? Icon::Folder
+           : slipway::KindOfDrive(path) == slipway::DriveKind::Network ? Icon::NetworkDrive
+                                                                       : Icon::LocalDrive;
 }
 
 } // namespace

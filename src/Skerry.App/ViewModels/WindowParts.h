@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Language/Texts.h"
-#include "ViewModels/HiddenEntries.h"
+#include "ViewModels/RememberedIds.h"
 
 namespace skerry
 {
@@ -65,7 +65,7 @@ public:
 
 private:
     UserSettings& m_settings;
-    HiddenEntries m_hidden;
+    RememberedIds m_hidden;
     winrt::event<ChangedHandler> m_changed;
 };
 

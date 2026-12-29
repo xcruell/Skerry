@@ -37,20 +37,21 @@ std::wstring DescribeCount(size_t shown, size_t visible, size_t hidden)
     return text;
 }
 
-const FileItem& FileOf(const IInspectable& item)
+const slipway::FileItem& FileOf(const IInspectable& item)
 {
     return winrt::get_self<ItemImplementation>(item.as<winrt::Skerry::FileItemViewModel>())->Item();
 }
 
 } // namespace
 
-FolderViewModel::FolderViewModel(slipway::FolderPath start, const DirectoryReader& reader,
+FolderViewModel::FolderViewModel(slipway::FolderPath start, const slipway::DirectoryReader& reader,
                                  ThumbnailService& thumbnails, FileLauncher& launcher,
                                  FolderArrangements& arrangements, FolderLooks& looks, IconProvider& icons,
                                  slipway::ErrorReporter& errors)
     : m_reader{reader}, m_thumbnails{thumbnails}, m_launcher{launcher}, m_arrangements{arrangements},
       m_looks{looks}, m_icons{icons}, m_errors{errors}, m_dispatcher{DispatcherQueue::GetForCurrentThread()},
       m_history{std::move(start)}, m_arrangement{m_arrangements.Of(m_history.Current())},
+      m_showsHidden{m_arrangements.ShowsHiddenFiles()},
       m_items{winrt::single_threaded_observable_vector<IInspectable>()},
       m_searchTimer{m_dispatcher.CreateTimer()}, m_touchedTimer{m_dispatcher.CreateTimer()},
       m_previewTimer{m_dispatcher.CreateTimer()}
@@ -98,9 +99,9 @@ FolderViewModel::ItemList FolderViewModel::Items() const
     return m_items;
 }
 
-std::vector<FileItem> FolderViewModel::AllEntries() const
+std::vector<slipway::FileItem> FolderViewModel::AllEntries() const
 {
-    std::vector<FileItem> entries;
+    std::vector<slipway::FileItem> entries;
     for (const auto& item : m_content.items)
     {
         entries.push_back(
@@ -134,8 +135,14 @@ bool FolderViewModel::CanGoUp() const
     return Folder().Parent().has_value();
 }
 
+bool FolderViewModel::HasReturned() const noexcept
+{
+    return m_hasReturned;
+}
+
 void FolderViewModel::GoBack()
 {
+    m_hasReturned = true;
     m_history.GoBack();
     ClearSearch();
     Load();
@@ -143,6 +150,7 @@ void FolderViewModel::GoBack()
 
 void FolderViewModel::GoForward()
 {
+    m_hasReturned = false;
     m_history.GoForward();
     ClearSearch();
     Load();
@@ -174,16 +182,24 @@ const std::wstring& FolderViewModel::Search() const noexcept
     return m_search;
 }
 
-void FolderViewModel::Search(std::wstring query, bool includesSubfolders)
+void FolderViewModel::Search(std::wstring query, FolderSearch::Scope scope)
 {
-    if (query == m_search && includesSubfolders == m_includesSubfolders)
+    if (query == m_search && scope == m_scope)
     {
         return;
     }
     m_search = std::move(query);
-    m_includesSubfolders = includesSubfolders;
+    m_scope = scope;
     StopSearch();
-    if (!LooksIntoSubfolders())
+    m_foundHere.clear();
+    if (LooksIntoSubfolders())
+    {
+        // Others may contain the new text, but only the search can tell.
+        std::erase_if(m_found, [&](const IInspectable& item) {
+            return !slipway::MatchesSearch(FileOf(item).name, m_search);
+        });
+    }
+    else
     {
         m_found.clear();
     }
@@ -192,7 +208,7 @@ void FolderViewModel::Search(std::wstring query, bool includesSubfolders)
     {
         return;
     }
-    if (LooksIntoSubfolders())
+    if (NeedsSearch())
     {
         m_isSearching = true;
         m_searchTimer.Start();
@@ -205,12 +221,12 @@ bool FolderViewModel::IsSearching() const noexcept
     return m_isSearching;
 }
 
-slipway::FolderPath FolderViewModel::FolderOf(const FileItem& item) const
+slipway::FolderPath FolderViewModel::FolderOf(const slipway::FileItem& item) const
 {
     return item.location.empty() ? Folder() : Folder().Child(item.location);
 }
 
-std::wstring FolderViewModel::PathOf(const FileItem& item) const
+std::wstring FolderViewModel::PathOf(const slipway::FileItem& item) const
 {
     return Folder().PathOf(item.RelativePath());
 }
@@ -253,12 +269,29 @@ void FolderViewModel::ClearSearch()
 {
     m_search.clear();
     m_found.clear();
+    m_foundHere.clear();
     StopSearch();
+}
+
+bool FolderViewModel::HasQuery() const
+{
+    return m_search.find_first_not_of(L' ') != std::wstring::npos;
 }
 
 bool FolderViewModel::LooksIntoSubfolders() const
 {
-    return m_includesSubfolders && m_search.find_first_not_of(L' ') != std::wstring::npos;
+    return m_scope.includesSubfolders && HasQuery();
+}
+
+bool FolderViewModel::NeedsSearch() const
+{
+    return LooksIntoSubfolders() || (m_scope.includesContents && HasQuery());
+}
+
+std::wstring FolderViewModel::DescribeSearching() const
+{
+    return m_scope.includesContents ? CurrentTexts().searchingContents()
+                                    : CurrentTexts().searchingSubfolders();
 }
 
 void FolderViewModel::StopSearch()
@@ -272,20 +305,21 @@ void FolderViewModel::StopSearch()
 void FolderViewModel::StartSearch()
 {
     StopSearch();
-    if (!LooksIntoSubfolders())
+    if (!NeedsSearch())
     {
         return;
     }
     m_searching = {};
     m_confirmed.clear();
     m_isSearching = true;
-    SearchInBackground(get_weak(), m_dispatcher, FolderSearch{m_reader}, Folder(), m_search,
-                       m_searching.get_token());
+    SearchInBackground(get_weak(), m_dispatcher, FolderSearch{m_reader}, Folder(), m_search, m_scope,
+                       m_showsHidden, m_searching.get_token());
 }
 
 winrt::fire_and_forget FolderViewModel::SearchInBackground(winrt::weak_ref<FolderViewModel> weakSelf,
                                                            DispatcherQueue dispatcher, FolderSearch search,
                                                            slipway::FolderPath folder, std::wstring query,
+                                                           FolderSearch::Scope scope, bool includesHidden,
                                                            std::stop_token stop)
 {
     co_await winrt::resume_background();
@@ -301,9 +335,10 @@ winrt::fire_and_forget FolderViewModel::SearchInBackground(winrt::weak_ref<Folde
     };
     try
     {
-        const auto summary = search.Run(folder, query, stop, [&](std::vector<FileItem> items) {
-            post([items = std::move(items)](FolderViewModel& self) { self.AddFound(items); });
-        });
+        const auto summary =
+            search.Run(folder, query, scope, includesHidden, stop, [&](std::vector<slipway::FileItem> items) {
+                post([items = std::move(items)](FolderViewModel& self) { self.AddFound(items); });
+            });
         if (summary)
         {
             post([summary](FolderViewModel& self) { self.FinishSearch(*summary); });
@@ -319,22 +354,27 @@ winrt::fire_and_forget FolderViewModel::SearchInBackground(winrt::weak_ref<Folde
     }
 }
 
-void FolderViewModel::AddFound(std::vector<FileItem> items)
+void FolderViewModel::AddFound(std::vector<slipway::FileItem> items)
 {
     std::vector<std::wstring> paths;
-    std::ranges::transform(items, std::back_inserter(paths), &FileItem::RelativePath);
+    std::ranges::transform(items, std::back_inserter(paths), &slipway::FileItem::RelativePath);
     m_confirmed.insert(paths.begin(), paths.end());
     const std::set<std::wstring_view> added{paths.begin(), paths.end()};
     // The search before has found the same ones, but they may have changed.
     std::erase_if(m_found, [&](const IInspectable& item) {
         return added.contains(std::wstring_view{FileOf(item).RelativePath()});
     });
-    for (FileItem& item : items)
+    for (slipway::FileItem& item : items)
     {
+        if (item.location.empty())
+        {
+            m_foundHere.insert(item.name);
+            continue;
+        }
         m_found.push_back(winrt::make<ItemImplementation>(std::move(item)));
     }
     std::ranges::sort(m_found, [order = m_arrangement.order](const auto& left, const auto& right) {
-        return ComesBefore(FileOf(left), FileOf(right), order);
+        return slipway::ComesBefore(FileOf(left), FileOf(right), order);
     });
     ShowFound();
 }
@@ -346,6 +386,7 @@ void FolderViewModel::FinishSearch(const FolderSearch::Summary& summary)
     std::erase_if(m_found, [&](const IInspectable& item) {
         return !m_confirmed.contains(FileOf(item).RelativePath());
     });
+    std::erase_if(m_foundHere, [&](const std::wstring& name) { return !m_confirmed.contains(name); });
     ShowFound();
 }
 
@@ -376,7 +417,7 @@ void FolderViewModel::ShowFound()
 
 std::wstring FolderViewModel::DescribeContent(size_t matches) const
 {
-    if (!LooksIntoSubfolders())
+    if (!NeedsSearch())
     {
         return DescribeCount(matches, m_content.items.size(), m_content.hiddenCount);
     }
@@ -384,7 +425,7 @@ std::wstring FolderViewModel::DescribeContent(size_t matches) const
     std::wstring text = DescribeCount(matches);
     if (m_isSearching)
     {
-        text += std::format(L" · {}", texts.searchingSubfolders());
+        text += std::format(L" · {}", DescribeSearching());
     }
     if (m_searchSummary.isLimitReached)
     {
@@ -393,6 +434,10 @@ std::wstring FolderViewModel::DescribeContent(size_t matches) const
     if (m_searchSummary.skippedFolders > 0)
     {
         text += std::format(L" · {}", texts.skippedFolders(m_searchSummary.skippedFolders));
+    }
+    if (m_searchSummary.skippedFiles > 0)
+    {
+        text += std::format(L" · {}", texts.skippedFiles(m_searchSummary.skippedFiles));
     }
     return text;
 }
@@ -404,7 +449,7 @@ void FolderViewModel::Refresh()
 
 void FolderViewModel::Open(winrt::Skerry::FileItemViewModel const& item)
 {
-    const FileItem& file = winrt::get_self<ItemImplementation>(item)->Item();
+    const slipway::FileItem& file = winrt::get_self<ItemImplementation>(item)->Item();
     if (file.isFolder)
     {
         Visit(Folder().Child(file.RelativePath()));
@@ -454,9 +499,19 @@ void FolderViewModel::Mode(ViewMode mode)
     m_arrangements.Change(Folder(), {mode, m_arrangement.order});
 }
 
-void FolderViewModel::Order(SortOrder order)
+void FolderViewModel::Order(slipway::SortOrder order)
 {
     m_arrangements.Change(Folder(), {m_arrangement.mode, order});
+}
+
+bool FolderViewModel::ShowsHiddenFiles() const noexcept
+{
+    return m_showsHidden;
+}
+
+void FolderViewModel::ToggleHiddenFiles()
+{
+    m_arrangements.ShowsHiddenFiles(!m_showsHidden);
 }
 
 void FolderViewModel::UseArrangementForAll()
@@ -467,7 +522,8 @@ void FolderViewModel::UseArrangementForAll()
 void FolderViewModel::FollowArrangement()
 {
     const FolderArrangement previous = std::exchange(m_arrangement, m_arrangements.Of(Folder()));
-    if (previous.order != m_arrangement.order)
+    const bool showedHidden = std::exchange(m_showsHidden, m_arrangements.ShowsHiddenFiles());
+    if (previous.order != m_arrangement.order || showedHidden != m_showsHidden)
     {
         Load();
     }
@@ -479,6 +535,7 @@ void FolderViewModel::FollowArrangement()
 
 void FolderViewModel::Visit(slipway::FolderPath folder)
 {
+    m_hasReturned = slipway::IsInside(Folder().Text(), folder.Text());
     m_history.Visit(std::move(folder));
     ClearSearch();
     Load();
@@ -490,6 +547,7 @@ void FolderViewModel::Load()
     m_loading = {};
     StopSearch();
     m_found.clear();
+    m_foundHere.clear();
     m_arrangement = m_arrangements.Of(Folder());
     m_state = FolderState::Loading;
     // The old entries must not stay clickable, because they belong to another folder.
@@ -498,8 +556,8 @@ void FolderViewModel::Load()
     m_notice.clear();
     m_selectionRequest = {};
     m_isReloading = false;
-    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_arrangement.order, m_loading.get_token(),
-                     false, !m_isPaused);
+    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_arrangement.order, m_showsHidden,
+                     m_loading.get_token(), false, !m_isPaused);
     m_changed();
 }
 
@@ -518,7 +576,7 @@ void FolderViewModel::Reload(SelectionRequest selection)
         // Otherwise new entries could stay invisible.
         ClearSearch();
     }
-    if (LooksIntoSubfolders())
+    if (NeedsSearch())
     {
         StartSearch();
     }
@@ -530,8 +588,8 @@ void FolderViewModel::ReadAgain()
     m_isReloading = true;
     m_loading.request_stop();
     m_loading = {};
-    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_arrangement.order, m_loading.get_token(),
-                     true, !m_isPaused && !m_watcher);
+    LoadInBackground(get_weak(), m_dispatcher, m_reader, Folder(), m_arrangement.order, m_showsHidden,
+                     m_loading.get_token(), true, !m_isPaused && !m_watcher);
 }
 
 void FolderViewModel::Pause()
@@ -560,10 +618,11 @@ void FolderViewModel::UpdatesPassThrough(UpdateGate gate)
 }
 
 winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderViewModel> weakSelf,
-                                                         DispatcherQueue dispatcher, DirectoryReader reader,
-                                                         slipway::FolderPath folder, SortOrder order,
-                                                         std::stop_token stop, bool isReload,
-                                                         bool needsWatcher)
+                                                         DispatcherQueue dispatcher,
+                                                         slipway::DirectoryReader reader,
+                                                         slipway::FolderPath folder, slipway::SortOrder order,
+                                                         bool showsHidden, std::stop_token stop,
+                                                         bool isReload, bool needsWatcher)
 {
     co_await winrt::resume_background();
 
@@ -583,7 +642,7 @@ winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderV
                 });
             });
         }
-        outcome->content = ReadContent(reader, folder, order, stop);
+        outcome->content = ReadContent(reader, folder, order, showsHidden, stop);
     }
     catch (...)
     {
@@ -608,7 +667,8 @@ winrt::fire_and_forget FolderViewModel::LoadInBackground(winrt::weak_ref<FolderV
 }
 
 std::optional<slipway::Result<FolderViewModel::Content>> FolderViewModel::ReadContent(
-    const DirectoryReader& reader, const slipway::FolderPath& folder, SortOrder order, std::stop_token stop)
+    const slipway::DirectoryReader& reader, const slipway::FolderPath& folder, slipway::SortOrder order,
+    bool showsHidden, std::stop_token stop)
 {
     auto result = reader.Read(folder, stop);
     if (!result)
@@ -621,7 +681,9 @@ std::optional<slipway::Result<FolderViewModel::Content>> FolderViewModel::ReadCo
     }
     auto files = std::move(*result).Value();
     Content content;
-    content.hiddenCount = std::erase_if(files, [](const FileItem& file) { return file.isHidden; });
+    content.hiddenCount = std::erase_if(files, [&](const slipway::FileItem& file) {
+        return file.isProtected || (file.isHidden && !showsHidden);
+    });
     Sort(files, order);
     content.items.reserve(files.size());
     for (auto& file : files)
@@ -722,19 +784,20 @@ void FolderViewModel::OnFolderTouched()
     }
 }
 
-bool FolderViewModel::CanUpdateInPlace(const FileItem& shown, const FileItem& current) const
+bool FolderViewModel::CanUpdateInPlace(const slipway::FileItem& shown, const slipway::FileItem& current) const
 {
     // Sorted by date or size, the entry may belong to another place now.
     return shown.RelativePath() == current.RelativePath() && shown.isFolder == current.isFolder &&
-           (m_arrangement.order.key == SortKey::Name || m_arrangement.order.key == SortKey::Type);
+           (m_arrangement.order.key == slipway::SortKey::Name ||
+            m_arrangement.order.key == slipway::SortKey::Type);
 }
 
 bool FolderViewModel::ChangesList(const Content& content) const
 {
     const auto matches = FindMatches(content);
     return !std::ranges::equal(m_items, matches, [&](const IInspectable& shown, const IInspectable& current) {
-        const FileItem& shownFile = FileOf(shown);
-        const FileItem& currentFile = FileOf(current);
+        const slipway::FileItem& shownFile = FileOf(shown);
+        const slipway::FileItem& currentFile = FileOf(current);
         return shownFile == currentFile || CanUpdateInPlace(shownFile, currentFile);
     });
 }
@@ -755,15 +818,14 @@ std::vector<IInspectable> FolderViewModel::FindMatches(const Content& content) c
 {
     std::vector<IInspectable> matches;
     std::ranges::copy_if(content.items, std::back_inserter(matches), [&](const IInspectable& item) {
-        return slipway::MatchesSearch(FileOf(item).name, m_search);
+        const std::wstring& name = FileOf(item).name;
+        return slipway::MatchesSearch(name, m_search) || m_foundHere.contains(name);
     });
     const auto middle = static_cast<ptrdiff_t>(matches.size());
-    std::ranges::copy_if(m_found, std::back_inserter(matches), [&](const IInspectable& item) {
-        return slipway::MatchesSearch(FileOf(item).name, m_search);
-    });
+    std::ranges::copy(m_found, std::back_inserter(matches));
     std::inplace_merge(matches.begin(), matches.begin() + middle, matches.end(),
                        [order = m_arrangement.order](const IInspectable& left, const IInspectable& right) {
-                           return ComesBefore(FileOf(left), FileOf(right), order);
+                           return slipway::ComesBefore(FileOf(left), FileOf(right), order);
                        });
     return matches;
 }
@@ -787,10 +849,10 @@ void FolderViewModel::ApplyChanges(std::vector<IInspectable> items)
         known.emplace(FileOf(item).RelativePath(), item);
     }
     std::unordered_set<void*> remaining;
-    std::vector<std::pair<winrt::Skerry::FileItemViewModel, FileItem>> updates;
+    std::vector<std::pair<winrt::Skerry::FileItemViewModel, slipway::FileItem>> updates;
     for (auto& item : items)
     {
-        const FileItem& file = FileOf(item);
+        const slipway::FileItem& file = FileOf(item);
         const auto same = known.find(file.RelativePath());
         if (same == known.end())
         {
@@ -885,7 +947,7 @@ void FolderViewModel::HideThumbnail(winrt::Skerry::FileItemViewModel const& item
     winrt::get_self<ItemImplementation>(item)->ClearThumbnail();
 }
 
-IconProvider::ImageSource FolderViewModel::FolderIcon(const FileItem& folder) const
+IconProvider::ImageSource FolderViewModel::FolderIcon(const slipway::FileItem& folder) const
 {
     const auto own = m_looks.OwnIcon(PathOf(folder));
     return own ? own : m_icons.Get(Icon::Folder);
@@ -894,7 +956,7 @@ IconProvider::ImageSource FolderViewModel::FolderIcon(const FileItem& folder) co
 void FolderViewModel::RequestThumbnail(winrt::Skerry::FileItemViewModel const& item)
 {
     const auto implementation = winrt::get_self<ItemImplementation>(item);
-    const FileItem& file = implementation->Item();
+    const slipway::FileItem& file = implementation->Item();
     if (const auto icon = file.isFolder ? FolderIcon(file) : m_icons.ForFile(file))
     {
         implementation->ShowIcon(icon, m_iconSize);

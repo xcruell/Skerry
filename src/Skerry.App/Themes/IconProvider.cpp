@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Themes/IconProvider.h"
 
+#include "Domain/FileTypes.h"
+
 #include <array>
 #include <fstream>
 #include <iterator>
@@ -10,15 +12,17 @@
 #include <shcore.h>
 
 #include "Slipway.Core/Domain/FileAddress.h"
+#include "Slipway/Composition/UiThread.h"
 #include "Slipway.Core/Platform/ImageFile.h"
-#include "Shell/PngImage.h"
+#include "Slipway.Core/Platform/PngImage.h"
 #include "Domain/FolderDrawing.h"
 #include "Domain/IconContent.h"
-#include "Platform/KnownFolders.h"
-#include "Themes/FolderChoices.h"
+#include "Slipway.Core/Platform/KnownFolders.h"
 
 namespace skerry
 {
+
+using winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage;
 
 namespace
 {
@@ -72,13 +76,6 @@ constexpr std::array FileTypes{
     FileType{L"file-types/document", L" .txt "},
 };
 
-// Empty if there is no such symbol, for example because the settings file is damaged.
-std::wstring PathOfSymbol(const std::wstring& symbol)
-{
-    return std::ranges::find(FolderSymbols, symbol) == FolderSymbols.end() ? std::wstring{}
-                                                                           : L"fluent-color/" + symbol;
-}
-
 // Small and next to the program, so it is read directly.
 std::string ReadDrawing(const std::wstring& path)
 {
@@ -101,14 +98,57 @@ winrt::Windows::Storage::Streams::IRandomAccessStream StreamOf(std::span<const c
     return stream;
 }
 
+// Not on the UI thread, because every picture takes some milliseconds, and the sidebar can have many of them.
+// If the file cannot be read as a picture, image shows it as it is.
+winrt::fire_and_forget DrawOutline(BitmapImage image, std::wstring path, IconOutline outline,
+                                   slipway::ErrorReporter& errors)
+{
+    const auto dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+    co_await winrt::resume_background();
+    std::optional<std::vector<char>> drawn;
+    std::exception_ptr unexpectedError;
+    try
+    {
+        constexpr int LongerSide = 192;
+        const auto file = slipway::ImageFile::Open(path);
+        const auto picture = file ? file->Scale(LongerSide) : std::nullopt;
+        if (picture)
+        {
+            // As a file, because WinUI scales those down more cleanly than plain pixels.
+            const auto bytes = slipway::EncodePng(AddOutline(*picture, outline));
+            drawn.emplace(bytes.begin(), bytes.end());
+        }
+    }
+    catch (...)
+    {
+        unexpectedError = std::current_exception();
+    }
+    slipway::PostToUiThread(dispatcher, [image, path, drawn, unexpectedError, &errors] {
+        errors.Guard(L"Folder icon", [&] {
+            if (unexpectedError)
+            {
+                std::rethrow_exception(unexpectedError);
+            }
+            if (drawn)
+            {
+                static_cast<void>(image.SetSourceAsync(StreamOf(*drawn)));
+            }
+            else
+            {
+                image.UriSource(winrt::Windows::Foundation::Uri{slipway::FileAddress(path)});
+            }
+        });
+    });
+}
+
 } // namespace
 
-IconProvider::IconProvider(const IconStore& own, slipway::ErrorReporter& errors) noexcept
+IconProvider::IconProvider(const slipway::IconStore& own, slipway::ErrorReporter& errors) noexcept
     : m_own{own}, m_errors{errors}
 {
 }
 
-IconProvider::ImageSource IconProvider::ForFile(const FileItem& file)
+IconProvider::ImageSource IconProvider::ForFile(const slipway::FileItem& file)
 {
     const size_t dot = file.name.rfind(L'.');
     if (dot == std::wstring::npos)
@@ -123,27 +163,19 @@ IconProvider::ImageSource IconProvider::ForFile(const FileItem& file)
     return type == FileTypes.end() ? nullptr : Load(std::wstring{type->icon});
 }
 
-IconProvider::ImageSource IconProvider::ForSymbol(const std::wstring& symbol)
+IconProvider::ImageSource IconProvider::ForEntry(const slipway::FileItem& entry)
 {
-    return Load(PathOfSymbol(symbol));
+    if (entry.isFolder)
+    {
+        return Get(Icon::Folder);
+    }
+    const ImageSource known = ForFile(entry);
+    return known ? known : Get(PreviewKindOf(entry) == PreviewKind::Image ? Icon::Pictures : Icon::File);
 }
 
 IconProvider::ImageSource IconProvider::ForOwnImage(const std::wstring& name)
 {
-    if (!m_own.Contains(name))
-    {
-        return nullptr;
-    }
-    const std::wstring path = m_own.PathOf(name);
-    const auto loaded = m_ownImages.find(path);
-    if (loaded != m_ownImages.end())
-    {
-        return loaded->second;
-    }
-    const winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage image{
-        winrt::Windows::Foundation::Uri{slipway::FileAddress(path)}};
-    m_ownImages.emplace(path, image);
-    return image;
+    return m_own.Contains(name) ? ForImage(m_own.PathOf(name)) : nullptr;
 }
 
 bool IconProvider::NeedsPlate(const std::wstring& name)
@@ -195,22 +227,14 @@ IconProvider::ImageSource IconProvider::WithOutline(const std::wstring& name, co
     {
         return drawn->second;
     }
-    constexpr int LongerSide = 192;
-    const auto file = slipway::ImageFile::Open(path);
-    const auto picture = file ? file->Scale(LongerSide) : std::nullopt;
-    if (!picture)
-    {
-        return nullptr;
-    }
     // The user tries many colors and widths. Those on the screen stay, even if they are forgotten here.
     constexpr size_t MostOutlined = 32;
     if (m_outlined.size() >= MostOutlined)
     {
         m_outlined.clear();
     }
-    // As a file, because WinUI scales those down more cleanly than plain pixels.
-    const winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage image;
-    static_cast<void>(image.SetSourceAsync(StreamOf(EncodePng(AddOutline(*picture, outline)))));
+    const BitmapImage image;
+    DrawOutline(image, path, outline, m_errors);
     m_outlined.emplace(key, image);
     return image;
 }
@@ -225,7 +249,11 @@ IconProvider::ImageSource IconProvider::Draw(const FolderLook& look)
     source.OpenFailed([&errors = m_errors](auto&&, auto const& args) {
         errors.Report(L"Folder icon", std::format(L"SVG status {}", static_cast<int>(args.Status())));
     });
-    static_cast<void>(source.SetSourceAsync(StreamOf(drawing)));
+    // The first one makes WinUI prepare its drawing, which takes long. That is part of the first picture
+    // anyway.
+    slipway::PostToUiThread(
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread(),
+        [source, drawing] { static_cast<void>(source.SetSourceAsync(StreamOf(drawing))); });
     return source;
 }
 

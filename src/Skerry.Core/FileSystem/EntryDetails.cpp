@@ -7,7 +7,7 @@
 #include <Windows.h>
 #include <wil/resource.h>
 
-#include "FileSystem/DirectoryReader.h"
+#include "Slipway.Core/FileSystem/DirectoryReader.h"
 #include "Slipway.Core/Platform/Sha256.h"
 
 namespace skerry
@@ -45,7 +45,7 @@ private:
 
 slipway::Result<EntryDetails> ReadDetails(const std::wstring& path)
 {
-    const auto item = DirectoryReader{}.ReadEntry(path);
+    const auto item = slipway::DirectoryReader{}.ReadEntry(path);
     if (!item.HasValue())
     {
         return item.Error();
@@ -61,11 +61,11 @@ slipway::Result<EntryDetails> ReadDetails(const std::wstring& path)
 std::optional<ContentSize> CountContent(const std::vector<std::wstring>& paths, std::stop_token stop,
                                         const std::function<void(const ContentSize&)>& changed)
 {
-    const DirectoryReader reader;
+    const slipway::DirectoryReader reader;
     ContentSize size;
     std::vector<std::wstring> folders;
     Interval interval;
-    const auto add = [&](const FileItem& item, const std::wstring& path) {
+    const auto add = [&](const slipway::FileItem& item, const std::wstring& path) {
         if (!item.isFolder)
         {
             ++size.files;
@@ -105,7 +105,7 @@ std::optional<ContentSize> CountContent(const std::vector<std::wstring>& paths, 
             ++size.unreadable;
             continue;
         }
-        for (const FileItem& item : items->Value())
+        for (const slipway::FileItem& item : items->Value())
         {
             size.folders += item.isFolder ? 1 : 0;
             add(item, folder.Value().PathOf(item.name));

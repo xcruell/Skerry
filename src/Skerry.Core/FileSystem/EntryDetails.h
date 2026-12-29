@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "Domain/FileItem.h"
+#include "Slipway.Core/Domain/FileItem.h"
 #include "Slipway.Core/Domain/Result.h"
 
 namespace skerry
@@ -15,7 +15,7 @@ namespace skerry
 // What a file or folder says about itself. Times are FILETIME values in UTC.
 struct EntryDetails
 {
-    FileItem item;
+    slipway::FileItem item;
     uint64_t created{};
     uint64_t accessed{};
 };

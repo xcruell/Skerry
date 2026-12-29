@@ -62,7 +62,7 @@ public:
         {
             Assert::IsTrue(IsValidLocaleName(language.tag), language.tag);
             slipway::UseLanguage(language);
-            Assert::AreEqual(CurrentTexts().folder(), DescribeItem({.isFolder = true}, {}).c_str());
+            Assert::AreEqual(slipway::CurrentTexts().folder(), DescribeItem({.isFolder = true}, {}).c_str());
             Assert::AreEqual(language.texts->notFound(),
                              slipway::FileError{slipway::FileErrorKind::NotFound}.Message().c_str());
         }

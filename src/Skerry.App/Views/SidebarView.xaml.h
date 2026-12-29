@@ -12,6 +12,7 @@
 #include "Views/ContextMenu.h"
 #include "ViewModels/CloudFoldersViewModel.h"
 #include "ViewModels/FolderTabs.h"
+#include "ViewModels/PageRequests.h"
 #include "ViewModels/SidebarViewModel.h"
 #include "ViewModels/ViewOptions.h"
 #include "ViewModels/WindowParts.h"
@@ -35,7 +36,8 @@ struct SidebarView : SidebarViewT<SidebarView>
                 com_ptr<skerry::FolderTabs> tabs, skerry::ContextMenu& contextMenu,
                 slipway::WheelScrolling& scrolling, slipway::CollapsibleSections& sections,
                 skerry::ViewOptions& options, skerry::WindowParts& parts, skerry::UserSettings& settings,
-                skerry::IconProvider& icons, slipway::ErrorReporter& errors, Hub hub);
+                skerry::IconProvider& icons, slipway::ErrorReporter& errors,
+                std::shared_ptr<const skerry::PageRequests> pages, Hub hub);
 
     ~SidebarView();
 
@@ -56,6 +58,13 @@ private:
     [[nodiscard]] static const Arrangement& ArrangementOf(skerry::QuickAccessLayout layout);
     [[nodiscard]] double EntryHeight(skerry::QuickAccessLayout layout) const;
     [[nodiscard]] skerry::GridMeasures MeasuresOf(skerry::QuickAccessLayout layout) const;
+    // Everybody can collapse the section with its arrow, and open a page with its name.
+    void ConnectSection(Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& heading,
+                        Microsoft::UI::Xaml::Controls::Button const& name,
+                        Microsoft::UI::Xaml::UIElement const& content, const wchar_t* text, const wchar_t* id,
+                        std::function<void()> skerry::PageRequests::* showPage);
+    static void NameSection(Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& heading,
+                            Microsoft::UI::Xaml::Controls::Button const& name, std::wstring_view text);
     void ConnectSizes();
     void ConnectParts();
     void ShowParts();
@@ -69,8 +78,9 @@ private:
     // The cloud section always is a list.
     [[nodiscard]] skerry::QuickAccessLayout LayoutOf(
         Microsoft::UI::Xaml::Controls::ItemsRepeater const& tiles);
+    // position is relative to the tile, and empty if a key was used.
     void ShowMenu(Microsoft::UI::Xaml::FrameworkElement const& tile,
-                  Microsoft::UI::Xaml::Input::ContextRequestedEventArgs const& args);
+                  std::optional<Windows::Foundation::Point> position);
     [[nodiscard]] std::optional<skerry::DropOffer> OfferDrop(Microsoft::UI::Xaml::DragEventArgs const& args,
                                                              const skerry::DraggedFiles& files);
     void ShowCloudTexts();
@@ -91,6 +101,7 @@ private:
     skerry::UserSettings& m_settings;
     skerry::IconProvider& m_icons;
     slipway::ErrorReporter& m_errors;
+    std::shared_ptr<const skerry::PageRequests> m_pages;
     Hub m_hub;
     // WinUI keeps unused elements with their template, and gives them to every list that has the same one.
     // That fails while several lists change at once, so each one has its own.

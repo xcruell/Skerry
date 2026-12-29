@@ -4,6 +4,7 @@
 #include "Slipway/Composition/UiThread.h"
 #include "Controls/EntryGridLayout.h"
 #include "Slipway/Controls/MiddleClick.h"
+#include "Slipway/Controls/RightClick.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Slipway.Core/Language/Language.h"
@@ -105,23 +106,16 @@ FrameworkElement HubTiles::Create(const Tile& tile)
 
 void HubTiles::ConnectMenu(FrameworkElement const& element, const Tile& tile) const
 {
-    element.ContextRequested(
-        [weakTile = std::weak_ptr{tile}, showMenu = m_actions.showMenu,
-         &errors = m_services.errors](UIElement const& sender, Input::ContextRequestedEventArgs const& args) {
-            errors.Guard(ErrorContext, [&] {
-                const auto target = weakTile.lock();
-                if (!target)
-                {
-                    return;
-                }
-                args.Handled(true);
-                // No position if a key was used.
-                Point position;
-                const bool hasPosition = args.TryGetPosition(sender, position);
-                showMenu(target, sender.as<FrameworkElement>(),
-                         hasPosition ? std::optional{position} : std::nullopt);
-            });
-        });
+    slipway::OnMenuRequested(element, m_services.errors,
+                             [weakTile = std::weak_ptr{tile}, weakElement = winrt::make_weak(element),
+                              showMenu = m_actions.showMenu](auto&&, std::optional<Point> position) {
+                                 const auto target = weakTile.lock();
+                                 const auto owner = weakElement.get();
+                                 if (target && owner)
+                                 {
+                                     showMenu(target, owner, position);
+                                 }
+                             });
 }
 
 FrameworkElement HubTiles::CreateShortcut(const Tile& tile)

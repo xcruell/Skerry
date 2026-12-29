@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "Domain/FileItem.h"
+#include "Slipway.Core/Domain/FileItem.h"
 
 namespace skerry
 {
@@ -16,6 +16,8 @@ namespace skerry
 [[nodiscard]] bool IsSvgFile(std::wstring_view path);
 [[nodiscard]] bool IsTextFile(std::wstring_view path);
 [[nodiscard]] bool IsMidiFile(std::wstring_view path);
+// Also lists of them.
+[[nodiscard]] bool IsSongFile(std::wstring_view path);
 
 enum class PreviewKind
 {
@@ -28,6 +30,6 @@ enum class PreviewKind
     Audio,
 };
 // What the large preview shows of an entry. Judges only by the name.
-[[nodiscard]] PreviewKind PreviewKindOf(const FileItem& item);
+[[nodiscard]] PreviewKind PreviewKindOf(const slipway::FileItem& item);
 
 } // namespace skerry

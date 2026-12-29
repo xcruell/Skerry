@@ -8,7 +8,9 @@
 #include <wil/com.h>
 #include <wil/result.h>
 
-#include "Shell/LinkTarget.h"
+#include "Slipway.Core/Shell/LinkTarget.h"
+#include "Platform/FolderArgument.h"
+#include "Platform/ProgramLayout.h"
 #include "Shell/SiblingPrograms.h"
 #include "Slipway.Core/Platform/ProgramStart.h"
 #include "Slipway.Core/Shell/ShellItems.h"
@@ -43,13 +45,15 @@ DWORD ChooseProgram(const std::wstring& path)
     return Execute(path, L"openas", SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_CLASSNAME, L"Unknown");
 }
 
-DWORD StartProgram(const wchar_t* program, const wchar_t* arguments, const std::wstring& folder)
+DWORD StartProgram(const wchar_t* program, const std::wstring& arguments, const std::wstring& folder,
+                   const wchar_t* verb)
 {
     SHELLEXECUTEINFOW info{};
     info.cbSize = sizeof(info);
     info.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
     info.lpFile = program;
-    info.lpParameters = arguments;
+    info.lpVerb = verb;
+    info.lpParameters = arguments.c_str();
     info.lpDirectory = folder.c_str();
     info.nShow = SW_SHOWNORMAL;
     return ShellExecuteExW(&info) ? ERROR_SUCCESS : GetLastError();
@@ -110,6 +114,18 @@ void FileLauncher::OpenIn(std::filesystem::path program, std::vector<std::wstrin
     });
 }
 
+void FileLauncher::OpenInNewWindow(std::wstring folder, FailureHandler onFailure)
+{
+    m_thread.Post([folder = std::move(folder), onFailure = std::move(onFailure)] {
+        // Not through the launcher, which only knows how to start Skerry.
+        if (const auto error = slipway::StartProgram(
+                slipway::ProgramDirectory() / slipway::ProgramFileName(Identity), ArgumentsForFolder(folder)))
+        {
+            onFailure(*error);
+        }
+    });
+}
+
 void FileLauncher::FindPrograms(std::wstring path, int iconSize,
                                 std::function<void(std::vector<ProgramChoice>)> found)
 {
@@ -122,7 +138,7 @@ void FileLauncher::FindTarget(std::wstring link, std::function<void(std::wstring
                               FailureHandler onFailure)
 {
     m_thread.Post([link = std::move(link), found = std::move(found), onFailure = std::move(onFailure)] {
-        auto target = FindLinkTarget(link);
+        auto target = slipway::FindLinkTarget(link);
         target.HasValue() ? found(std::move(target).Value()) : onFailure(target.Error());
     });
 }
@@ -134,16 +150,13 @@ void FileLauncher::RunAsAdministrator(std::wstring path, FailureHandler onFailur
     });
 }
 
-void FileLauncher::OpenTerminal(std::wstring folder, FailureHandler onFailure)
+void FileLauncher::OpenTerminal(Terminal terminal, std::wstring folder, bool asAdministrator,
+                                FailureHandler onFailure)
 {
-    m_thread.Post([folder = std::move(folder), onFailure = std::move(onFailure)] {
-        // The dot stands for the current folder. Without it, Windows Terminal uses the one of its settings.
-        DWORD error = StartProgram(L"wt.exe", L"-d .", folder);
-        if (error == ERROR_FILE_NOT_FOUND)
-        {
-            error = StartProgram(L"powershell.exe", nullptr, folder);
-        }
-        Report(error, folder, onFailure);
+    m_thread.Post([terminal, folder = std::move(folder), asAdministrator, onFailure = std::move(onFailure)] {
+        const TerminalStart start = StartOf(terminal, folder);
+        Report(StartProgram(start.program, start.arguments, folder, asAdministrator ? L"runas" : nullptr),
+               folder, onFailure);
     });
 }
 

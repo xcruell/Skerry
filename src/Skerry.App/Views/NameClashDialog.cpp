@@ -2,6 +2,7 @@
 #include "Views/NameClashDialog.h"
 
 #include "Domain/FileItemFormatter.h"
+#include "Slipway.Core/Domain/FileTime.h"
 #include "Language/Texts.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Slipway.Core/Language/Language.h"
@@ -39,12 +40,12 @@ using SharedDraft = std::shared_ptr<Draft>;
 std::wstring Describe(const wchar_t* side, const NameClash::Entry& entry, const NameClash::Entry& other)
 {
     const Texts& texts = CurrentTexts();
-    const FileItem item{.name = slipway::NameIn(entry.path),
-                        .isFolder = entry.isFolder,
-                        .size = entry.size,
-                        .modified = entry.modified};
+    const slipway::FileItem item{.name = slipway::NameIn(entry.path),
+                                 .isFolder = entry.isFolder,
+                                 .size = entry.size,
+                                 .modified = entry.modified};
     std::wstring text = std::format(L"{}: {}", side, DescribeItem(item, std::nullopt));
-    if (const std::wstring modified = FormatTime(item.modified); !modified.empty())
+    if (const std::wstring modified = slipway::FormatTime(item.modified); !modified.empty())
     {
         text += L" · " + modified;
     }

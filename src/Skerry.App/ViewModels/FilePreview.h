@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Slipway/Composition/ErrorReporter.h"
-#include "Domain/FileItem.h"
+#include "Slipway.Core/Domain/FileItem.h"
 #include "Shell/ThumbnailService.h"
 #include "Themes/IconProvider.h"
 
@@ -39,13 +39,14 @@ public:
     FilePreview& operator=(const FilePreview&) = delete;
 
     // shown runs on the UI thread, several times if a better preview takes longer, and never after stop.
-    void Load(const std::wstring& path, const FileItem& item, Space space, std::stop_token stop, Shown shown);
+    void Load(const std::wstring& path, const slipway::FileItem& item, Space space, std::stop_token stop,
+              Shown shown);
 
 private:
     struct Request
     {
         std::wstring path;
-        FileItem item;
+        slipway::FileItem item;
         Space space;
         std::stop_token stop;
         Shown shown;

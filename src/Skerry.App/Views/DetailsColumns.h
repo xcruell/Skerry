@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Views/ColumnStripes.h"
+
 namespace skerry
 {
 
@@ -12,6 +14,8 @@ public:
     [[nodiscard]] bool FitInto(double listWidth, double scale);
     // row is the header or an entry. Both have the same columns.
     void ApplyTo(winrt::Microsoft::UI::Xaml::Controls::Grid const& row) const;
+    // Behind every second visible column of rows with this width.
+    [[nodiscard]] std::vector<ColumnStripes::Stripe> StripesIn(double rowWidth) const;
 
 private:
     struct Widths

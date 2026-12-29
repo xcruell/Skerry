@@ -24,6 +24,8 @@ struct SearchView : SearchViewT<SearchView>
 private:
     void UpdateWidth(bool isAnimated);
     void UpdateButton();
+    void ConnectButton(Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& button,
+                       const wchar_t* name, bool skerry::Settings::* setting);
     void Search();
 
     template <typename Function> auto Guarded(Function function)

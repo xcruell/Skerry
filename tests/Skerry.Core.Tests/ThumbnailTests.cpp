@@ -10,7 +10,7 @@
 #include <wil/com.h>
 #include <wil/result.h>
 
-#include "Platform/KnownFolders.h"
+#include "Slipway.Core/Platform/KnownFolders.h"
 #include "Shell/QuickAccessService.h"
 #include "Shell/ThumbnailService.h"
 #include "TestFolder.h"
@@ -501,21 +501,21 @@ TEST_CLASS(SpecialFolderTests)
 public:
     TEST_METHOD(RecognizesFoldersOfTheUser)
     {
-        std::wstring home = UserDirectory().wstring();
-        Assert::IsTrue(IdentifySpecialFolder(home) == SpecialFolder::Home);
+        std::wstring home = slipway::UserDirectory().wstring();
+        Assert::IsTrue(slipway::IdentifySpecialFolder(home) == slipway::SpecialFolder::Home);
         CharUpperW(home.data());
-        Assert::IsTrue(IdentifySpecialFolder(home) == SpecialFolder::Home);
-        Assert::IsFalse(IdentifySpecialFolder(L"C:\\Windows").has_value());
+        Assert::IsTrue(slipway::IdentifySpecialFolder(home) == slipway::SpecialFolder::Home);
+        Assert::IsFalse(slipway::IdentifySpecialFolder(L"C:\\Windows").has_value());
     }
 
     TEST_METHOD(ListsTheFoldersOfTheComputer)
     {
-        const auto folders = ComputerFolders();
+        const auto folders = slipway::ComputerFolders();
         Assert::AreEqual(size_t{6}, folders.size());
         for (const auto& [folder, path] : folders)
         {
             Assert::IsTrue(path.is_absolute(), path.c_str());
-            Assert::IsTrue(IdentifySpecialFolder(path.wstring()) == folder, path.c_str());
+            Assert::IsTrue(slipway::IdentifySpecialFolder(path.wstring()) == folder, path.c_str());
         }
     }
 };

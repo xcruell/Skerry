@@ -29,6 +29,7 @@ inline constexpr slipway::CommandName SortDescending{L"sortDescending"};
 inline constexpr slipway::CommandName ViewTiles{L"viewTiles"};
 inline constexpr slipway::CommandName ViewList{L"viewList"};
 inline constexpr slipway::CommandName ViewDetails{L"viewDetails"};
+inline constexpr slipway::CommandName ShowHiddenFiles{L"showHiddenFiles"};
 inline constexpr slipway::CommandName Enlarge{L"enlarge"};
 inline constexpr slipway::CommandName Shrink{L"shrink"};
 inline constexpr slipway::CommandName ResetSize{L"resetSize"};
@@ -57,10 +58,20 @@ inline constexpr slipway::CommandName ShowInFolder{L"showInFolder"};
 inline constexpr slipway::CommandName ShowTarget{L"showTarget"};
 inline constexpr slipway::CommandName RunAsAdministrator{L"runAsAdministrator"};
 inline constexpr slipway::CommandName OpenInCalloo{L"openInCalloo"};
+inline constexpr slipway::CommandName OpenInMirrie{L"openInMirrie"};
 inline constexpr slipway::CommandName EditInTystie{L"editInTystie"};
 inline constexpr slipway::CommandName OpenTerminal{L"openTerminal"};
+inline constexpr slipway::CommandName OpenRecycleBin{L"openRecycleBin"};
+inline constexpr slipway::CommandName Eject{L"eject"};
+inline constexpr slipway::CommandName DisconnectDrive{L"disconnectDrive"};
+inline constexpr slipway::CommandName ConnectNetworkDrive{L"connectNetworkDrive"};
+inline constexpr slipway::CommandName ThisPc{L"thisPc"};
+inline constexpr slipway::CommandName StorageUse{L"storageUse"};
+inline constexpr slipway::CommandName FindDuplicates{L"findDuplicates"};
+inline constexpr slipway::CommandName CompareFolders{L"compareFolders"};
 inline constexpr slipway::CommandName CreateLink{L"createLink"};
 inline constexpr slipway::CommandName OpenInNewTab{L"openInNewTab"};
+inline constexpr slipway::CommandName OpenInNewWindow{L"openInNewWindow"};
 inline constexpr slipway::CommandName OpenBeside{L"openBeside"};
 inline constexpr slipway::CommandName OpenWith{L"openWith"};
 inline constexpr slipway::CommandName Pin{L"pin"};
@@ -97,6 +108,11 @@ public:
     [[nodiscard]] slipway::Command ForNewFile(slipway::NewFileType type) const;
     // Opens the target with this program.
     [[nodiscard]] slipway::Command ForProgram(ProgramChoice program, ActionTarget target) const;
+    [[nodiscard]] slipway::Command ForTerminal(Terminal terminal, bool asAdministrator,
+                                               ActionTarget target) const;
+    // Where users often want to go: the desktop, the drives, the recycle bin and so on. Each list is a
+    // group of its own.
+    [[nodiscard]] std::vector<std::vector<slipway::Command>> ForPlaces() const;
     // Only valid until the menu for another target is read.
     [[nodiscard]] slipway::Command ForForeignEntry(const ForeignEntry& entry) const;
     [[nodiscard]] const TargetActions& Actions() const noexcept;

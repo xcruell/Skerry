@@ -104,7 +104,7 @@ public:
         ShowMedia(isVideo, isVideo || isSound);
         m_dialog.Title(winrt::box_value(winrt::hstring{file.item.name}));
         m_details.Text(DescribeItem(file.item, std::nullopt));
-        Fill({.problem = CurrentTexts().loading()});
+        Fill({.problem = slipway::CurrentTexts().loading()});
         if (isVideo || isSound)
         {
             m_media->Open(file.path);
@@ -194,7 +194,7 @@ private:
 
     FilePreview& m_previews;
     std::shared_ptr<MediaPlayback> m_media;
-    FileItem m_item;
+    slipway::FileItem m_item;
     FilePreview::Space m_space;
     ContentDialog m_dialog{nullptr};
     Image m_image;

@@ -4,7 +4,7 @@
 
 #include "Slipway/Controls/Dialog.h"
 #include "Controls/FileDrag.h"
-#include "Slipway.Core/Shell/FileChooser.h"
+#include "Slipway/Files/FileChooser.h"
 #include "Shell/FileLauncher.h"
 #include "ViewModels/FolderTabs.h"
 #include "Views/HubEditing.h"
@@ -68,7 +68,8 @@ private:
     void ShowTileMenu(const skerry::HubViewModel::Tile& tile,
                       Microsoft::UI::Xaml::FrameworkElement const& owner,
                       std::optional<Windows::Foundation::Point> position);
-    void Choose(slipway::ChoiceKind kind);
+    void ChooseFile();
+    void ChooseFolder();
     void Edit(const skerry::HubViewModel::Tile& tile);
     static fire_and_forget EditSystem(weak_ref<HubView> weakSelf, skerry::HubViewModel::Tile tile,
                                       Microsoft::UI::Dispatching::DispatcherQueue dispatcher);

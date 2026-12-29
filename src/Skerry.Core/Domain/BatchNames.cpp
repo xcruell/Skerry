@@ -4,6 +4,7 @@
 #include <format>
 #include <map>
 #include <set>
+#include <utility>
 
 #include <Windows.h>
 #include <wil/result.h>
@@ -102,6 +103,25 @@ void RemoveCharacters(std::wstring& name, const RenameRules::Characters& rule)
     name.erase(starts[first], starts[end] - starts[first]);
 }
 
+void InsertText(std::wstring& name, const RenameRules::Insertion& rule)
+{
+    switch (rule.place)
+    {
+    case RenameRules::InsertPlace::Start:
+        name.insert(0, rule.text);
+        break;
+    case RenameRules::InsertPlace::End:
+        name += rule.text;
+        break;
+    case RenameRules::InsertPlace::After: {
+        // A shorter name gets the text at its end.
+        const std::vector<size_t> starts = FindCharacters(name);
+        name.insert(starts[std::min(rule.position, starts.size() - 1)], rule.text);
+        break;
+    }
+    }
+}
+
 void Trim(std::wstring& name)
 {
     name.erase(name.find_last_not_of(L' ') + 1);
@@ -136,7 +156,59 @@ std::wstring AddNumber(const std::wstring& name, const RenameRules::Numbering& r
     FAIL_FAST();
 }
 
-std::vector<std::optional<slipway::FileErrorKind>> FindProblems(const std::vector<FileItem>& items,
+// Returns whether spaces around what is gone may be left over.
+bool Shorten(std::wstring& name, const RenameRules& rules, RenameRules::Kind kind)
+{
+    const size_t length = name.size();
+    if (kind == RenameRules::Kind::Replacement && rules.replacement)
+    {
+        ReplaceAll(name, rules.replacement->text, rules.replacement->replacement,
+                   rules.replacement->matchesCase);
+        return true;
+    }
+    if (kind == RenameRules::Kind::Words && rules.words)
+    {
+        RemoveWords(name, *rules.words);
+    }
+    if (kind == RenameRules::Kind::Characters && rules.characters)
+    {
+        RemoveCharacters(name, *rules.characters);
+    }
+    return name.size() != length;
+}
+
+std::wstring ChangeName(std::wstring name, const RenameRules& rules, int number)
+{
+    bool needsTrimming = false;
+    // Before something is added, because spaces in that are wanted.
+    const auto trim = [&] {
+        if (std::exchange(needsTrimming, false))
+        {
+            Trim(name);
+        }
+    };
+    for (const RenameRules::Kind kind : rules.order)
+    {
+        if (kind == RenameRules::Kind::Insertion && rules.insertion)
+        {
+            trim();
+            InsertText(name, *rules.insertion);
+        }
+        else if (kind == RenameRules::Kind::Numbering && rules.numbering)
+        {
+            trim();
+            name = AddNumber(name, *rules.numbering, number);
+        }
+        else if (Shorten(name, rules, kind))
+        {
+            needsTrimming = true;
+        }
+    }
+    trim();
+    return name;
+}
+
+std::vector<std::optional<slipway::FileErrorKind>> FindProblems(const std::vector<slipway::FileItem>& items,
                                                                 const std::vector<std::wstring>& newNames,
                                                                 const std::vector<std::wstring>& others)
 {
@@ -179,12 +251,12 @@ std::vector<std::optional<slipway::FileErrorKind>> FindProblems(const std::vecto
 class SpareNames
 {
 public:
-    SpareNames(const std::vector<FileItem>& items, const std::vector<std::wstring>& newNames,
+    SpareNames(const std::vector<slipway::FileItem>& items, const std::vector<std::wstring>& newNames,
                const std::vector<std::wstring>& others)
         : m_taken{others.begin(), others.end()}
     {
         m_taken.insert(newNames.begin(), newNames.end());
-        std::ranges::transform(items, std::inserter(m_taken, m_taken.end()), &FileItem::name);
+        std::ranges::transform(items, std::inserter(m_taken, m_taken.end()), &slipway::FileItem::name);
     }
 
     [[nodiscard]] std::wstring Next()
@@ -204,48 +276,44 @@ private:
 
 } // namespace
 
+bool RenameRules::AreEmpty() const noexcept
+{
+    return !replacement && !words && !characters && !insertion && !numbering;
+}
+
+void RenameRules::Arrange(const std::vector<Kind>& wanted)
+{
+    std::vector<Kind> arranged;
+    const auto add = [&arranged](Kind kind) {
+        if (std::ranges::find(arranged, kind) == arranged.end())
+        {
+            arranged.push_back(kind);
+        }
+    };
+    std::ranges::for_each(wanted, add);
+    std::ranges::for_each(RenameRules{}.order, add);
+    order = std::move(arranged);
+}
+
 bool HasNumber(std::wstring_view pattern) noexcept
 {
     return pattern.find_first_of(Digits) != std::wstring_view::npos;
 }
 
-std::vector<std::wstring> NewNames(const std::vector<FileItem>& items, const RenameRules& rules)
+std::vector<std::wstring> NewNames(const std::vector<slipway::FileItem>& items, const RenameRules& rules)
 {
     std::vector<std::wstring> names;
     int number = rules.numbering ? rules.numbering->first : 0;
-    for (const FileItem& item : items)
+    for (const slipway::FileItem& item : items)
     {
         const size_t length = slipway::LengthWithoutExtension(item.name, item.isFolder);
-        std::wstring name = item.name.substr(0, length);
-        if (rules.replacement)
-        {
-            ReplaceAll(name, rules.replacement->text, rules.replacement->replacement,
-                       rules.replacement->matchesCase);
-        }
-        if (rules.words)
-        {
-            RemoveWords(name, *rules.words);
-        }
-        if (rules.characters)
-        {
-            RemoveCharacters(name, *rules.characters);
-        }
-        // Spaces around what was removed.
-        if (name.size() != length || rules.replacement)
-        {
-            Trim(name);
-        }
-        if (rules.numbering)
-        {
-            name = AddNumber(name, *rules.numbering, number++);
-        }
-        names.push_back(name + item.name.substr(length));
+        names.push_back(ChangeName(item.name.substr(0, length), rules, number++) + item.name.substr(length));
     }
     return names;
 }
 
-RenamePlan PlanRenaming(const std::vector<FileItem>& items, const std::vector<std::wstring>& newNames,
-                        const std::vector<std::wstring>& others)
+RenamePlan PlanRenaming(const std::vector<slipway::FileItem>& items,
+                        const std::vector<std::wstring>& newNames, const std::vector<std::wstring>& others)
 {
     RenamePlan plan{.problems = FindProblems(items, newNames, others)};
     if (std::ranges::any_of(plan.problems, [](const auto& problem) { return problem.has_value(); }))
@@ -299,6 +367,29 @@ RenamePlan PlanRenaming(const std::vector<FileItem>& items, const std::vector<st
         }
     }
     return plan;
+}
+
+std::vector<RenameProfile>::const_iterator FindProfile(const std::vector<RenameProfile>& profiles,
+                                                       std::wstring_view name)
+{
+    return std::ranges::find_if(profiles, [&](const RenameProfile& profile) {
+        return CompareStringOrdinal(profile.name.data(), static_cast<int>(profile.name.size()), name.data(),
+                                    static_cast<int>(name.size()), TRUE) == CSTR_EQUAL;
+    });
+}
+
+void PutProfile(std::vector<RenameProfile>& profiles, RenameProfile profile)
+{
+    if (const auto same = FindProfile(profiles, profile.name); same != profiles.end())
+    {
+        profiles.erase(same);
+    }
+    const auto next = std::ranges::find_if(profiles, [&](const RenameProfile& other) {
+        return CompareStringEx(LOCALE_NAME_USER_DEFAULT, LINGUISTIC_IGNORECASE | SORT_DIGITSASNUMBERS,
+                               other.name.c_str(), -1, profile.name.c_str(), -1, nullptr, nullptr,
+                               0) == CSTR_GREATER_THAN;
+    });
+    profiles.insert(next, std::move(profile));
 }
 
 } // namespace skerry

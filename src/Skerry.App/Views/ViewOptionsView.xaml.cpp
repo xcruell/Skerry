@@ -49,14 +49,23 @@ void ViewOptionsView::InitializeComponent()
         m_sizeSliders.emplace_back(kind, skerry::CreateSizeSlider(m_options, kind, m_errors));
         SizeSliders().Children().Append(m_sizeSliders.back().second.Element());
     }
-    const slipway::Command& split = m_commands.Find(CommandId::SplitView);
-    const auto splitSwitch = slipway::CreateSwitchButton(hstring{split.name}, split.isChecked(), m_errors,
-                                                         [&split](bool) { split.execute(); });
-    if (split.shortcut)
+    RowSwitches().Children().Append(
+        slipway::CreateSwitchButton(texts.tintColumns(), m_options.TintsColumns(), m_errors,
+                                    [&options = m_options](bool isOn) { options.TintsColumns(isOn); }));
+    RowSwitches().Children().Append(
+        slipway::CreateSwitchButton(texts.entryLines(), m_options.ShowsEntryLines(), m_errors,
+                                    [&options = m_options](bool isOn) { options.ShowsEntryLines(isOn); }));
+    for (const slipway::CommandName id : {CommandId::SplitView, CommandId::ShowHiddenFiles})
     {
-        ToolTipService::SetToolTip(splitSwitch, box_value(split.shortcut->Text()));
+        const slipway::Command& command = m_commands.Find(id);
+        const auto button = slipway::CreateSwitchButton(hstring{command.name}, command.isChecked(), m_errors,
+                                                        [&command](bool) { command.execute(); });
+        if (command.shortcut)
+        {
+            ToolTipService::SetToolTip(button, box_value(command.shortcut->Text()));
+        }
+        Switches().Children().Append(button);
     }
-    Switches().Children().Append(splitSwitch);
     UseForAllButton().Content(box_value(hstring{texts.useViewForAll()}));
     UseForAllButton().Visibility(m_arrangements.AreRemembered() ? Visibility::Visible
                                                                 : Visibility::Collapsed);
@@ -106,6 +115,7 @@ void ViewOptionsView::Update()
         }
     }
     const bool hasTiles = m_tab->folder->Arrangement().mode == skerry::ViewMode::Tiles;
+    RowSwitches().Visibility(hasTiles ? Visibility::Collapsed : Visibility::Visible);
     for (const auto& [kind, slider] : m_sizeSliders)
     {
         slider.Update();

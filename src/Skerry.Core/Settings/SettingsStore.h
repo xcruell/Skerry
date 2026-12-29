@@ -6,9 +6,12 @@
 #include <string>
 #include <vector>
 
+#include "Domain/BatchNames.h"
+#include "Domain/DropAction.h"
 #include "Domain/FolderArrangement.h"
 #include "Domain/FolderLook.h"
 #include "Domain/HubItem.h"
+#include "Domain/MenuLayout.h"
 #include "Domain/PathMap.h"
 #include "Domain/PinnedFolder.h"
 #include "Slipway.Core/Domain/Result.h"
@@ -63,8 +66,12 @@ struct KnownMenuEntry
 
 struct Settings
 {
+    // For somebody who has never used Skerry before.
+    [[nodiscard]] static Settings AtFirstStart();
+
     // What every program with Slipway has.
-    slipway::Settings shared;
+    slipway::Settings shared{
+        .standard = {.scrollSpeed = 0.7, .backgroundOpacity = 0.15, .glass = {.clarity = 0.85, .blur = 0.5}}};
     // For all folders without an own arrangement.
     FolderArrangement arrangement;
     bool remembersArrangements{true};
@@ -80,6 +87,11 @@ struct Settings
     bool suggestsWebsiteNames{true};
     // Whether the search also finds what lies in subfolders.
     bool searchesSubfolders{true};
+    // Whether it also finds text files by what is in them.
+    bool searchesContents{};
+    bool showsHiddenFiles{};
+    // Without a key, for files that are dropped in Skerry.
+    DropHabit insideDrop{DropHabit::LikeExplorer};
     OutsideDrop outsideDrop{OutsideDrop::Copy};
     // Empty until the hub was opened for the first time.
     std::optional<std::vector<HubItem>> hub;
@@ -94,6 +106,10 @@ struct Settings
     std::optional<double> rowScale;
     // What a row is higher than its icon, in device-independent pixels. Empty: the standard distance.
     std::optional<double> rowSpacing;
+    // Whether every second column of the list and the details has a background.
+    bool tintsColumns{true};
+    // Whether lines separate the entries there.
+    bool showsEntryLines{};
     // Size of the icons and tiles in the sidebar, 1 is normal. Empty: the standard size.
     std::optional<double> sidebarScale;
     // Size of the text in the sidebar, 1 is normal. Empty: follows the icons.
@@ -112,10 +128,18 @@ struct Settings
     std::optional<double> previewVolume;
     // Ids of entries that the user removed from the context menu.
     std::vector<std::wstring> hiddenMenuEntries;
-    // Ids of the entries of the context menu from top to bottom. Empty: the usual order.
+    // The same for those that are hidden at first: which ones the user has added.
+    std::vector<std::wstring> shownMenuEntries;
+    // The icons at the top of the menu of files and folders, from left to right.
+    std::vector<std::wstring> quickMenuEntries{L"cut", L"copy", L"rename", L"delete"};
+    // The context menu from top to bottom, see ToOrder. Empty: the usual order.
     std::vector<std::wstring> menuOrder;
+    std::vector<MenuGroup> menuGroups;
+    // Until the user changes something, the separators follow from the order.
+    bool placesMenuSeparators{};
     // Entries of other programs that have appeared in the context menu.
     std::vector<KnownMenuEntry> foreignMenuEntries;
+    std::vector<RenameProfile> renameProfiles;
     // Ids of parts of the window that the user has hidden.
     std::vector<std::wstring> hiddenParts;
     // Ids of the sections of the sidebar from top to bottom. Empty: the usual order.

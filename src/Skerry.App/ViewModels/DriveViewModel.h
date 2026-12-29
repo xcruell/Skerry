@@ -2,17 +2,17 @@
 
 #include "DriveViewModel.g.h"
 
-#include "FileSystem/DriveReader.h"
+#include "Slipway.Core/FileSystem/DriveReader.h"
 
 namespace winrt::Skerry::implementation
 {
 
 struct DriveViewModel : DriveViewModelT<DriveViewModel>
 {
-    DriveViewModel(skerry::Drive drive, Microsoft::UI::Xaml::Media::ImageSource icon);
+    DriveViewModel(slipway::Drive drive, Microsoft::UI::Xaml::Media::ImageSource icon);
 
-    [[nodiscard]] const skerry::Drive& Drive() const noexcept;
-    void ShowSpace(const slipway::Result<skerry::DriveSpace>& space);
+    [[nodiscard]] const slipway::Drive& Drive() const noexcept;
+    void ShowSpace(const slipway::Result<slipway::DriveSpace>& space);
 
     hstring Name() const;
     // Begins with the letter, so that it stays visible in a small tile.
@@ -31,7 +31,7 @@ private:
     // The name that the user gave the drive, or what kind of drive it is.
     [[nodiscard]] std::wstring Label() const;
 
-    skerry::Drive m_drive;
+    slipway::Drive m_drive;
     Microsoft::UI::Xaml::Media::ImageSource m_icon;
     std::wstring m_label;
     std::wstring m_status;

@@ -96,7 +96,7 @@ void WindowParts::Show(WindowPart part, bool isVisible)
     }
     else
     {
-        m_hidden.Hide(description.id, !isVisible);
+        m_hidden.Set(description.id, !isVisible);
     }
     m_changed();
 }

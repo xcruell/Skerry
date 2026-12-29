@@ -4,18 +4,16 @@ A directory of which class is responsible for what. Look here before writing a n
 
 Dependencies go in one direction only: `Views` → `ViewModels` → `Skerry.Core`. Core knows neither XAML nor the app.
 
-What other programs need as well (windows, colors, controls, the settings page, updates, file operations and more) is in the shared base **Slipway**, a repository of its own. Skerry builds with the folder `../Slipway` if there is one (`Directory.Build.props`), otherwise and for packages with the submodule `external/Slipway`. Its directory is `docs/parts.md` there. Slipway does not know Skerry. `Slipway.Core` is compiled into `Skerry.Core`, `Slipway` into `Skerry.App`.
+What other programs need as well (windows, colors, controls, the settings page, updates, reading folders, file operations and more) is in the shared base **Slipway**, a repository of its own. Skerry builds with the folder `../Slipway` if there is one (`Directory.Build.props`), otherwise and for packages with the submodule `external/Slipway`. Its directory is `docs/parts.md` there. Slipway does not know Skerry. `Slipway.Core` is compiled into `Skerry.Core`, `Slipway` into `Skerry.App`.
 
 ## Skerry.Core (`src/Skerry.Core`, namespace `skerry`)
 
 | File | Purpose |
 |---|---|
-| `Platform/KnownFolders` | Paths of special folders: logs, updates, the user's folders and the program folder. |
 | `Platform/SystemMonitor` | Measures processor, memory, graphics card and network through Windows and the graphics driver, without administrator rights. |
 | `Platform/ProgramLayout` | Layout of the finished program folder: `Skerry.exe` with the folder `app` next to it. |
+| `Platform/FolderArgument` | The folder in the command line of a Skerry that shows only this one ("Open in new window"). |
 | `Language/Texts` | All texts of the interface as one structure, with one file per language (`German.cpp`, `English.cpp` …). |
-| `Domain/FileItem` | One entry of a folder. |
-| `Domain/SortOrder` | Sorting: folders first, numbers in natural order (2 before 10). |
 | `Domain/NavigationHistory` | Visited folders for Back and Forward. |
 | `Domain/PinnedFolder` | A folder in the quick access: name and path. |
 | `Domain/PathMap` | Something the user has chosen for single folders. Compares paths like Windows and follows when a folder is renamed. |
@@ -26,32 +24,35 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Domain/HubItem`, `Domain/HubGrid` | A tile of the hub; the position of all tiles in the grid, one after the other or free. |
 | `Domain/SystemOptions`, `Domain/SystemReading` | What a system widget shows, and one measurement of it, with amounts, data rates and temperatures as text. |
 | `Domain/TransferSpeed` | How fast a transfer gets on and how long it still takes. |
-| `Domain/TypeAhead` | Finds the entry that begins with the typed letters. |
+| `Domain/DoubleClick` | Whether two clicks belong together, by the time and distance set in Windows. Also if the mouse moves a little in between. |
+| `Domain/MenuLayout` | The arrangement of the context menu: order, groups and separators, and how entries that are new find their place. |
 | `Domain/FileItemFormatter` | Size, date and type of an entry as text, and the description of the selection for the status bar. |
-| `FileSystem/DirectoryReader` | Reads a folder, a single entry, or the shares of a server (`\\\\server`). Blocks, so never call it on the UI thread. |
+| `FileSystem/SpaceTree` | Measures what takes up the space below a folder. Several threads can work on one tree. Does not follow links, and knows small files only as a sum. |
 | `FileSystem/EntryDetails` | What a file or folder says about itself (times, attributes, target), and the size of everything in a folder. Never opens the content. |
 | `FileSystem/DirectoryWatcher` | Reports that something in a folder has changed, whichever program did it. |
-| `FileSystem/TextStart` | Reads the beginning of a text file for the preview. |
+| `FileSystem/TextFile` | Reads the beginning of a text file for the preview, and finds a phrase in one. |
+| `FileSystem/FileContent` | A checksum of the beginning of a file or of all of it. |
+| `FileSystem/DuplicateSearch` | Finds files with the same content below a folder: first by size, then by a checksum of the beginning, then of everything. |
+| `FileSystem/FolderComparison` | What differs between two folders with everything below them. |
 | `FileSystem/FolderSearch` | Searches a folder and all its subfolders for a name. Reports matches in portions and counts what could not be read. |
-| `Domain/DropAction` | Decides between copying and moving when something is dropped. |
+| `Domain/DropAction` | Decides between copying and moving when something is dropped, by the keys and the habit that the user has chosen (`DropHabit`). |
 | `Domain/EntryGrid` | Calculates where the entries of a folder are, including those outside the screen. |
 | `Domain/FileTypes` | Which files are pictures, and which the large preview shows as a picture or text. Fixed lists; only the name decides. |
-| `Domain/BatchNames` | New names for several entries by rules that can be combined, the problems of these names, and an order in which none meets a name that is still in use. |
+| `Domain/BatchNames` | New names for several entries by rules that can be combined, the problems of these names, and an order in which none meets a name that is still in use. Also the profiles, which keep such rules under a name. |
 | `Archives/ArchiveService` | Packs and unpacks zip files on the thread of the file operations, see [Zip files](#zip-files). |
 | `Archives/ZipPacking`, `Archives/ZipUnpacking` | One archive each. The names inside an archive are checked before anything is created. |
 | `Archives/ZipFormat` | The connection to miniz: files as streams, names, times and errors. |
 | `Archives/ByteProgress` | Counts bytes for the progress and lets the user hold or cancel. |
 | `Domain/SectionHeights` | Divides the height of the sidebar among its sections. |
 | `Domain/SectionOrder` | Completes and cleans up a stored order. |
-| `FileSystem/DriveReader` | Lists drives and, on request (`showsNetworkDrives`, off by default), network places connected in Windows, and reads their free space. Never searches the network. |
 | `Shell/FileClipboard` | Cuts, copies and pastes files, also in exchange with the Explorer. |
 | `Shell/ThumbnailLoader` | Loads and scales a thumbnail or symbol. Small pictures get hard edges. Skerry reads pictures itself, Windows supplies the rest. |
 | `Shell/ThumbnailService` | Background threads, order (newest request first) and cache for thumbnails. Slow previews have threads of their own. |
 | `Shell/FileLauncher` | Opens files in their default program or as administrator, and the terminal in a folder, plus the Windows dialogs "Open with" and "Properties". |
-| `Shell/LinkTarget` | Finds the file a shortcut leads to, without searching for targets that were moved. |
+| `Shell/Terminal` | Opens the command prompt or PowerShell in a folder, on request as administrator. Windows asks for that. |
 | `Shell/ShellMenu` | The menu of Windows for files, a folder or the empty area: shows it, reads its entries and runs one of them. |
 | `Shell/ShellContextMenu` | The classic Windows menu behind "More options", based on `ShellMenu`. |
-| `Shell/SiblingPrograms` | Finding Calloo and Tystie, and which files they take. |
+| `Shell/SiblingPrograms` | Finding Calloo, Mirrie and Tystie, and which files they take. |
 | `Shell/ForeignEntry` | A menu entry of another program, with an identifier to recognize it again. |
 | `Shell/ForeignMenu` | Fetches and runs foreign entries through the helper process, see [Foreign menu entries](#foreign-menu-entries). |
 | `Shell/MenuHost` | The other side of `ForeignMenu`, runs in the helper process. |
@@ -62,13 +63,14 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Shell/CloudFolders` | Finds folders that programs such as Nextcloud and OneDrive have registered in Windows, and the drive of Google Drive. Reads neither their content nor the network. |
 | `Shell/SvgImage` | Draws SVG files with Direct2D as thumbnails, because Windows has none for them. Direct2D leaves out text and filters. |
 | `Shell/HubSources` | Sources for the hub: the desktop, recently used files and the target of a path. |
-| `Shell/IconStore` | Copies of own symbols in `%LOCALAPPDATA%\Skerry\icons`, scaled down and as PNG. |
-| `Shell/PngImage` | Pixels as PNG. |
+| `Shell/RecycleBin` | What is in the recycle bin, where it came from, and giving it back. |
+| `Shell/DriveConnections` | Ejecting drives, and connecting and separating network drives. Windows itself asks for passwords. |
 | `Shell/ExplorerShortcut` | Redirects Win+E to Skerry and back, for the current user only. Entries of other programs stay untouched. |
 | `Websites/WebAddress` | Checks the address of a website. Anything else, such as a program, cannot be opened with it. |
 | `Websites/PageHead` | Finds the addresses of its symbols and its name in a web page. |
 | `Websites/WebsiteDetails` | Loads the symbol and name of a website, only when its tile is created or changed and only from that website. |
 | `Settings/SettingsStore` | Reads and writes `settings.json`. Unknown entries are kept. Saving writes only what has changed, so that several windows do not overwrite each other. |
+| `Settings/RenameProfileSettings` | The part of `settings.json` with the profiles for bulk renaming. |
 
 ## Skerry.App (`src/Skerry.App`)
 
@@ -80,40 +82,52 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `ViewModels/FolderArrangements` | View and sorting per folder, or shared by all if remembering is turned off. |
 | `ViewModels/FolderLooks` | Color and symbol per folder. Supplies the matching icon. |
 | `ViewModels/HubViewModel` | The tiles of the hub: create, change, sort, place, spread over pages, take over from the desktop. The edit mode remembers the previous state so that changes can be discarded. |
-| `ViewModels/MenuOptions` | Which entries of the context menu the user wants to see and in which order, including those of other programs. |
+| `ViewModels/MenuOptions` | What the user has made of the context menu: hidden entries, order, groups, separators and presets, including the entries of other programs. |
+| `ViewModels/RememberedIds` | A list of names in the settings, such as hidden things. For `MenuOptions`, `WindowParts` and `CloudFoldersViewModel`. |
 | `ViewModels/WindowParts` | Which parts of the window the user wants to see. Most are visible until hidden, a few only on request (`isWanted`). Also knows the order of the sections in the sidebar. |
-| `ViewModels/HiddenEntries` | List of hidden things in the settings, for `MenuOptions`, `WindowParts` and `CloudFoldersViewModel`. |
 | `ViewModels/FolderViewModel` | State of the folder view: navigation, loading, sorting, messages, thumbnails of the visible entries. |
 | `ViewModels/FileOperationsViewModel` | Selection, clipboard and undo. Starts file operations and reports their result. |
-| `ViewModels/BulkRenaming` | What the page for bulk renaming applies to, and the new names before anything changes. `RenameRowViewModel` is one row in its list. |
+| `ViewModels/BulkRenaming` | What the page for bulk renaming applies to, which of these files the user has picked, and the new names before anything changes. `RenameRowViewModel` is one row in its list. |
 | `ViewModels/EntryProperties` | Reads the properties of files and folders in the background and calculates the checksum on request. |
 | `ViewModels/ClipboardText` | Puts text on the clipboard. |
 | `ViewModels/FilePreview` | Loads the large preview of a file: a picture or the beginning of the text. `MediaPlayback` handles video and sound, only for the kinds in `Domain/FileTypes`. Never reads content from the cloud. |
 | `ViewModels/FolderTabs` | The open tabs; `TabList` (Slipway) manages their order. Each has its own folder, selection, search and commands, undo is shared by all. |
 | `ViewModels/FileItemViewModel` | An entry as the interface shows it. |
 | `ViewModels/SidebarViewModel` | Skerry's own quick access (pin, unpin, sort, import from Windows), the folders of "This PC" and the drives, with `PinnedFolderViewModel` and `DriveViewModel` for one entry each. |
+| `ViewModels/PageRequests` | Pages that commands and the sidebar can open. The window decides how. |
+| `ViewModels/SpaceMeasurement` | Runs a `SpaceTree` on a few background threads and keeps the result for the window. `SpaceRowViewModel` is one row of it. |
 | `ViewModels/CloudFoldersViewModel` | The section with the cloud services. With only one service it shows the content of its folder directly, with several each can be expanded. Reads and watches only what is visible, and never the content of files. `CloudEntryViewModel` is one row in it. |
-| `ViewModels/TargetActions` | Actions for a target (selection, tile of the sidebar or open folder) that change no files: open, pin, copy the path, properties. Drives and servers go straight to the window of Windows. |
+| `ViewModels/TargetActions` | Actions for a target (selection, tile of the sidebar or open folder) that change no files: open, also in a new tab or window, pin, copy the path, properties, measure. Drives and servers go straight to the window of Windows. |
 | `ViewModels/CommandRegistry` | All commands with name, symbol, shortcut and condition. Applies the shortcuts the user has changed. `ForTarget` supplies a command for another target than the selection. Buttons, menus and keys only refer to it. |
 | `ViewModels/CommandLists` | Commands with complete names such as "Sort by: Name", and which of them the command search offers. |
 | `Views/MainWindow` | Main window. Connects the window frame, tabs and sidebar and shows the folder view of the active tab. Its address bar, the search and the buttons for the hub, bulk renaming, the view and the settings are in the title bar. |
-| `Views/AddressBarView` | Navigation and address. Shows the folders of the path as buttons, the first ones in the menu "…" if space is short. Files can be dropped on them, the middle mouse button opens them in a new tab. A click beside them, F4 or Ctrl+L show the text for editing. Each tab has its own. |
+| `Views/AddressBarView` | Navigation and address. Shows the folders of the path as buttons, the first ones in the menu "…" if space is short. The arrow behind a folder lists the folders in it, the first one the usual places. Files can be dropped on them, the middle mouse button opens them in a new tab. A click beside them, F4 or Ctrl+L show the text for editing. Each tab has its own. |
 | `Views/SearchView` | Search box in the title bar. Applies to the active tab. Gets wider while it is in use. |
-| `Views/TabStripView` | Row with the tabs, visible only from two tabs on. `TabStrip` (Slipway) draws it. |
+| `Views/TabStripView` | Row with the tabs, visible only from two tabs on, and their menu. `TabStrip` (Slipway) draws it. |
 | `Views/FolderView` | A tab: content of the folder and status bar, with shortcuts and messages. `MainWindow` shows its address bar (`Toolbar`) in the title bar. |
 | `Views/PaneState` | Whether a tab is active, beside the active one in the split view, or hidden. |
 | `Views/ContextMenu` | Determines which commands a right click on entries, the empty area or the sidebar offers, and inserts foreign entries once they are there. |
+| `Views/EntryMenu` | The small menu for a single entry on such pages: open, show in its folder, properties. |
 | `Views/FolderItemsView` | The entries of a folder in all three views, with column headers. |
 | `Views/ViewOptionsView` | Choice of view, matching sizes and sorting. |
-| `Views/SidebarView` | Sidebar with up to four sections that can be collapsed. Shows the quick access in the form chosen in the settings. |
+| `Views/SidebarView` | Sidebar with up to four sections. The arrow of a section collapses it, its name opens a page. Shows the quick access in the form chosen in the settings. |
+| `Views/PlacesView` | The pages behind the names of the sections: quick access, this PC, and the cloud services if there are several. |
+| `Views/StorageView` | What takes up the space on a drive or in a folder, by folder or as a list of the largest files. |
+| `Views/RecycleBinPage`, `Views/DuplicatesPage`, `Views/ComparisonPage` | The recycle bin, files with the same content, and the differences between two folders. They take the place of the active tab, like the settings. |
+| `Views/MarkedListView`, `ViewModels/MarkRowViewModel` | The list that these pages share: rows that can be marked, with headings between them. |
 | `Views/EntryDragging` | Drags files out of the list and decides where in an entry that is possible. |
 | `Views/DetailsColumns` | Width of the columns in the details view, and which of them have enough space. |
+| `Views/ColumnStripes` | The soft background behind every second column. |
 | `Views/SettingsView` | Page with the settings, arranged by topic, and "About Skerry". Builds only the chosen topic. Takes the place of the active tab, which is paused meanwhile. |
+| `Views/MenuCard` | The card for the context menu in the settings: arranging, grouping, hiding and presets. |
+| `Views/QuickActionsCard` | The row of icons at the top of the context menu, in the settings: hiding it, and choosing what is in it. |
 | `Views/HubView` | The hub, Skerry's own start page. Like the settings it takes the place of the active tab. |
 | `Views/HubTiles` | Builds the look of the single tiles and widgets. |
 | `Views/HubEditing` | Selects tiles in the edit mode, and moves and resizes them alone or together, with mouse or keyboard. |
 | `Views/HubRectangle` | Selects several tiles with a frame in the edit mode. |
+| `Views/FieldText` | What the user has written in a field, without spaces around it. |
 | `Views/HubItemDialog` | Asks for the name and address of a tile. |
+| `Views/NetworkDriveDialog` | Asks for the letter and the address of a network drive. |
 | `Views/SystemWidget` | Shows the measurements of `SystemMonitor` in the hub as bars, history or numbers. Measures in the background, and only while the widget is visible. |
 | `Views/SystemOptionsDialog` | Asks what a system widget shows. |
 | `Views/RunningOperations` | Shows running file operations as cards that can be paused and cancelled, and asks the questions. Outlives tabs and windows. |
@@ -121,7 +135,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Views/FolderLookDialog` | Choice of color, symbol or picture for a folder. |
 | `Views/PreviewDialog` | Large preview with the space bar. The arrow keys go to the next entry that has a preview. |
 | `Views/SidebarSections` | Sections of the sidebar in the settings: show, hide, arrange, with their options. |
-| `Views/BulkRenameView` | Page for bulk renaming: blocks to turn on, and the old and new names beside them. Like the settings it takes the place of the active tab, and closes when that shows another folder. |
+| `Views/BulkRenameView` | Page for bulk renaming: profiles, blocks to turn on, and the old and new names beside them. Like the settings it takes the place of the active tab, and closes when that shows another folder. |
 | `Views/PropertiesDialog` | Shows what `EntryProperties` finds out, with a button for the window of Windows. |
 | `Views/FixedShortcuts` | Shortcuts that cannot be changed, for the list in the settings. `ShortcutsCard` (Slipway) shows those that can. |
 | `Views/QuickAccessView` | Form of the quick access and the lists for cleaning up and importing, part of the settings. |
@@ -138,7 +152,6 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Controls/SectionResizing` | "Unlock" and "lock" for the height of a section. |
 | `Controls/SizeSlider` | `ValueSlider` for one of the sizes in `ViewOptions`. |
 | `Controls/WheelSizing` | Ctrl and the mouse wheel change a size in `ViewOptions`. |
-| `Themes/FolderChoices.h` | Colors and symbols that can be chosen for folders. |
 | `Themes/DriveTemplates.xaml` | Look of a drive, in the sidebar and the hub. |
 | `Themes/FolderTemplates.xaml` | Look of a folder in the sidebar, for each form of the quick access. |
 | `Themes/Metrics.xaml` | Sizes and spacing that only Skerry has. |
@@ -167,7 +180,11 @@ While the user moves or resizes the window, `WindowFrame` does not adapt the sha
 
 `AppWindow` and `InputNonClientPointerSource` do not support weak references. `winrt::auto_revoke` crashes with them, so their events are unregistered in `WindowFrame::Disconnect`.
 
-At the start `WindowFrame::HideUntilDrawn` keeps the window invisible (`DWMWA_CLOAK`) until the interface has been drawn once. Otherwise an empty window and single parts would be visible for a moment.
+At the start `WindowFrame::HideUntilDrawn` keeps the window invisible (`DWMWA_CLOAK`) until the interface has been drawn once. Otherwise an empty window and single parts would be visible for a moment. Then it fades in. Until that moment the frame keeps Windows from painting its old title bar, which was visible as a bright bar.
+
+### Waiting for the next start
+
+Only if it is turned on in the settings: when the last window closes, Skerry starts a second process that prepares its window and stays invisible (`StandbyProcess` in Slipway). The next start hands over to it, so the window is there almost at once. There is never more than one. It ends itself when the settings or the program have changed, because its window would be outdated. It costs about 250 MB of memory, therefore it is off by default.
 
 ### How a folder is loaded
 
@@ -198,17 +215,19 @@ While a folder is being watched, Windows does not allow the folders above it to 
 
 ### How files are changed
 
-`FileOperationsViewModel` calls `FileOperationService` (Slipway), which works on a `ShellThread` of its own, so that long copying does not hold up thumbnails and the sidebar. Afterwards `FolderViewModel::Reload` reads the folder again and changes only what differs. Scroll position, thumbnails and selection are kept.
+`FileOperationsViewModel` calls `FileOperationService` (Slipway), which works on three `ShellThread`s of its own: one for copying and moving, one for deleting and undoing, one for creating and renaming. Long copying holds up neither these nor thumbnails and the sidebar. An operation that still waits for others ends as soon as the user cancels it (`PostOperation` in Slipway). Afterwards `FolderViewModel::Reload` reads the folder again and changes only what differs. Scroll position, thumbnails and selection are kept.
 
 `RunningOperations` shows the progress and passes pausing and cancelling on through `OperationControl` (Slipway). Names that are already in use are looked for before anything changes, and asked about once. Windows itself still asks about missing permissions, files in use and names that are taken only during the operation. Replaced files do not go to the recycle bin and cannot be restored. If Skerry is closed during an operation, `MainWindow` asks first.
 
 ### Zip files
 
+A second window is a second process with the folder in its command line. It leaves the tabs and the position of the window in the settings to the others. The settings file only ever gets what has changed, so that several windows do not undo each other's changes.
+
 `ArchiveService` uses miniz (`external/miniz`) because Windows offers no zip functions that show progress, can be cancelled and handle every name. It only creates new files and folders: the archive or the folder gets a free name, so nothing is ever replaced. Linked folders are left out, so that nothing runs in circles. Names in an archive that lead out of the target folder, or that Windows does not allow, stop the unpacking before it begins. What is incomplete after an error or cancelling goes to the recycle bin through `FileOperationService::RecycleNow`. Undo recycles the result.
 
 ### Dragging and selecting with the mouse
 
-`ChooseDropAction` in Core decides whether dropping copies or moves. Skerry always does the moving itself. The source program is therefore **not** told about a move: it would delete the originals as well, possibly before they have arrived.
+`ChooseDropAction` in Core decides whether dropping copies or moves. Without a key it follows the setting `insideDrop`. Skerry always does the moving itself. The source program is therefore **not** told about a move: it would delete the originals as well, possibly before they have arrived.
 
 WinUI does all of the dragging. The function of Windows (`DoDragDrop`) does not work: WinUI receives the mouse in a way that function does not know, and the window freezes until the button is released. The drawback: WinUI does not tell other programs which mouse button is pressed. The Explorer then takes the drag for one with the right button and may ask with a menu. Skerry therefore allows only one action, which can be chosen in the settings (`OutsideDrop`), or all of them with a menu. With Ctrl or Shift pressed the Explorer always asks, which Skerry cannot change. WinUI also asks for the action only when the mouse moves, so after pressing Ctrl the text changes only then. `FileDrag` recognizes files that stay within Skerry by a mark of its own. The restriction does not apply to them.
 
@@ -296,7 +315,15 @@ The shell supplies colors that are not multiplied by their opacity (measured on 
 
 Only a project file, the code comes from `Slipway.Launcher`. It becomes the small `Skerry.exe` next to `app` in the finished program folder. It starts `app\Skerry.exe` and ends. If the folder is missing, it explains that the zip must be unpacked completely. It compiles the few files it needs itself, because it has to do without the C++ runtime. It is not needed during development, `run.ps1` starts Skerry directly.
 
-The same program is also the single `.exe`: `package.ps1` puts the whole program folder into it as a compressed resource. At the first start it unpacks it to `%LOCALAPPDATA%\Skerry\program`, each version into a folder of its own, and starts it from there. The last file written is `unpacked.txt`. If it is missing, unpacking was interrupted and begins again. Updates replace the unpacked folder; the single `.exe` itself stays as it is and starts the new version afterwards. Skerry does not remove folders of older single `.exe` files.
+The same program is also the single `.exe`: `package.ps1` puts the whole program folder into it as a compressed resource. At the first start it unpacks it to `%LOCALAPPDATA%\Programs\Skerry`, the usual place for programs of one user, and starts it from there. That folder never changes, so Win+E and pinned symbols keep working. `app\unpacked.txt` gets its content last. If it is empty, unpacking was interrupted and begins again.
+
+What a start does if a version is already there:
+
+- The same or a newer one, for example after an update from within Skerry: it is started as it is.
+- An older one: the new version unpacks itself to `%LOCALAPPDATA%\Skerry\updates` and replaces it like every other update. The old files go to the recycle bin. If the old version is still open, a message asks to close it first.
+- Something else: nothing is touched, and a message names the folder.
+
+Up to 0.3.0 every version had a folder of its own in `%LOCALAPPDATA%\Skerry\program`. Skerry moves those to the recycle bin at its start, unless they are newer or still running. If Win+E or the entry for other programs led there, it leads to the new place first.
 
 ## Tests (`tests/Skerry.Core.Tests`)
 

@@ -1,0 +1,8 @@
+namespace Skerry
+{
+    // The page that shows what takes up the space in a folder.
+    [default_interface]
+    runtimeclass StorageView : Microsoft.UI.Xaml.Controls.UserControl
+    {
+    }
+}

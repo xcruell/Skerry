@@ -11,8 +11,4 @@ namespace skerry
 [[nodiscard]] std::vector<std::wstring> CompleteOrder(const std::vector<std::wstring>& chosen,
                                                       const std::vector<std::wstring>& known);
 
-// The same, but new ones come right after the one that they follow in known.
-[[nodiscard]] std::vector<std::wstring> MergeOrder(const std::vector<std::wstring>& chosen,
-                                                   const std::vector<std::wstring>& known);
-
 } // namespace skerry

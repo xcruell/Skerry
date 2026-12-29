@@ -20,6 +20,8 @@ public:
         // Fills the height of the section. The frame is added to it.
         winrt::Microsoft::UI::Xaml::Controls::Grid root{nullptr};
         FrameworkElement heading{nullptr};
+        // Covers a part of the heading.
+        FrameworkElement name{nullptr};
         // Only visible while the section is open.
         FrameworkElement content{nullptr};
         // Null for the filler, of which there is exactly one.

@@ -28,11 +28,13 @@ Skerry is meant to be nice to look at and still good at the everyday things: cop
 Get the newest version from the [releases](https://github.com/xcruell/Skerry/releases/latest). There are two downloads with the same program inside:
 
 - **`Skerry-<version>-x64.zip`** is the one I recommend. Unpack all of it and start `Skerry.exe`.
-- **`Skerry-<version>-x64.exe`** is a single file. It unpacks itself at the first start, which a few virus scanners wrongly find suspicious.
+- **`Skerry-<version>-x64.exe`** is a single file. At the first start it unpacks itself to `%LOCALAPPDATA%\Programs\Skerry`, which a few virus scanners wrongly find suspicious. A newer one replaces the version there.
 
-There is nothing to install, and no administrator rights are needed. Skerry runs on 64-bit Windows 10 22H2 and Windows 11.
+No administrator rights are needed. Skerry runs on 64-bit Windows 10 22H2 and Windows 11.
 
 Skerry is not signed, so Windows may show a blue warning at the first start. **More info**, then **Run anyway** gets you past it.
+
+To get rid of Skerry, turn off Win+E in the settings if you use it, then delete its folder. Your settings are in `%APPDATA%\Skerry`, everything else it has stored in `%LOCALAPPDATA%\Skerry`.
 
 ## What it can do
 
@@ -40,14 +42,19 @@ Skerry is not signed, so Windows may show a blue warning at the first start. **M
 
 - Large previews, also for SVG files and for tiny images. 16 × 16 pixel art stays sharp instead of turning into a blur
 - Tiles, a list or details, in any size with Ctrl + mouse wheel. Folders can remember their view
-- Tabs and a split view, which are still there after a restart
-- An address bar with clickable folders. You can drop files onto them, or middle-click one to open it in a new tab
-- Copy, move, rename and undo. The clipboard and drag and drop work together with the Explorer
-- Bulk rename: replace text, remove words or characters, add numbers. You see all new names before anything happens, and one undo brings the old ones back
+- Tabs and a split view, which are still there after a restart. A right click on a tab puts it beside the others or into a window of its own
+- An address bar with clickable folders. The arrow behind each one lists what is next to it, you can drop files onto them, and a middle click opens one in a new tab
+- **Find duplicate files** by their content, or **compare two folders** and copy what is missing. Nothing is marked or deleted for you
+- **The recycle bin** has its own page, and gives files back to where they were
+- Show and hide hidden files with Ctrl+H, eject USB drives, connect and disconnect network drives
+- **Storage usage** shows what fills up a drive or a folder, folder by folder or as a list of the largest files
+- Large copies run in the background. You can fold their card, and go on renaming, deleting and creating folders in the meantime
+- Copy, move, rename and undo. The clipboard and drag and drop work together with the Explorer, and you choose whether dragging moves or copies
+- Bulk rename: replace text, add or remove words, number the files. Pick the files you want, look at all new names before anything happens, and one undo brings the old ones back. Rules run in the order you drag them into, and those you need again can be saved as a profile
 - Pack and unpack zip files
 - Properties with the size of whole folders and a SHA-256 checksum
 - A quick look at images, text, videos and music with the space bar
-- Search in the open folder, with or without its subfolders
+- Search in the open folder, with or without its subfolders, and inside text files if you like
 
 Deleted files go to the recycle bin. Where there is none, such as on network drives, Skerry asks first. It never overwrites anything without asking.
 
@@ -57,15 +64,17 @@ Deleted files go to the recycle bin. Where there is none, such as on network dri
 - A glass theme that lets the desktop shine through, as clear or as blurred as you like
 - Colors, symbols and pictures for single folders
 - Twelve background images, or one of yours
-- A sidebar that you can arrange: quick access, this PC, drives, cloud folders
+- A sidebar that you can arrange: quick access, this PC, drives, cloud folders. A click on one of these names opens it as a page
 
 ### And the rest
 
 - The hub, a start page that you put together yourself from folders, programs, websites, notes, a clock, drives, recent files and the load of your PC
-- A context menu of its own that also shows the entries of other programs, such as 7-Zip. You decide what is in it. The classic menu of Windows is one click away
+- A context menu of its own that also shows the entries of other programs, such as 7-Zip. Hide what you never use, move the separators, change the row of icons at the top, put entries into groups of your own, or start from a preset. The classic menu of Windows is one click away
+- Command Prompt or PowerShell in any folder, as administrator if you hold Shift while right-clicking
 - MIDI files open in [Calloo](https://github.com/xcruell/Calloo) and text files in [Tystie](https://github.com/xcruell/Tystie) right from that menu, if you have them
 - A search for commands with Ctrl+Shift+P, and shortcuts that you can change
 - Win+E can open Skerry instead of the Explorer, if you turn it on
+- If you like, Skerry waits in the background after you close it and opens almost at once the next time. That costs about 250 MB of memory, so it is off at first
 
 ## Screenshots
 

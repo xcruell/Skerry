@@ -1,0 +1,18 @@
+namespace Skerry
+{
+    // One line of a page on which the user marks entries, or the heading of a group of them.
+    [default_interface]
+    runtimeclass MarkRowViewModel : Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        Boolean IsHeading { get; };
+        Boolean IsEntry { get; };
+        Microsoft.UI.Xaml.Media.ImageSource Icon { get; };
+        Windows.Foundation.IReference<Boolean> IsMarked { get; };
+        String Name { get; };
+        // For example the folder in which it lies.
+        String Detail { get; };
+        Boolean HasDetail { get; };
+        String FirstValue { get; };
+        String SecondValue { get; };
+    }
+}

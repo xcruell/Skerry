@@ -24,7 +24,7 @@
     <Link>
       <TreatLinkerWarningAsErrors>true</TreatLinkerWarningAsErrors>
       <!-- Windows libraries that Skerry.Core uses. A static library cannot link them itself. -->
-      <AdditionalDependencies>bcrypt.lib;cabinet.lib;dxgi.lib;gdi32.lib;iphlpapi.lib;netapi32.lib;ole32.lib;pathcch.lib;pdh.lib;propsys.lib;runtimeobject.lib;shell32.lib;shlwapi.lib;urlmon.lib;user32.lib;windowscodecs.lib;winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>bcrypt.lib;cabinet.lib;dxgi.lib;gdi32.lib;iphlpapi.lib;mpr.lib;netapi32.lib;ole32.lib;pathcch.lib;pdh.lib;propsys.lib;runtimeobject.lib;shell32.lib;shlwapi.lib;urlmon.lib;user32.lib;windowscodecs.lib;winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">
