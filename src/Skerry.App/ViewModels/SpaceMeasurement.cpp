@@ -25,8 +25,9 @@ void SpaceMeasurement::Show(const slipway::FolderPath& folder)
 
 void SpaceMeasurement::Restart()
 {
-    // Drives answer several questions at once faster, but the computer should stay usable.
-    constexpr int Threads = 4;
+    // Nearly all of the time goes into opening folders. With eight threads, 74000 of them took 1.6 s instead
+    // of 2.5 s with four. More hardly helped, and the computer should stay usable.
+    constexpr int Threads = 8;
     m_running.request_stop();
     m_running = {};
     const auto tree = std::make_shared<SpaceTree>(m_folder.value());
