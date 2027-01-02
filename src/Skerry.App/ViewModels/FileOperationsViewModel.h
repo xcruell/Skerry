@@ -77,6 +77,10 @@ public:
     };
     // Copies or moves files from anywhere into a folder.
     void Transfer(std::vector<std::wstring> paths, std::wstring folder, bool isMove, Follower follower = {});
+    // For files that another program has just created for Skerry, or has failed to. It keeps
+    // them as long as hold exists.
+    void CopyArriving(slipway::Result<std::vector<std::wstring>> paths, std::wstring folder,
+                      std::shared_ptr<void> hold);
     // Asks the view for the new name, or opens the page for several entries.
     void BeginRename();
     // For the selected entries, or for all of the folder.
@@ -84,6 +88,9 @@ public:
     void BeginBulkRename();
     // Empty unless several entries are selected.
     [[nodiscard]] std::set<std::wstring> NamesToRename() const;
+    // Whether the entry is the folder that CreateFolder has just created. Its name can be a path, such as
+    // "a/b", and then all of these folders are created.
+    [[nodiscard]] bool IsNewFolder(Item const& item) const;
     void Rename(Item const& item, std::wstring newName);
     // All in folder. count is the number of entries that get a new name.
     void Rename(const slipway::FolderPath& folder, const std::vector<RenameStep>& steps, size_t count);
@@ -138,7 +145,11 @@ private:
     [[nodiscard]] ArchiveService::Completion CompleteArchive(slipway::Phrase<1> failure, std::wstring folder,
                                                              Watching::Control control);
     void WriteClipboard(bool isCut);
+    using ClipboardHandler =
+        std::function<void(FileOperationsViewModel& self, const slipway::Result<ClipboardFiles>& files)>;
     void ReadClipboard();
+    void ReadClipboard(ClipboardHandler shown);
+    void Paste(const ClipboardFiles& files, const std::wstring& target);
     void Undo(const UndoEntry& entry);
     // Offers to undo the operation that has just ended.
     void TellDone(const std::wstring& text);
@@ -163,6 +174,9 @@ private:
     // Where the selected entries lie. After changing to another folder, the selection does not count any
     // more.
     std::optional<slipway::FolderPath> m_selectionFolder;
+    std::wstring m_newFolder;
+    // Whether the last attempt to read it has worked.
+    bool m_isClipboardKnown{};
     ClipboardFiles m_clipboardFiles;
     FolderViewModel::ItemList m_markedItems{nullptr};
     std::shared_ptr<UndoHistory> m_undo;

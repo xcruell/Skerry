@@ -42,7 +42,7 @@ namespace winrt::Skerry::implementation
 {
 
 MainWindow::MainWindow(skerry::AppServices& services, std::function<void()> changeLanguage,
-                       std::optional<std::wstring> onlyFolder, std::optional<Takeover> takeover)
+                       std::optional<skerry::StartFolder> onlyFolder, std::optional<Takeover> takeover)
     : m_services{services}, m_isForOneFolder{onlyFolder.has_value()},
       m_changeLanguage{std::move(changeLanguage)}, m_takeover{std::move(takeover)},
       m_sidebar{make_self<skerry::SidebarViewModel>(services.quickAccess, services.icons, services.looks,
@@ -57,11 +57,15 @@ MainWindow::MainWindow(skerry::AppServices& services, std::function<void()> chan
           TabCreator(services, m_sidebar, m_hub, m_pageRequests),
           slipway::FolderPath::Parse(slipway::UserDirectory().wstring()).Value(),
           m_takeover                                 ? m_takeover->tabs
-          : onlyFolder                               ? skerry::OpenTabs{.folders = {*std::move(onlyFolder)}}
+          : onlyFolder                               ? skerry::OpenTabs{.folders = {onlyFolder->folder}}
           : services.settings.Current().restoresTabs ? services.settings.Current().openTabs
                                                      : skerry::OpenTabs{},
           services.errors)}
 {
+    if (!m_takeover && onlyFolder && !onlyFolder->selected.empty())
+    {
+        m_tabs->Active()->folder->SelectOnceRead(std::move(onlyFolder->selected));
+    }
 }
 
 skerry::FolderTabs::CreateTab MainWindow::TabCreator(skerry::AppServices& services,

@@ -7,6 +7,7 @@
 - Versteckte Dateien mit Strg+H zeigen, USB-Laufwerke auswerfen, Netzlaufwerke verbinden.
 - Das Rechtsklickmenü gehört dir: Gruppen, Trennlinien, Vorlagen und die Reihe aus Symbolen ganz oben.
 - Mehrere umbenennen: Profile, Dateien auswählen und sortieren, Wörter hinzufügen und Blöcke in andere Reihenfolge ziehen.
+- Verknüpfungen zu Ordnern öffnen sich in Skerry statt im Explorer.
 - Hub-Ordner: mehrere Kacheln in einer, die sich mit einem Klick öffnet.
 - Dateien, die Tystie, Calloo oder Mirrie standardmäßig öffnen, zeigen deren Symbole.
 - Das Eigenschaften-Fenster von Windows friert nicht mehr ein, wenn du ein Standardprogramm wählst.
@@ -15,6 +16,11 @@
 - Jeder Bereich der Seitenleiste kann anders aussehen: Kacheln, Liste oder nur Symbole.
 - Dieser PC, Schnellzugriff und Cloud-Ordner als Seiten, Listen hinter den Pfeilen der Adresse.
 - Nichts wartet mehr auf einen großen Kopiervorgang.
+- Das Fenster flackert nicht mehr, wenn du schnell sortierst oder Ordner wechselst.
+- Tabs lassen sich in jede Reihenfolge ziehen, auch mit Strg+Umschalt+Pfeiltasten.
+- Dateien aus WinRAR direkt in einen Ordner ziehen.
+- Kopieren und Einfügen scheitert nicht mehr, wenn ein anderes Programm die Zwischenablage benutzt.
+- Ein neuer Ordner mit dem Namen „Fotos/2027“ wird zu zwei Ordnern, einer im anderen.
 - Dateien und Ordner wählst du in Skerrys eigenem Fenster aus.
 
 # 0.3.0

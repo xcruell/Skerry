@@ -54,6 +54,7 @@ private:
 
     winrt::fire_and_forget LoadText(Request request);
     // longestSide is in physical pixels.
+    static void ShowIcon(const Request& request, IconProvider::ImageSource const& icon);
     void LoadImage(Request request, int longestSide);
     void Show(const Request& request, int longestSide,
               const slipway::Result<std::shared_ptr<const Thumbnail>>& result);

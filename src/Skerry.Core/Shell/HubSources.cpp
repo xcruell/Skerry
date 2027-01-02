@@ -1,20 +1,17 @@
 #include "HubSources.h"
 
 #include <algorithm>
-#include <array>
 #include <functional>
 
 #include <Windows.h>
-#include <ShObjIdl_core.h>
-#include <ShlObj.h>
 #include <shlwapi.h>
-#include <wil/com.h>
-#include <wil/result.h>
+#include <wil/resource.h>
 
 #include "Slipway.Core/Domain/FileName.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Slipway.Core/FileSystem/DirectoryReader.h"
 #include "Slipway.Core/Platform/KnownFolders.h"
+#include "Shell/Shortcut.h"
 
 namespace skerry
 {
@@ -51,25 +48,21 @@ slipway::Result<std::vector<slipway::FileItem>> ReadVisible(const std::filesyste
     return visible;
 }
 
-// Empty if the shortcut is damaged or leads to something without a path.
-std::optional<HubItem> ReadShortcut(IShellLinkW& link, const std::wstring& path)
+// Empty if the shortcut leads nowhere, as far as that is known without waiting for a drive.
+std::optional<HubItem> TargetOf(const std::wstring& path)
 {
-    std::array<wchar_t, 32'768> target{};
-    WIN32_FIND_DATAW data{};
-    // Only reads the shortcut. The target is not searched, because it may lie on an unreachable drive.
-    if (FAILED(wil::com_query<IPersistFile>(&link)->Load(path.c_str(), STGM_READ)) ||
-        link.GetPath(target.data(), static_cast<int>(target.size()), &data, SLGP_RAWPATH) != S_OK ||
-        PathIsRelativeW(target.data()))
+    const auto shortcut = ReadShortcut(path);
+    if (!shortcut)
     {
         return std::nullopt;
     }
-    const std::wstring_view root = slipway::RootOf(target.data());
-    if (GetDriveTypeW(std::wstring{root}.c_str()) == DRIVE_FIXED && !PathFileExistsW(target.data()))
+    const std::wstring root{slipway::RootOf(shortcut->target)};
+    if (GetDriveTypeW(root.c_str()) == DRIVE_FIXED && !PathFileExistsW(shortcut->target.c_str()))
     {
         return std::nullopt;
     }
-    HubItem item = ItemFor(target.data(), WI_IsFlagSet(data.dwFileAttributes, FILE_ATTRIBUTE_DIRECTORY));
-    item.name = slipway::NameIn(target.data());
+    HubItem item = ItemFor(shortcut->target, shortcut->isFolder);
+    item.name = slipway::NameIn(shortcut->target);
     return item;
 }
 
@@ -113,7 +106,6 @@ slipway::Result<std::vector<HubItem>> ReadRecent(const std::filesystem::path& sh
     }
     std::vector<slipway::FileItem> newestFirst = files.Value();
     std::ranges::sort(newestFirst, std::ranges::greater{}, &slipway::FileItem::modified);
-    const auto link = wil::CoCreateInstance<IShellLinkW>(CLSID_ShellLink);
     std::vector<HubItem> items;
     for (const slipway::FileItem& file : newestFirst)
     {
@@ -121,7 +113,7 @@ slipway::Result<std::vector<HubItem>> ReadRecent(const std::filesystem::path& sh
         {
             break;
         }
-        auto item = file.isFolder ? std::nullopt : ReadShortcut(*link, (shortcuts / file.name).wstring());
+        auto item = file.isFolder ? std::nullopt : TargetOf((shortcuts / file.name).wstring());
         if (item && std::ranges::none_of(items, [&](const HubItem& known) {
                 return slipway::IsSamePath(known.target, item->target);
             }))

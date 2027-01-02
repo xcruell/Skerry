@@ -61,6 +61,8 @@ public:
     void GoTo(std::wstring_view address);
     void GoTo(slipway::FolderPath folder);
     void Refresh();
+    // For a folder that is not read yet.
+    void SelectOnceRead(std::wstring name);
 
     // Shows only entries whose names contain the words. Empty again for another folder.
     [[nodiscard]] const std::wstring& Search() const noexcept;

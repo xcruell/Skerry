@@ -27,7 +27,7 @@ void App::OnLaunched(Microsoft::UI::Xaml::LaunchActivatedEventArgs const&)
     try
     {
         const auto options = slipway::StartOptions::Parse(GetCommandLineW());
-        const auto folder = skerry::FolderFrom(GetCommandLineW());
+        const auto folder = skerry::StartFolderFrom(GetCommandLineW());
         if (!options.BelongsToUpdate() && !options.isStandby && !options.skipsStandby && !folder &&
             slipway::StandbyProcess::TakesOver(skerry::Identity))
         {

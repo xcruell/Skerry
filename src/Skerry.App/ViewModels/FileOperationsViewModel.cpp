@@ -113,7 +113,7 @@ bool FileOperationsViewModel::CanCreate() const
 
 bool FileOperationsViewModel::CanPaste() const
 {
-    return CanCreate() && !m_clipboardFiles.paths.empty();
+    return CanCreate() && (!m_clipboardFiles.paths.empty() || !m_isClipboardKnown);
 }
 
 bool FileOperationsViewModel::CanUndo() const
@@ -167,20 +167,29 @@ void FileOperationsViewModel::WriteClipboard(bool isCut)
 
 void FileOperationsViewModel::ReadClipboard()
 {
-    m_clipboard.Read(
-        [weakSelf = get_weak(), dispatcher = m_dispatcher](slipway::Result<ClipboardFiles> files) {
-            slipway::PostToUiThread(dispatcher, [weakSelf, files = std::move(files)] {
-                if (const auto self = weakSelf.get())
-                {
-                    self->m_errors.Guard(ErrorContext, [&] { self->ShowClipboard(files); });
-                }
-            });
+    ReadClipboard([](FileOperationsViewModel&, auto&&) {});
+}
+
+void FileOperationsViewModel::ReadClipboard(ClipboardHandler shown)
+{
+    m_clipboard.Read([weakSelf = get_weak(), dispatcher = m_dispatcher,
+                      shown = std::move(shown)](slipway::Result<ClipboardFiles> files) {
+        slipway::PostToUiThread(dispatcher, [weakSelf, shown, files = std::move(files)] {
+            if (const auto self = weakSelf.get())
+            {
+                self->m_errors.Guard(ErrorContext, [&] {
+                    self->ShowClipboard(files);
+                    shown(*self, files);
+                });
+            }
         });
+    });
 }
 
 void FileOperationsViewModel::ShowClipboard(const slipway::Result<ClipboardFiles>& files)
 {
-    // Another program may be using the clipboard right now. Pasting is not possible until its next change.
+    // Another program may be using the clipboard for a long time. Pasting then tries it again.
+    m_isClipboardKnown = files.HasValue();
     m_clipboardFiles = files.HasValue() ? files.Value() : ClipboardFiles{};
     MarkCutItems();
     m_changed();
@@ -203,16 +212,31 @@ void FileOperationsViewModel::MarkCutItems()
 
 void FileOperationsViewModel::Paste()
 {
-    const std::wstring target = m_folder->Folder().Text();
-    const auto& paths = m_clipboardFiles.paths;
-    if (!m_clipboardFiles.isCut)
+    // What is known may already be outdated, because Windows reports changes a moment later.
+    ReadClipboard([target = m_folder->Folder().Text()](FileOperationsViewModel& self,
+                                                       const slipway::Result<ClipboardFiles>& files) {
+        if (!files.HasValue())
+        {
+            self.ReportFailure()(files.Error());
+        }
+        else if (!files.Value().paths.empty())
+        {
+            self.Paste(files.Value(), target);
+        }
+    });
+}
+
+void FileOperationsViewModel::Paste(const ClipboardFiles& files, const std::wstring& target)
+{
+    const auto& paths = files.paths;
+    if (!files.isCut)
     {
         Transfer(paths, target, false);
     }
     // Moving a file to where it is already would only cause a question.
     else if (std::ranges::none_of(paths, [&](const std::wstring& path) { return LiesIn(path, target); }))
     {
-        Transfer(paths, target, true, {[this, version = m_clipboardFiles.version](const auto& outcome) {
+        Transfer(paths, target, true, {[this, version = files.version](const auto& outcome) {
                      if (!outcome.error && !outcome.wasCancelled)
                      {
                          m_clipboard.FinishMove(version, ReportFailure());
@@ -249,6 +273,22 @@ void FileOperationsViewModel::Transfer(std::vector<std::wstring> paths, std::wst
     m_operations.Copy(std::move(paths), std::move(folder),
                       isDuplicate ? slipway::NameConflict::KeepBoth : slipway::NameConflict::Ask,
                       std::move(completed), control);
+}
+
+void FileOperationsViewModel::CopyArriving(slipway::Result<std::vector<std::wstring>> paths,
+                                           std::wstring folder, std::shared_ptr<void> hold)
+{
+    if (paths.HasValue() && paths.Value().empty())
+    {
+        paths = slipway::FileError::FromWin32(ERROR_FILE_NOT_FOUND, {});
+    }
+    if (!paths.HasValue())
+    {
+        m_folder->NoticeOnFailure(CurrentTexts().draggingFailed())(paths.Error());
+        return;
+    }
+    Transfer(std::move(paths).Value(), std::move(folder), false,
+             {.finished = [hold = std::move(hold)](const auto&) {}});
 }
 
 void FileOperationsViewModel::FollowMoves(const slipway::FileOperationOutcome& outcome) const
@@ -395,8 +435,25 @@ void FileOperationsViewModel::Preview()
     }
 }
 
+bool FileOperationsViewModel::IsNewFolder(Item const& item) const
+{
+    return m_folder->PathOf(winrt::get_self<ItemImplementation>(item)->Item()) == m_newFolder;
+}
+
 void FileOperationsViewModel::Rename(Item const& item, std::wstring newName)
 {
+    if (IsNewFolder(item))
+    {
+        std::vector<std::wstring> names = slipway::ReadFolderNames(newName).value();
+        if (names.size() > 1)
+        {
+            m_operations.NestFolder(
+                m_newFolder, std::move(names),
+                Complete({CurrentTexts().cannotCreate, m_folder->Folder().Text(), false, {}, {m_newFolder}}));
+            return;
+        }
+        newName = std::move(names.front());
+    }
     // The question for the name takes a while, but it closes when the folder changes.
     const slipway::FileItem& file = winrt::get_self<ItemImplementation>(item)->Item();
     if (newName != file.name)
@@ -444,8 +501,11 @@ void FileOperationsViewModel::Rename(const slipway::FolderPath& folder,
 void FileOperationsViewModel::CreateFolder()
 {
     const std::wstring folder = m_folder->Folder().Text();
+    const auto remember = [this](const slipway::FileOperationOutcome& outcome) {
+        m_newFolder = outcome.created.empty() ? std::wstring{} : outcome.created.front();
+    };
     m_operations.CreateFolder(folder, slipway::CurrentTexts().newFolder(),
-                              Complete({CurrentTexts().cannotCreate, folder, true}));
+                              Complete({CurrentTexts().cannotCreate, folder, true, {remember}}));
 }
 
 void FileOperationsViewModel::CreateFile(slipway::NewFileType type)

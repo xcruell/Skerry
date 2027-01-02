@@ -594,8 +594,8 @@ void HubView::Open(const HubItem& item)
         }
         target = address->url;
     }
-    m_services.launcher.Open(std::move(target), [weakSelf = get_weak(), dispatcher = DispatcherQueue(),
-                                                 name = item.name](const slipway::FileError& error) {
+    const auto onFailure = [weakSelf = get_weak(), dispatcher = DispatcherQueue(),
+                            name = item.name](const slipway::FileError& error) {
         slipway::PostToUiThread(dispatcher, [weakSelf, name, message = error.Message()] {
             if (const auto self = weakSelf.get())
             {
@@ -603,7 +603,23 @@ void HubView::Open(const HubItem& item)
                                      [&] { self->ShowNotice(std::format(L"{}: {}", name, message)); });
             }
         });
-    });
+    };
+    if (item.kind == HubItemKind::Website)
+    {
+        m_services.launcher.Open(std::move(target), onFailure);
+        return;
+    }
+    m_services.launcher.OpenFile(
+        std::move(target),
+        [weakSelf = get_weak(), dispatcher = DispatcherQueue()](std::wstring folder) {
+            slipway::PostToUiThread(dispatcher, [weakSelf, folder = std::move(folder)] {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_errors.Guard(ErrorContext, [&] { self->m_tabs->Active()->folder->GoTo(folder); });
+                }
+            });
+        },
+        onFailure);
 }
 
 void HubView::ShowNotice(std::wstring_view text)

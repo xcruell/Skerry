@@ -94,6 +94,11 @@ bool FileItemViewModel::HasPreviewPlate() const noexcept
     return m_hasPreviewPlate;
 }
 
+bool FileItemViewModel::HasShortcutArrow() const noexcept
+{
+    return m_hasShortcutArrow;
+}
+
 double FileItemViewModel::ImageOpacity() const
 {
     return m_isCut           ? slipway::ThemeResource<double>(L"CutOpacity")
@@ -126,8 +131,9 @@ std::stop_token FileItemViewModel::BeginThumbnail()
     return m_loading.get_token();
 }
 
-void FileItemViewModel::ShowIcon(Media::ImageSource const& icon, double size)
+void FileItemViewModel::ShowIcon(Media::ImageSource const& icon, double size, bool hasShortcutArrow)
 {
+    m_hasShortcutArrow = hasShortcutArrow;
     m_thumbnail = icon;
     m_thumbnailWidth = size;
     m_thumbnailHeight = size;
@@ -147,6 +153,7 @@ void FileItemViewModel::ShowThumbnail(const skerry::Thumbnail& thumbnail, double
     m_imageSize = thumbnail.originalSize;
     // Icons from the shell are transparent as well, but made to be visible everywhere.
     m_hasPreviewPlate = thumbnail.isTransparent && thumbnail.originalSize;
+    m_hasShortcutArrow = false;
     m_hasThumbnailFailed = false;
     RaiseThumbnailChanged();
 }
@@ -176,8 +183,8 @@ void FileItemViewModel::ClearThumbnail()
 
 void FileItemViewModel::RaiseThumbnailChanged()
 {
-    for (const wchar_t* property :
-         {L"ThumbnailWidth", L"ThumbnailHeight", L"HasPreviewPlate", L"Thumbnail", L"Details"})
+    for (const wchar_t* property : {L"ThumbnailWidth", L"ThumbnailHeight", L"HasPreviewPlate",
+                                    L"HasShortcutArrow", L"Thumbnail", L"Details"})
     {
         m_propertyChanged(*this, Data::PropertyChangedEventArgs{property});
     }

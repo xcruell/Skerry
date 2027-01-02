@@ -26,9 +26,6 @@ inline constexpr SiblingProgram Calloo{{L"Calloo", L"xcruell/Calloo"}, &IsMidiFi
 inline constexpr SiblingProgram Mirrie{{L"Mirrie", L"xcruell/Mirrie"}, &IsSongFile};
 inline constexpr SiblingProgram Tystie{{L"Tystie", L"xcruell/Tystie"}, &IsTextFile};
 
-// Where the program is registered, or where it unpacks itself. Empty if there is no file.
-[[nodiscard]] std::optional<std::filesystem::path> Find(const SiblingProgram& program);
-
 // Whether a kind of file, as Windows names it, was registered by one of them. Example: Tystie.json.
 [[nodiscard]] bool IsFromSibling(std::wstring_view kind);
 

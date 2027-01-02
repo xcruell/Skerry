@@ -188,7 +188,6 @@
     <ClInclude Include="ViewModels\SpaceRowViewModel.h" />
     <ClInclude Include="ViewModels\MarkRowViewModel.h" />
     <ClInclude Include="ViewModels\Subfolders.h" />
-    <ClInclude Include="ViewModels\ClipboardText.h" />
     <ClInclude Include="Views\BulkRenameView.xaml.h"><DependentUpon>Views\BulkRenameView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\PlacesView.xaml.h"><DependentUpon>Views\PlacesView.xaml</DependentUpon></ClInclude>
     <ClInclude Include="Views\StorageView.xaml.h"><DependentUpon>Views\StorageView.xaml</DependentUpon></ClInclude>
@@ -280,7 +279,6 @@
     <ClCompile Include="ViewModels\SpaceRowViewModel.cpp" />
     <ClCompile Include="ViewModels\MarkRowViewModel.cpp" />
     <ClCompile Include="ViewModels\Subfolders.cpp" />
-    <ClCompile Include="ViewModels\ClipboardText.cpp" />
     <ClCompile Include="Views\BulkRenameView.xaml.cpp"><DependentUpon>Views\BulkRenameView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\PlacesView.xaml.cpp"><DependentUpon>Views\PlacesView.xaml</DependentUpon></ClCompile>
     <ClCompile Include="Views\StorageView.xaml.cpp"><DependentUpon>Views\StorageView.xaml</DependentUpon></ClCompile>

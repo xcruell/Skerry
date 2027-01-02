@@ -3,6 +3,8 @@
 
 #include "Domain/DropAction.h"
 #include "Language/Texts.h"
+#include "Slipway.Core/Domain/FolderPath.h"
+#include "Slipway/Composition/UiThread.h"
 
 namespace skerry
 {
@@ -51,25 +53,49 @@ void ShowFrame(const FileDrop& drop, FrameworkElement const& target)
     drop.frame.Visibility(Visibility::Visible);
 }
 
+winrt::Windows::Foundation::IAsyncOperation<
+    winrt::Windows::Foundation::Collections::IVectorView<IStorageItem>>
+ItemsOf(DragEventArgs const& args)
+{
+    return args.DataView().GetStorageItemsAsync();
+}
+
+// Files that exist only inside of another program, such as mail attachments, have no path.
+std::vector<std::wstring> PathsOf(
+    winrt::Windows::Foundation::Collections::IVectorView<IStorageItem> const& items)
+{
+    std::vector<std::wstring> paths;
+    for (const auto& item : items)
+    {
+        if (!item.Path().empty())
+        {
+            paths.emplace_back(item.Path());
+        }
+    }
+    return paths;
+}
+
 winrt::fire_and_forget ReadFiles(std::shared_ptr<FileDrop> drop, DragEventArgs args,
                                  slipway::ErrorReporter& errors)
 {
     const auto deferral = args.GetDeferral();
     const auto complete = wil::scope_exit([&] { deferral.Complete(); });
+    const uint64_t version = drop->version;
     try
     {
-        const uint64_t version = drop->version;
-        const auto items = co_await args.DataView().GetStorageItemsAsync();
         DraggedFiles files;
-        for (const auto& item : items)
+        try
         {
-            // Files that exist only inside of another program, such as mail attachments, have no path.
-            if (!item.Path().empty())
-            {
-                files.paths.emplace_back(item.Path());
-            }
+            const auto items = co_await ItemsOf(args);
+            files.paths = PathsOf(items);
+            files.isSingleFolder = items.Size() == 1 && items.GetAt(0).IsOfType(StorageItemTypes::Folder);
         }
-        files.isSingleFolder = items.Size() == 1 && items.GetAt(0).IsOfType(StorageItemTypes::Folder);
+        catch (const winrt::hresult_error&)
+        {
+            // The other program announces files, but does not hand them over yet. If that is a real error, it
+            // appears again after the drop and is shown then.
+            files.arriveWithDrop = true;
+        }
         if (version == drop->version)
         {
             drop->files = std::move(files);
@@ -81,9 +107,41 @@ winrt::fire_and_forget ReadFiles(std::shared_ptr<FileDrop> drop, DragEventArgs a
     }
 }
 
+winrt::fire_and_forget AcceptArriving(DropOffer offer, DragEventArgs args, slipway::ErrorReporter& errors)
+{
+    // The other program waits until this is completed. The work may end on another thread.
+    const std::shared_ptr<void> hold{
+        nullptr, [deferral = args.GetDeferral(),
+                  dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()](
+                     void*) { slipway::PostToUiThread(dispatcher, [deferral] { deferral.Complete(); }); }};
+    try
+    {
+        slipway::Result<std::vector<std::wstring>> paths = std::vector<std::wstring>{};
+        try
+        {
+            paths = PathsOf(co_await ItemsOf(args));
+        }
+        catch (const winrt::hresult_error& error)
+        {
+            paths = slipway::FileError::FromHresult(error.code(), {});
+        }
+        offer.acceptArriving(std::move(paths), hold);
+    }
+    catch (...)
+    {
+        errors.ReportCurrentException(ErrorContext);
+    }
+}
+
 bool AreOwn(DragEventArgs const& args)
 {
     return args.DataView().Contains(OwnFilesFormat);
+}
+
+std::optional<DropOffer> FindOffer(const FileDrop& drop, DragEventArgs const& args, const DraggedFiles& files)
+{
+    const auto offer = drop.findOffer(args, files);
+    return offer && files.arriveWithDrop && !offer->acceptArriving ? std::nullopt : offer;
 }
 
 } // namespace
@@ -121,6 +179,22 @@ std::optional<DropOffer> OfferFolder(DragEventArgs const& args, const DraggedFil
     const auto isDown = [&](DragDropModifiers key) {
         return (args.Modifiers() & key) != DragDropModifiers::None;
     };
+    if (files.arriveWithDrop)
+    {
+        const auto copy = PermittedOperation(args, DataPackageOperation::Copy);
+        if (!copy || slipway::IsServer(folder))
+        {
+            return std::nullopt;
+        }
+        return DropOffer{.operation = *copy,
+                         .caption = CurrentTexts().copyTo(folderName),
+                         .target = target,
+                         .acceptArriving = [operations = std::move(operations),
+                                            folder](slipway::Result<std::vector<std::wstring>> paths,
+                                                    std::shared_ptr<void> hold) {
+                             operations->CopyArriving(std::move(paths), folder, std::move(hold));
+                         }};
+    }
     DropAction action = ChooseDropAction(files.paths, folder, isDown(DragDropModifiers::Control),
                                          isDown(DragDropModifiers::Shift), operations->Habit());
     if (action == DropAction::None)
@@ -166,7 +240,7 @@ void EnableFileDrop(UIElement const& area, FrameworkElement const& frame, slipwa
     area.DragOver([drop, &errors](auto&&, DragEventArgs const& args) {
         errors.Guard(ErrorContext, [&] {
             args.Handled(true);
-            const auto offer = drop->files ? drop->findOffer(args, *drop->files) : std::nullopt;
+            const auto offer = drop->files ? FindOffer(*drop, args, *drop->files) : std::nullopt;
             if (!offer)
             {
                 RefuseDrop(args);
@@ -198,7 +272,14 @@ void EnableFileDrop(UIElement const& area, FrameworkElement const& frame, slipwa
             ++drop->version;
             if (const auto files = std::exchange(drop->files, std::nullopt))
             {
-                if (const auto offer = drop->findOffer(args, *files))
+                const auto offer = FindOffer(*drop, args, *files);
+                if (offer && files->arriveWithDrop)
+                {
+                    // Otherwise the other program would take it for a failure.
+                    args.AcceptedOperation(offer->operation);
+                    AcceptArriving(*offer, args, errors);
+                }
+                else if (offer)
                 {
                     offer->accept();
                 }

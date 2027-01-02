@@ -4,10 +4,11 @@
 #include "Domain/DropAction.h"
 #include "Domain/FileTypes.h"
 #include "Slipway.Core/Domain/FolderPath.h"
+#include "Slipway.Core/Platform/ProgramRegistration.h"
 #include "Domain/PathMap.h"
 #include "Language/Texts.h"
+#include "Slipway/Commands/ClipboardText.h"
 #include "Slipway/Composition/UiThread.h"
-#include "ViewModels/ClipboardText.h"
 #include "ViewModels/DriveViewModel.h"
 #include "ViewModels/FolderTabs.h"
 #include "ViewModels/PinnedFolderViewModel.h"
@@ -90,7 +91,8 @@ bool TargetActions::CanEditInTystie(const ActionTarget& target) const
 bool TargetActions::CanOpenIn(const SiblingProgram& program, const ActionTarget& target) const
 {
     return HasPaths(target) && !target.isFolder && !target.isBackground &&
-           std::ranges::all_of(target.paths, program.takes) && Find(program).has_value();
+           std::ranges::all_of(target.paths, program.takes) &&
+           slipway::FindInstalled(program.identity).has_value();
 }
 
 bool TargetActions::CanEject(const ActionTarget& target) const
@@ -198,7 +200,7 @@ void TargetActions::EditInTystie(const ActionTarget& target) const
 void TargetActions::OpenIn(const SiblingProgram& program, const ActionTarget& target) const
 {
     // May be gone since the menu was opened.
-    if (auto file = Find(program))
+    if (auto file = slipway::FindInstalled(program.identity))
     {
         m_launcher.OpenIn(
             std::move(*file), target.paths,
@@ -406,7 +408,7 @@ void TargetActions::CopyPath(const ActionTarget& target) const
     {
         text += text.empty() ? path : L"\r\n" + path;
     }
-    CopyText(text);
+    slipway::CopyText(text);
 }
 
 void TargetActions::ShowProperties(const ActionTarget& target) const

@@ -487,7 +487,7 @@ void FolderItemsView::AskForName(Skerry::FileItemViewModel const& item)
     m_focus->MoveTo(static_cast<int32_t>(index));
     const auto element = m_repeater.TryGetElement(static_cast<int32_t>(index)).as<FrameworkElement>();
     skerry::ShowRenameBox(
-        element, std::wstring{item.Name()}, item.IsFolder(), m_errors,
+        element, std::wstring{item.Name()}, item.IsFolder(), m_files->IsNewFolder(item), m_errors,
         [files = m_files, folder = m_folder, start = m_folder->Folder(), item](std::wstring newName) {
             if (folder->Folder() == start)
             {

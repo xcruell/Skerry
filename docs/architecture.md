@@ -12,7 +12,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 |---|---|
 | `Platform/SystemMonitor` | Measures processor, memory, graphics card and network through Windows and the graphics driver, without administrator rights. |
 | `Platform/ProgramLayout` | Layout of the finished program folder: `Skerry.exe` with the folder `app` next to it. |
-| `Platform/FolderArgument` | The folder in the command line of a Skerry that shows only this one ("Open in new window"). |
+| `Platform/FolderArgument` | The folder in the command line of a Skerry that shows only this one ("Open in new window", `--folder`), or the file that another program wants to see there (`--show`). |
 | `Language/Texts` | All texts of the interface as one structure, with one file per language (`German.cpp`, `English.cpp` …). |
 | `Domain/NavigationHistory` | Visited folders for Back and Forward. |
 | `Domain/PinnedFolder` | A folder in the quick access: name and path. |
@@ -45,14 +45,15 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Archives/ByteProgress` | Counts bytes for the progress and lets the user hold or cancel. |
 | `Domain/SectionHeights` | Divides the height of the sidebar among its sections. |
 | `Domain/SectionOrder` | Completes and cleans up a stored order. |
-| `Shell/FileClipboard` | Cuts, copies and pastes files, also in exchange with the Explorer. |
+| `Shell/FileClipboard` | Cuts, copies and pastes files, also in exchange with the Explorer. Waits for a moment while another program uses the clipboard. |
 | `Shell/ThumbnailLoader` | Loads and scales a thumbnail or symbol. Small pictures get hard edges. Skerry reads pictures itself, Windows supplies the rest. |
 | `Shell/ThumbnailService` | Background threads, order (newest request first) and cache for thumbnails. Slow previews have threads of their own. |
-| `Shell/FileLauncher` | Opens files in their default program or as administrator, and the terminal in a folder, plus the Windows dialogs "Open with" and "Properties". |
+| `Shell/Shortcut` | What is written in a shortcut (`.lnk`), without looking for its target. |
+| `Shell/FileLauncher` | Opens files in their default program or as administrator, shortcuts to folders in Skerry, and the terminal in a folder, plus the Windows dialogs "Open with" and "Properties". |
 | `Shell/Terminal` | Opens the command prompt or PowerShell in a folder, on request as administrator. Windows asks for that. |
 | `Shell/ShellMenu` | The menu of Windows for files, a folder or the empty area: shows it, reads its entries and runs one of them. |
 | `Shell/ShellContextMenu` | The classic Windows menu behind "More options", based on `ShellMenu`. |
-| `Shell/SiblingPrograms` | Finding Calloo, Mirrie and Tystie, which files they take, and their icons for files that they open by default, always the largest image in them. |
+| `Shell/SiblingPrograms` | Calloo, Mirrie and Tystie: which files they take, and their icons for files that they open by default, always the largest image in them. |
 | `Shell/ForeignEntry` | A menu entry of another program, with an identifier to recognize it again. |
 | `Shell/ForeignMenu` | Fetches and runs foreign entries through the helper process, see [Foreign menu entries](#foreign-menu-entries). |
 | `Shell/MenuHost` | The other side of `ForeignMenu`, runs in the helper process. |
@@ -89,7 +90,6 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `ViewModels/FileOperationsViewModel` | Selection, clipboard and undo. Starts file operations and reports their result. |
 | `ViewModels/BulkRenaming` | What the page for bulk renaming applies to, which of these files the user has picked, their order and dates, and the new names before anything changes. `RenameRowViewModel` is one row in its list. |
 | `ViewModels/EntryProperties` | Reads the properties of files and folders in the background and calculates the checksum on request. |
-| `ViewModels/ClipboardText` | Puts text on the clipboard. |
 | `ViewModels/FilePreview` | Loads the large preview of a file: a picture or the beginning of the text. `MediaPlayback` handles video and sound, only for the kinds in `Domain/FileTypes`. Never reads content from the cloud. |
 | `ViewModels/FolderTabs` | The open tabs; `TabList` (Slipway) manages their order. Each has its own folder, selection, search and commands, undo is shared by all. |
 | `ViewModels/FileItemViewModel` | An entry as the interface shows it. |
@@ -144,7 +144,7 @@ What other programs need as well (windows, colors, controls, the settings page, 
 | `Controls/RenameBox` | Text box for a new name. |
 | `Controls/DeletionQuestion` | Question before something is deleted permanently. |
 | `Controls/MediaPlayback` | Plays video and sound in the preview, with its own buttons and sliders. |
-| `Controls/FileDrag` | Dropping files, also from other programs. |
+| `Controls/FileDrag` | Dropping files, also from other programs, and from those that create the files only once they are dropped, such as WinRAR. |
 | `Controls/SelectionRectangle` | Selects entries with a frame that is drawn with the mouse. |
 | `Controls/ItemsFocus` | Keyboard focus in a list whose entries change. |
 | `Controls/EntryGridLayout` | Arranges the entries by `EntryGrid`. Replaces the layouts of WinUI, which could crash when the window got smaller. |
@@ -177,6 +177,8 @@ A new language is first added to Slipway (`Language/Language.h`, `Language.cpp`,
 `WindowFrame` extends the content over the whole window (`WM_NCCALCSIZE`). The window style stays unchanged, which keeps the shadow, snapping and the system menu working. Through `InputNonClientPointerSource` Windows learns which areas are title bar, border or maximize button. Buttons and text boxes in `WindowTitleBar.Center` and `WindowTitleBar.Tools` are registered as `Passthrough` and work normally. Everything between them moves the window.
 
 Round corners: Windows 11 rounds them itself. On Windows 10 the window is transparent and only the rounded area in `MainWindow` is painted. Windows, however, always puts a tinted sheet behind transparent areas, and its shadow brings a square frame. The window therefore gets a rounded shape (`SetWindowRgn`), and `WindowShadow` draws the shadow. Maximized and snapped windows have square corners, and the shape becomes rectangular instead of being removed: otherwise Windows 10 shows the content in full screen shifted by the width of the frame. The shape covers only the content, because a maximized window reaches beyond the screen and would otherwise be visible on neighboring monitors and the taskbar. Since the shape takes away some of the area for resizing, the edges close to a corner count as the corner too (`WindowFrame::ConnectCorners`).
+
+A new title must not make Windows paint its old title bar either. `WindowFrame` takes the style `WS_CAPTION` away for that moment. Never `WS_VISIBLE`: DWM then sometimes shows one frame without the window, which was visible as a flicker with every quick change of the folder.
 
 While the user moves or resizes the window, `WindowFrame` does not adapt the shape and corner areas, only on release. The shadow consists of four strips instead of one large area. Both keep resizing smooth.
 

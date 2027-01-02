@@ -74,20 +74,6 @@ public:
         }
     }
 
-    TEST_METHOD(IsFoundOnlyWhileItsFileExists)
-    {
-        const TestFolder test;
-        // A name that no real program has.
-        const SiblingProgram program{{L"SkerryTest-Sibling", L""}, &IsTextFile};
-        const auto cleanUp = wil::scope_exit([&] { slipway::Unregister(program.identity); });
-        Assert::IsFalse(Find(program).has_value());
-        const auto file = test.Path() / L"SkerryTest-Sibling.exe";
-        slipway::Register(program.identity, file);
-        Assert::IsFalse(Find(program).has_value());
-        std::ofstream{file} << "program";
-        Assert::IsTrue(Find(program) == file);
-    }
-
     TEST_METHOD(EveryFileArrivesAsOneArgument)
     {
         const std::vector<std::wstring> paths{LR"(C:\zwei Wörter\a b.mid)", LR"(\\server\x\--line.mid)"};

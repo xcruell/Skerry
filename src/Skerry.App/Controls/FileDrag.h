@@ -10,6 +10,9 @@ struct DraggedFiles
 {
     std::vector<std::wstring> paths;
     bool isSingleFolder{};
+    // Programs such as WinRAR unpack the files only once the user lets go of them. Until then there are no
+    // paths.
+    bool arriveWithDrop{};
 };
 
 // What happens if the user lets go of the mouse button here.
@@ -20,6 +23,10 @@ struct DropOffer
     std::wstring caption;
     winrt::Microsoft::UI::Xaml::FrameworkElement target{nullptr};
     std::function<void()> accept;
+    // For files that arrive with the drop. The other program keeps them as long as hold exists. Empty if such
+    // files cannot be dropped here.
+    std::function<void(slipway::Result<std::vector<std::wstring>> paths, std::shared_ptr<void> hold)>
+        acceptArriving{};
 };
 
 // Empty if the files cannot be dropped at this place.

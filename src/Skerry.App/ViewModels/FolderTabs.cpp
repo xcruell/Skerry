@@ -177,6 +177,12 @@ void FolderTabs::ActivateAt(size_t index)
     }
 }
 
+void FolderTabs::Move(size_t tab, size_t place)
+{
+    m_tabs.Move(tab, place);
+    m_changed();
+}
+
 void FolderTabs::ToggleSplit()
 {
     if (m_beside)

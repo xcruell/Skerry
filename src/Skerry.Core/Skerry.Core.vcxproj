@@ -76,6 +76,7 @@
     <ClInclude Include="Shell\HubSources.h" />
     <ClInclude Include="Shell\QuickAccessService.h" />
     <ClInclude Include="Shell\ShellContextMenu.h" />
+    <ClInclude Include="Shell\Shortcut.h" />
     <ClInclude Include="Shell\SiblingPrograms.h" />
     <ClInclude Include="Shell\ForeignEntry.h" />
     <ClInclude Include="Shell\ForeignMenu.h" />
@@ -165,6 +166,7 @@
     <ClCompile Include="Shell\HubSources.cpp" />
     <ClCompile Include="Shell\QuickAccessService.cpp" />
     <ClCompile Include="Shell\ShellContextMenu.cpp" />
+    <ClCompile Include="Shell\Shortcut.cpp" />
     <ClCompile Include="Shell\SiblingPrograms.cpp" />
     <ClCompile Include="Shell\ForeignEntry.cpp" />
     <ClCompile Include="Shell\ForeignMenu.cpp" />

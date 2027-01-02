@@ -77,14 +77,19 @@ winrt::fire_and_forget FilePreview::LoadText(Request request)
             }
             if (const auto icon = m_icons.ForFile(shared->item))
             {
-                const double size = std::min({LargestIcon, shared->space.width, shared->space.height});
-                shared->shown({.image = icon, .width = size, .height = size});
+                ShowIcon(*shared, icon);
                 return;
             }
             const Space& space = shared->space;
             LoadImage(*shared, static_cast<int>(std::max(space.width, space.height) * space.scale));
         });
     });
+}
+
+void FilePreview::ShowIcon(const Request& request, IconProvider::ImageSource const& icon)
+{
+    const double size = std::min({LargestIcon, request.space.width, request.space.height});
+    request.shown({.image = icon, .width = size, .height = size});
 }
 
 void FilePreview::LoadImage(Request request, int longestSide)
@@ -115,6 +120,11 @@ void FilePreview::Show(const Request& request, int longestSide,
         return;
     }
     const Thumbnail& thumbnail = *result.Value();
+    if (!thumbnail.linkedFolder.empty())
+    {
+        ShowIcon(request, m_icons.Get(Icon::Folder));
+        return;
+    }
     const double width = thumbnail.size.width / request.space.scale;
     const double height = thumbnail.size.height / request.space.scale;
     const double fit = std::min(request.space.width / width, request.space.height / height);

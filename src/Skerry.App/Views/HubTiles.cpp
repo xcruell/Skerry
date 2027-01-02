@@ -484,31 +484,47 @@ FrameworkElement HubTiles::CreateIconOf(const HubItem& item, double size)
     }
     else
     {
-        LoadShellIcon(image, item.target);
+        ContentControl arrow;
+        arrow.Style(slipway::ThemeResource<Style>(L"ShortcutArrowStyle"));
+        arrow.Width(size);
+        arrow.Height(size);
+        arrow.Visibility(Visibility::Collapsed);
+        LoadShellIcon(image, arrow, item.target);
+        Grid marked;
+        marked.Children().Append(image);
+        marked.Children().Append(arrow);
+        return marked;
     }
     return image;
 }
 
-void HubTiles::LoadShellIcon(Image const& image, const std::wstring& path)
+void HubTiles::LoadShellIcon(Image const& image, UIElement const& arrow, const std::wstring& path)
 {
     const ThumbnailRequest request{.path = path,
                                    .mayReadContent = std::nullopt,
                                    .pixelSize = static_cast<int>(std::lround(image.Width() * m_scale))};
     m_services.thumbnails.Request(
         request, m_loading.get_token(),
-        [weakImage = winrt::make_weak(image), dispatcher = m_dispatcher, &errors = m_services.errors,
-         fallback =
-             m_services.icons.Get(Icon::File)](slipway::Result<std::shared_ptr<const Thumbnail>> result) {
-            slipway::PostToUiThread(dispatcher, [weakImage, &errors, fallback, result = std::move(result)] {
-                errors.Guard(ErrorContext, [&] {
-                    if (const auto target = weakImage.get())
-                    {
-                        // Without the file, for example because it was deleted, it gets a plain symbol. The
-                        // user learns why when opening it.
-                        target.Source(result.HasValue() ? slipway::CreateBitmap(*result.Value()) : fallback);
-                    }
+        [weakImage = winrt::make_weak(image), weakArrow = winrt::make_weak(arrow), dispatcher = m_dispatcher,
+         &errors = m_services.errors, &looks = m_services.looks, fallback = m_services.icons.Get(Icon::File)](
+            slipway::Result<std::shared_ptr<const Thumbnail>> result) {
+            slipway::PostToUiThread(
+                dispatcher, [weakImage, weakArrow, &errors, &looks, fallback, result = std::move(result)] {
+                    errors.Guard(ErrorContext, [&] {
+                        const auto target = weakImage.get();
+                        const auto mark = weakArrow.get();
+                        if (target && mark)
+                        {
+                            const bool isMarked = result.HasValue() && !result.Value()->linkedFolder.empty();
+                            mark.Visibility(isMarked ? Visibility::Visible : Visibility::Collapsed);
+                            // Without the file, for example because it was deleted, it gets a plain symbol.
+                            // The user learns why when opening it.
+                            target.Source(isMarked            ? looks.IconOf(result.Value()->linkedFolder)
+                                          : result.HasValue() ? slipway::CreateBitmap(*result.Value())
+                                                              : fallback);
+                        }
+                    });
                 });
-            });
         });
 }
 

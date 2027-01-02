@@ -22,6 +22,9 @@ struct Thumbnail : slipway::Picture
     bool isTransparent{};
     // Only shown until the final one is loaded.
     bool isPlaceholder{};
+    // Set for a shortcut to a folder that has no icon of its own. It has no pixels, because the folder looks
+    // the way Skerry shows it.
+    std::wstring linkedFolder;
 };
 
 struct ThumbnailRequest

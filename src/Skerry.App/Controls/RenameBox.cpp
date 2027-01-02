@@ -13,11 +13,15 @@ using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using winrt::Windows::System::VirtualKey;
 
-void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool isFolder,
+void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool isFolder, bool takesPath,
                    slipway::ErrorReporter& errors, std::function<void(std::wstring)> accept,
                    std::function<void()> closed)
 {
     constexpr const wchar_t* ErrorContext = L"Rename";
+
+    const auto isValid = [takesPath](std::wstring_view text) {
+        return takesPath ? slipway::ReadFolderNames(text).has_value() : slipway::IsValidFileName(text);
+    };
 
     TextBox box;
     box.Style(slipway::ThemeResource<Style>(L"RenameBoxStyle"));
@@ -41,17 +45,17 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
     flyout.ShouldConstrainToRootBounds(true);
 
     const auto isCancelled = std::make_shared<bool>(false);
-    box.TextChanged([hint = winrt::make_weak(hint), &errors](auto const& sender, auto&&) {
+    box.TextChanged([hint = winrt::make_weak(hint), isValid, &errors](auto const& sender, auto&&) {
         errors.Guard(ErrorContext, [&] {
             if (const auto target = hint.get())
             {
-                const bool isValid = slipway::IsValidFileName(sender.template as<TextBox>().Text());
-                target.Visibility(isValid ? Visibility::Collapsed : Visibility::Visible);
+                target.Visibility(isValid(sender.template as<TextBox>().Text()) ? Visibility::Collapsed
+                                                                                : Visibility::Visible);
             }
         });
     });
     // Before the box itself, which would swallow the keys.
-    box.PreviewKeyDown([flyout = winrt::make_weak(flyout), isCancelled,
+    box.PreviewKeyDown([flyout = winrt::make_weak(flyout), isCancelled, isValid,
                         &errors](auto const& sender, Input::KeyRoutedEventArgs const& args) {
         errors.Guard(ErrorContext, [&] {
             const bool isEscape = args.Key() == VirtualKey::Escape;
@@ -61,7 +65,7 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
             }
             args.Handled(true);
             // An invalid name stays open, so that the user can correct it.
-            if (isEscape || slipway::IsValidFileName(sender.template as<TextBox>().Text()))
+            if (isEscape || isValid(sender.template as<TextBox>().Text()))
             {
                 *isCancelled = isEscape;
                 if (const auto target = flyout.get())
@@ -71,17 +75,17 @@ void ShowRenameBox(FrameworkElement const& entry, const std::wstring& name, bool
             }
         });
     });
-    flyout.Closed(
-        [box, isCancelled, accept = std::move(accept), closed = std::move(closed), &errors](auto&&, auto&&) {
-            errors.Guard(ErrorContext, [&] {
-                closed();
-                const std::wstring newName{box.Text()};
-                if (!*isCancelled && slipway::IsValidFileName(newName))
-                {
-                    accept(newName);
-                }
-            });
+    flyout.Closed([box, isCancelled, isValid, accept = std::move(accept), closed = std::move(closed),
+                   &errors](auto&&, auto&&) {
+        errors.Guard(ErrorContext, [&] {
+            closed();
+            const std::wstring newName{box.Text()};
+            if (!*isCancelled && isValid(newName))
+            {
+                accept(newName);
+            }
         });
+    });
     flyout.ShowAt(entry);
 }
 

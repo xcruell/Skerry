@@ -82,7 +82,8 @@ private:
     [[nodiscard]] winrt::Microsoft::UI::Xaml::FrameworkElement CreateIconOf(const HubItem& item, double size);
     // In device-independent pixels.
     [[nodiscard]] double LengthOf(int cells) const;
-    void LoadShellIcon(winrt::Microsoft::UI::Xaml::Controls::Image const& image, const std::wstring& path);
+    void LoadShellIcon(winrt::Microsoft::UI::Xaml::Controls::Image const& image,
+                       winrt::Microsoft::UI::Xaml::UIElement const& arrow, const std::wstring& path);
     void OpenOnClick(Button const& button, const HubItem& item) const;
     void ShowMenuOnClick(Button const& button, const HubViewModel::Tile& tile) const;
 

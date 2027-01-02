@@ -24,6 +24,9 @@ public:
 
     // Uses the program that is registered for the file, like a double-click in the Windows Explorer.
     void Open(std::wstring path, FailureHandler onFailure);
+    // The same, but a shortcut to a folder goes to openFolder, because Windows would show it in its Explorer.
+    // openFolder runs on the shell thread, too.
+    void OpenFile(std::wstring path, std::function<void(std::wstring)> openFolder, FailureHandler onFailure);
     // Lets the user choose a program.
     void OpenWith(std::wstring path, FailureHandler onFailure);
     // Opens the file with one of its programs.

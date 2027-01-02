@@ -25,7 +25,7 @@ private:
     std::unique_ptr<skerry::AppServices> m_services;
     com_ptr<MainWindow> m_window;
     // Set if the window was opened for one folder.
-    std::optional<std::wstring> m_onlyFolder;
+    std::optional<skerry::StartFolder> m_onlyFolder;
     // Only while Skerry waits for the next start.
     std::optional<slipway::StandbyProcess> m_standby;
 };

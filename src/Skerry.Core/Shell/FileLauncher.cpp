@@ -11,6 +11,7 @@
 #include "Slipway.Core/Shell/LinkTarget.h"
 #include "Platform/FolderArgument.h"
 #include "Platform/ProgramLayout.h"
+#include "Shell/Shortcut.h"
 #include "Shell/SiblingPrograms.h"
 #include "Slipway.Core/Platform/ProgramStart.h"
 #include "Slipway.Core/Shell/ShellItems.h"
@@ -67,22 +68,36 @@ void Report(DWORD error, const std::wstring& path, const FileLauncher::FailureHa
     }
 }
 
+// On the current thread.
+void OpenHere(const std::wstring& path, const FileLauncher::FailureHandler& onFailure)
+{
+    // Skerry shows errors itself.
+    DWORD error = Execute(path, nullptr, SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI);
+    // Lets the user choose a program, like the Windows Explorer does.
+    if (error == ERROR_NO_ASSOCIATION)
+    {
+        error = ChooseProgram(path);
+    }
+    Report(error, path, onFailure);
+}
+
 } // namespace
 
 FileLauncher::FileLauncher(slipway::ShellThread& thread) noexcept : m_thread{thread} {}
 
 void FileLauncher::Open(std::wstring path, FailureHandler onFailure)
 {
-    m_thread.Post([path = std::move(path), onFailure = std::move(onFailure)] {
-        // Skerry shows errors itself.
-        DWORD error = Execute(path, nullptr, SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI);
-        // Lets the user choose a program, like the Windows Explorer does.
-        if (error == ERROR_NO_ASSOCIATION)
-        {
-            error = ChooseProgram(path);
-        }
-        Report(error, path, onFailure);
-    });
+    m_thread.Post([path = std::move(path), onFailure = std::move(onFailure)] { OpenHere(path, onFailure); });
+}
+
+void FileLauncher::OpenFile(std::wstring path, std::function<void(std::wstring)> openFolder,
+                            FailureHandler onFailure)
+{
+    m_thread.Post(
+        [path = std::move(path), openFolder = std::move(openFolder), onFailure = std::move(onFailure)] {
+            const auto shortcut = ReadShortcut(path);
+            shortcut && shortcut->isFolder ? openFolder(shortcut->target) : OpenHere(path, onFailure);
+        });
 }
 
 void FileLauncher::OpenWith(std::wstring path, FailureHandler onFailure)

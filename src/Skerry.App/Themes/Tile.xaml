@@ -91,4 +91,40 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Lies over the symbol of a shortcut and is as large as that. The mark takes a corner of it. -->
+    <Style x:Key="ShortcutArrowStyle" TargetType="ContentControl">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3*" />
+                            <RowDefinition Height="2*" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="3*" />
+                        </Grid.ColumnDefinitions>
+                        <Viewbox Grid.Row="1">
+                            <Grid Width="16" Height="16">
+                                <Ellipse Fill="{ThemeResource Popup}" />
+                                <Path
+                                    Data="M5,11 L10.6,5.4 M6,5 H11 V10"
+                                    Stroke="{ThemeResource Accent}"
+                                    StrokeEndLineCap="Round"
+                                    StrokeLineJoin="Round"
+                                    StrokeStartLineCap="Round"
+                                    StrokeThickness="1.8" />
+                            </Grid>
+                        </Viewbox>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

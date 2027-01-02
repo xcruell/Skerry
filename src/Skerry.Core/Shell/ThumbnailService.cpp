@@ -9,6 +9,7 @@
 #include <wil/result.h>
 
 #include "Domain/FileTypes.h"
+#include "Shell/Shortcut.h"
 #include "Slipway.Core/FileSystem/DirectoryReader.h"
 #include "Slipway.Core/Platform/LocalContent.h"
 
@@ -125,6 +126,14 @@ void ThumbnailService::ServeQuickly(PendingRequest& request)
     if (IsImageFile(request.request.path) || IsSvgFile(request.request.path))
     {
         Complete(request, LoadAndKeep(request.request));
+        return;
+    }
+    if (auto shortcut = ReadShortcut(request.request.path);
+        shortcut && shortcut->isFolder && !shortcut->hasOwnIcon)
+    {
+        Thumbnail thumbnail;
+        thumbnail.linkedFolder = std::move(shortcut->target);
+        Complete(request, std::make_shared<const Thumbnail>(std::move(thumbnail)));
         return;
     }
     if (auto stored = FindStoredThumbnail(request.request))

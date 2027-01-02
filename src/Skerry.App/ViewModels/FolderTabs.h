@@ -48,6 +48,8 @@ public:
     static constexpr size_t Last = slipway::TabList<Tab>::Last;
     // Last always means the last one. Does nothing if there are not that many.
     void ActivateAt(size_t index);
+    // place counts without the tab itself.
+    void Move(size_t tab, size_t place);
     // The last tab cannot be closed.
     void Close(const Tab& tab);
     void CloseActive();

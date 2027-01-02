@@ -46,7 +46,9 @@ Shapes::Polyline CreateArrowGlyph(Controls::Button const& button, slipway::Error
     constexpr float Down = 90;
     const Shapes::Polyline glyph;
     glyph.Style(slipway::ThemeResource<Microsoft::UI::Xaml::Style>(L"CrumbArrowGlyphStyle"));
-    for (const Windows::Foundation::Point point : {Windows::Foundation::Point{0, 0}, {4, 4}, {0, 8}})
+    // In the middle of its square, or it would leave the middle of the button when it turns.
+    for (const Windows::Foundation::Point point :
+         {Windows::Foundation::Point{2.375f, 0.75f}, {5.625f, 4}, {2.375f, 7.25f}})
     {
         glyph.Points().Append(point);
     }

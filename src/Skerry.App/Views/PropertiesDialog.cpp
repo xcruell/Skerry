@@ -7,9 +7,9 @@
 #include "Slipway.Core/Domain/FileSize.h"
 #include "Slipway.Core/Domain/FolderPath.h"
 #include "Slipway.Core/Language/Language.h"
+#include "Slipway/Commands/ClipboardText.h"
 #include "Slipway/Controls/StyledElements.h"
 #include "Slipway/Themes/ThemeResource.h"
-#include "ViewModels/ClipboardText.h"
 
 namespace skerry
 {
@@ -312,7 +312,7 @@ private:
 
     void Copy()
     {
-        CopyText(m_checksum.Text());
+        slipway::CopyText(m_checksum.Text());
     }
 
     void Compare()

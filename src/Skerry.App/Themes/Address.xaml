@@ -40,7 +40,6 @@
     <Style x:Key="CrumbArrowGlyphStyle" TargetType="Polyline">
         <Setter Property="Width" Value="{StaticResource CrumbArrowSize}" />
         <Setter Property="Height" Value="{StaticResource CrumbArrowSize}" />
-        <Setter Property="Stretch" Value="Uniform" />
         <Setter Property="Stroke" Value="{ThemeResource TextSecondary}" />
         <Setter Property="StrokeThickness" Value="1.5" />
         <Setter Property="StrokeStartLineCap" Value="Round" />

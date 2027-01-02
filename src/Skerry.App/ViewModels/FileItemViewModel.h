@@ -27,6 +27,7 @@ struct FileItemViewModel : FileItemViewModelT<FileItemViewModel>
     double ThumbnailWidth() const noexcept;
     double ThumbnailHeight() const noexcept;
     bool HasPreviewPlate() const noexcept;
+    bool HasShortcutArrow() const noexcept;
     double ImageOpacity() const;
 
     // The same entry after it was changed. The name stays.
@@ -37,7 +38,8 @@ struct FileItemViewModel : FileItemViewModelT<FileItemViewModel>
     // Starts a new loading process and abandons the previous one.
     [[nodiscard]] std::stop_token BeginThumbnail();
     // size is in device-independent pixels.
-    void ShowIcon(Microsoft::UI::Xaml::Media::ImageSource const& icon, double size);
+    void ShowIcon(Microsoft::UI::Xaml::Media::ImageSource const& icon, double size,
+                  bool hasShortcutArrow = false);
     void ShowThumbnail(const skerry::Thumbnail& thumbnail, double scale);
     void ShowThumbnailFailure();
     // Changes the size of the current image without loading it again.
@@ -58,6 +60,7 @@ private:
     double m_thumbnailWidth{};
     double m_thumbnailHeight{};
     bool m_hasPreviewPlate{};
+    bool m_hasShortcutArrow{};
     bool m_isCut{};
     std::stop_source m_loading;
     event<Microsoft::UI::Xaml::Data::PropertyChangedEventHandler> m_propertyChanged;

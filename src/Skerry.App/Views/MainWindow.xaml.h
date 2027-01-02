@@ -5,6 +5,7 @@
 #include "MainWindow.g.h"
 
 #include "Composition/AppServices.h"
+#include "Platform/FolderArgument.h"
 #include "Slipway/Commands/WindowCommands.h"
 #include "Slipway/Controls/SplitPanes.h"
 #include "ViewModels/FolderTabs.h"
@@ -34,7 +35,7 @@ struct MainWindow : MainWindowT<MainWindow>
     // changeLanguage runs after the user has chosen another one. A window for onlyFolder starts with it, and
     // leaves the tabs and the position for the next start to the other windows.
     MainWindow(skerry::AppServices& services, std::function<void()> changeLanguage,
-               std::optional<std::wstring> onlyFolder, std::optional<Takeover> takeover);
+               std::optional<skerry::StartFolder> onlyFolder, std::optional<Takeover> takeover);
 
     void InitializeComponent();
 

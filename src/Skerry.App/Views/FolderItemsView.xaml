@@ -31,6 +31,12 @@
                         Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
                         Source="{x:Bind Thumbnail, Mode=OneWay}"
                         Stretch="Fill" />
+                    <ContentControl
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
+                        Style="{StaticResource ShortcutArrowStyle}"
+                        Visibility="{x:Bind HasShortcutArrow, Mode=OneWay}" />
                     <TextBlock
                         Grid.Row="1"
                         Margin="{StaticResource TileNameMargin}"
@@ -82,6 +88,12 @@
                         Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
                         Source="{x:Bind Thumbnail, Mode=OneWay}"
                         Stretch="Fill" />
+                    <ContentControl
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
+                        Style="{StaticResource ShortcutArrowStyle}"
+                        Visibility="{x:Bind HasShortcutArrow, Mode=OneWay}" />
                     <TextBlock
                         Grid.Column="1"
                         VerticalAlignment="Center"
@@ -125,6 +137,12 @@
                         Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
                         Source="{x:Bind Thumbnail, Mode=OneWay}"
                         Stretch="Fill" />
+                    <ContentControl
+                        Width="{x:Bind ThumbnailWidth, Mode=OneWay}"
+                        Height="{x:Bind ThumbnailHeight, Mode=OneWay}"
+                        Opacity="{x:Bind ImageOpacity, Mode=OneWay}"
+                        Style="{StaticResource ShortcutArrowStyle}"
+                        Visibility="{x:Bind HasShortcutArrow, Mode=OneWay}" />
                     <TextBlock
                         Grid.Column="1"
                         VerticalAlignment="Center"

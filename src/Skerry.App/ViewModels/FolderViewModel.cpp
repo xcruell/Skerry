@@ -446,7 +446,14 @@ std::wstring FolderViewModel::DescribeContent(size_t matches) const
 
 void FolderViewModel::Refresh()
 {
+    auto selection = std::exchange(m_selectionRequest, {});
     Load();
+    m_selectionRequest = std::move(selection);
+}
+
+void FolderViewModel::SelectOnceRead(std::wstring name)
+{
+    m_selectionRequest = {{std::move(name)}, false};
 }
 
 void FolderViewModel::Open(winrt::Skerry::FileItemViewModel const& item)
@@ -462,7 +469,17 @@ void FolderViewModel::Open(winrt::Skerry::FileItemViewModel const& item)
 
 void FolderViewModel::OpenFile(const std::wstring& path)
 {
-    m_launcher.Open(path, NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(path))));
+    m_launcher.OpenFile(
+        path,
+        [weakSelf = get_weak(), dispatcher = m_dispatcher](std::wstring folder) {
+            slipway::PostToUiThread(dispatcher, [weakSelf, folder = std::move(folder)] {
+                if (const auto self = weakSelf.get())
+                {
+                    self->m_errors.Guard(L"Open shortcut", [&] { self->GoTo(folder); });
+                }
+            });
+        },
+        NoticeOnFailure(CurrentTexts().cannotOpen(slipway::NameIn(path))));
 }
 
 std::function<void(const slipway::FileError&)> FolderViewModel::NoticeOnFailure(std::wstring intro)
@@ -527,7 +544,14 @@ void FolderViewModel::FollowArrangement()
     const bool showedHidden = std::exchange(m_showsHidden, m_arrangements.ShowsHiddenFiles());
     if (previous.order != m_arrangement.order || showedHidden != m_showsHidden)
     {
-        Load();
+        if (m_state != FolderState::Ready || NeedsSearch())
+        {
+            Load();
+            return;
+        }
+        // Keeps the entries until the new ones are there. An empty list in between would flicker.
+        ReadAgain();
+        m_changed();
     }
     else if (previous != m_arrangement)
     {
@@ -834,6 +858,10 @@ std::vector<IInspectable> FolderViewModel::FindMatches(const Content& content) c
         const std::wstring& name = FileOf(item).name;
         return slipway::MatchesSearch(name, m_search) || m_foundHere.contains(name);
     });
+    if (m_found.empty())
+    {
+        return matches;
+    }
     const auto middle = static_cast<ptrdiff_t>(matches.size());
     std::ranges::copy(m_found, std::back_inserter(matches));
     std::inplace_merge(matches.begin(), matches.begin() + middle, matches.end(),
@@ -893,19 +921,25 @@ void FolderViewModel::ApplyChanges(std::vector<IInspectable> items)
         }
     }
     const size_t steps = (m_items.Size() - remaining.size()) + (items.size() - remaining.size());
-    if (steps > MaximumSteps)
+    const auto isRemaining = [&](const IInspectable& item) {
+        return remaining.contains(winrt::get_abi(item));
+    };
+    // Not after the user has chosen another order.
+    const bool keepsOrder = std::ranges::equal(m_items | std::views::filter(isRemaining),
+                                               items | std::views::filter(isRemaining));
+    if (steps > MaximumSteps || !keepsOrder)
     {
         m_items = winrt::single_threaded_observable_vector(std::move(items));
         return;
     }
     for (uint32_t index = m_items.Size(); index-- > 0;)
     {
-        if (!remaining.contains(winrt::get_abi(m_items.GetAt(index))))
+        if (!isRemaining(m_items.GetAt(index)))
         {
             m_items.RemoveAt(index);
         }
     }
-    // Unchanged entries keep their order, so only the new ones are missing.
+    // Only the new ones are missing.
     for (uint32_t index = 0; index < items.size(); ++index)
     {
         if (index >= m_items.Size() || m_items.GetAt(index) != items[index])
@@ -976,33 +1010,38 @@ void FolderViewModel::RequestThumbnail(winrt::Skerry::FileItemViewModel const& i
         return;
     }
     const std::stop_token stop = implementation->BeginThumbnail();
-    m_thumbnails.Request({PathOf(file), file.modified, file.isContentLocal,
-                          static_cast<int>(std::lround(m_previewSize * m_scale))},
-                         stop,
-                         [weakSelf = get_weak(), weakItem = winrt::make_weak(item), dispatcher = m_dispatcher,
-                          stop, scale = m_scale](slipway::Result<std::shared_ptr<const Thumbnail>> result) {
-                             slipway::PostToUiThread(
-                                 dispatcher, [weakSelf, weakItem, stop, scale, result = std::move(result)] {
-                                     const auto self = weakSelf.get();
-                                     const auto target = weakItem.get();
-                                     if (!self || !target || stop.stop_requested())
-                                     {
-                                         return;
-                                     }
-                                     self->m_errors.Guard(L"Preview", [&] {
-                                         const auto targetImplementation =
-                                             winrt::get_self<ItemImplementation>(target);
-                                         if (result.HasValue())
-                                         {
-                                             targetImplementation->ShowThumbnail(*result.Value(), scale);
-                                         }
-                                         else
-                                         {
-                                             targetImplementation->ShowThumbnailFailure();
-                                         }
-                                     });
-                                 });
-                         });
+    m_thumbnails.Request(
+        {PathOf(file), file.modified, file.isContentLocal,
+         static_cast<int>(std::lround(m_previewSize * m_scale))},
+        stop,
+        [weakSelf = get_weak(), weakItem = winrt::make_weak(item), dispatcher = m_dispatcher, stop,
+         scale = m_scale](slipway::Result<std::shared_ptr<const Thumbnail>> result) {
+            slipway::PostToUiThread(
+                dispatcher, [weakSelf, weakItem, stop, scale, result = std::move(result)] {
+                    const auto self = weakSelf.get();
+                    const auto target = weakItem.get();
+                    if (!self || !target || stop.stop_requested())
+                    {
+                        return;
+                    }
+                    self->m_errors.Guard(L"Preview", [&] {
+                        const auto targetImplementation = winrt::get_self<ItemImplementation>(target);
+                        if (result.HasValue() && !result.Value()->linkedFolder.empty())
+                        {
+                            targetImplementation->ShowIcon(self->m_looks.IconOf(result.Value()->linkedFolder),
+                                                           self->m_iconSize, true);
+                        }
+                        else if (result.HasValue())
+                        {
+                            targetImplementation->ShowThumbnail(*result.Value(), scale);
+                        }
+                        else
+                        {
+                            targetImplementation->ShowThumbnailFailure();
+                        }
+                    });
+                });
+        });
 }
 
 winrt::event_token FolderViewModel::Changed(ChangedHandler const& handler)

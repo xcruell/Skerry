@@ -26,5 +26,7 @@ namespace Skerry
         Double ImageOpacity { get; };
         // Whether the image needs a plate behind it, so that light and dark motifs stay visible.
         Boolean HasPreviewPlate { get; };
+        // Marks a shortcut that looks like the folder it leads to.
+        Boolean HasShortcutArrow { get; };
     }
 }

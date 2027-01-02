@@ -10,6 +10,7 @@
 #include <Windows.h>
 #include <shellapi.h>
 #include <wil/resource.h>
+#include <wrl/implements.h>
 
 #include "Slipway.Core/Domain/FileName.h"
 #include "Slipway.Core/Domain/FolderPath.h"
@@ -391,6 +392,64 @@ public:
         Assert::IsTrue(fs::exists(first.created.at(0)));
     }
 
+    TEST_METHOD(ANewFolderCanBecomeSeveral)
+    {
+        const TestFolder folder;
+        Operations operations;
+        const auto nest = [&](const fs::path& path, std::vector<std::wstring> names) {
+            return operations.Run(&slipway::FileOperationService::NestFolder, path.wstring(),
+                                  std::move(names));
+        };
+        const fs::path placeholder = folder.Path() / L"New Folder";
+        fs::create_directory(placeholder);
+        const auto outcome = nest(placeholder, {L"a", L"b", L"c"});
+        AssertSucceeded(outcome);
+        Assert::IsTrue(outcome.created == Paths{folder.Path() / L"a"});
+        Assert::IsTrue(fs::is_directory(folder.Path() / L"a" / L"b" / L"c"));
+        Assert::IsFalse(fs::exists(placeholder));
+        operations.Undo(outcome);
+        Assert::IsTrue(fs::is_empty(placeholder));
+        Assert::IsFalse(fs::exists(folder.Path() / L"a"));
+
+        // Within one that exists, whose content stays.
+        fs::create_directory(folder.Path() / L"a");
+        WriteFile(folder.Path() / L"a" / L"file", "x");
+        const auto inside = nest(placeholder, {L"A", L"b"});
+        AssertSucceeded(inside);
+        Assert::IsTrue(fs::is_directory(folder.Path() / L"a" / L"b"));
+        Assert::IsFalse(fs::exists(placeholder));
+        operations.Undo(inside);
+        Assert::IsTrue(fs::is_empty(placeholder));
+        Assert::AreEqual("x", ReadFile(folder.Path() / L"a" / L"file").c_str());
+
+        // The name that it has already.
+        AssertSucceeded(nest(placeholder, {L"New Folder", L"b"}));
+        Assert::IsTrue(fs::is_directory(placeholder / L"b"));
+    }
+
+    TEST_METHOD(ANewFolderStaysIfItCannotBecomeSeveral)
+    {
+        const TestFolder folder;
+        Operations operations;
+        const fs::path placeholder = folder.Path() / L"New Folder";
+        fs::create_directories(folder.Path() / L"a" / L"b");
+        fs::create_directory(placeholder);
+        WriteFile(folder.Path() / L"file", "x");
+        using enum slipway::FileErrorKind;
+        const std::vector<std::pair<std::vector<std::wstring>, slipway::FileErrorKind>> attempts{
+            {{L"a", L"b"}, AlreadyExists}, {{L"file", L"b"}, AlreadyExists}, {{L"c", L"d?"}, InvalidName}};
+        for (const auto& [names, error] : attempts)
+        {
+            const auto outcome =
+                operations.Run(&slipway::FileOperationService::NestFolder, placeholder.wstring(), names);
+            Assert::IsTrue(outcome.error && outcome.error->kind == error, names.front().c_str());
+            Assert::IsTrue(outcome.undo.empty());
+            Assert::IsTrue(fs::exists(placeholder));
+        }
+        Assert::IsFalse(fs::exists(folder.Path() / L"c"));
+        Assert::AreEqual("x", ReadFile(folder.Path() / L"file").c_str());
+    }
+
     TEST_METHOD(NothingWaitsForALongCopy)
     {
         const TestFolder folder;
@@ -694,12 +753,81 @@ public:
         for (const bool isCut : {false, true})
         {
             const auto data = CreateFileData(paths, isCut);
-            const ClipboardFiles files = ReadFileData(*data.Value());
+            const ClipboardFiles files = ReadFileData(*data.Value()).Value();
             Assert::IsTrue(files.paths == paths);
             Assert::AreEqual(isCut, files.isCut);
         }
         Assert::IsTrue(CreateFileData({folder.Path() / L"missing"}, false).Error().kind ==
                        slipway::FileErrorKind::NotFound);
+    }
+
+    TEST_METHOD(WaitsWhileAnotherProgramUsesTheClipboard)
+    {
+        slipway::ShellThread thread{[] { std::abort(); }};
+        const auto use = [&thread](int busyTimes, HRESULT result) {
+            std::promise<std::pair<HRESULT, int>> promise;
+            const auto attempts = std::make_shared<int>();
+            UseClipboard(
+                thread, [=] { return ++*attempts <= busyTimes ? CLIPBRD_E_CANT_OPEN : result; },
+                [&promise, attempts](HRESULT last) { promise.set_value({last, *attempts}); });
+            return promise.get_future().get();
+        };
+        Assert::IsTrue(use(0, S_OK) == std::pair{S_OK, 1});
+        Assert::IsTrue(use(3, S_OK) == std::pair{S_OK, 4});
+        // Only waiting helps against a clipboard that is in use, not against other errors.
+        Assert::IsTrue(use(0, DV_E_FORMATETC) == std::pair{DV_E_FORMATETC, 1});
+        const auto [result, attempts] = use(1000, S_OK);
+        Assert::AreEqual(CLIPBRD_E_CANT_OPEN, result);
+        Assert::IsTrue(attempts > 1 && attempts < 1000);
+    }
+
+    TEST_METHOD(RefusedFilesAreAnError)
+    {
+        // Announces files, but does not hand them over.
+        struct RefusingData
+            : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+                                           IDataObject>
+        {
+            STDMETHODIMP GetData(FORMATETC*, STGMEDIUM* medium) noexcept override
+            {
+                *medium = {};
+                return CLIPBRD_E_CANT_OPEN;
+            }
+            STDMETHODIMP GetDataHere(FORMATETC*, STGMEDIUM*) noexcept override
+            {
+                return E_NOTIMPL;
+            }
+            STDMETHODIMP QueryGetData(FORMATETC*) noexcept override
+            {
+                return S_OK;
+            }
+            STDMETHODIMP GetCanonicalFormatEtc(FORMATETC*, FORMATETC*) noexcept override
+            {
+                return E_NOTIMPL;
+            }
+            STDMETHODIMP SetData(FORMATETC*, STGMEDIUM*, BOOL) noexcept override
+            {
+                return E_NOTIMPL;
+            }
+            STDMETHODIMP EnumFormatEtc(DWORD, IEnumFORMATETC**) noexcept override
+            {
+                return E_NOTIMPL;
+            }
+            STDMETHODIMP DAdvise(FORMATETC*, DWORD, IAdviseSink*, DWORD*) noexcept override
+            {
+                return E_NOTIMPL;
+            }
+            STDMETHODIMP DUnadvise(DWORD) noexcept override
+            {
+                return E_NOTIMPL;
+            }
+            STDMETHODIMP EnumDAdvise(IEnumSTATDATA**) noexcept override
+            {
+                return E_NOTIMPL;
+            }
+        };
+        const auto refused = ReadFileData(*Microsoft::WRL::Make<RefusingData>().Get());
+        Assert::AreEqual(static_cast<unsigned long>(CLIPBRD_E_CANT_OPEN), refused.Error().code);
     }
 };
 
@@ -751,6 +879,17 @@ public:
             Assert::IsFalse(slipway::IsValidFileName(name), name);
         }
         Assert::IsFalse(slipway::IsValidFileName(std::wstring(256, L'a')));
+    }
+
+    TEST_METHOD(ReadsFoldersWithinEachOther)
+    {
+        using Names = std::vector<std::wstring>;
+        Assert::IsTrue(slipway::ReadFolderNames(L"a") == Names{L"a"});
+        Assert::IsTrue(slipway::ReadFolderNames(L"a/b c\\d/") == Names{L"a", L"b c", L"d"});
+        for (const wchar_t* text : {L"", L"/", L"/a", L"a//b", L"a/..", L"../a", L"C:/a", L"a/con", L"a/ b"})
+        {
+            Assert::IsFalse(slipway::ReadFolderNames(text).has_value(), text);
+        }
     }
 
     TEST_METHOD(ExtensionIsNotPartOfTheSelection)

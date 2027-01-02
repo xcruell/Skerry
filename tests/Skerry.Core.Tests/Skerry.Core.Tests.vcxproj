@@ -52,6 +52,7 @@
     <ClCompile Include="HubTests.cpp" />
     <ClCompile Include="IconContentTests.cpp" />
     <ClCompile Include="IconOutlineTests.cpp" />
+    <ClCompile Include="ShortcutTests.cpp" />
     <ClCompile Include="SiblingProgramTests.cpp" />
     <ClCompile Include="DuplicateSearchTests.cpp" />
     <ClCompile Include="FolderComparisonTests.cpp" />

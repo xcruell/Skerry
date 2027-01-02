@@ -44,6 +44,7 @@ void TabStripView::InitializeComponent()
             .close = [tabs = m_tabs](size_t index) { tabs->Close(tabs->All()[index]); },
             // Not the command itself, because that belongs to a tab that may be closed.
             .openNew = [tabs = m_tabs] { tabs->OpenHome(); },
+            .move = [tabs = m_tabs](size_t index, size_t place) { tabs->Move(index, place); },
             .showMenu =
                 [weakSelf = get_weak()](size_t index, FrameworkElement const& owner,
                                         std::optional<Windows::Foundation::Point> position) {
